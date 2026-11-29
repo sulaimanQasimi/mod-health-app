@@ -118,6 +118,7 @@ class User extends Authenticatable
     public function pharmacies()
     {
         return $this->belongsToMany(Pharmacy::class, 'pharmacy_users', 'user_id', 'pharmacy_id')
+                    ->using(PharmacyUser::class)
                     ->withPivot(['role', 'permissions', 'is_active', 'joined_at'])
                     ->withTimestamps();
     }

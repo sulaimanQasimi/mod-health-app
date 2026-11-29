@@ -50,6 +50,7 @@ class Pharmacy extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'pharmacy_users', 'pharmacy_id', 'user_id')
+                    ->using(PharmacyUser::class)
                     ->withPivot(['role', 'permissions', 'is_active', 'joined_at'])
                     ->withTimestamps();
     }
@@ -83,9 +84,9 @@ class Pharmacy extends Model
     {
         return $this->users()->attach($userId, [
             'role' => $role,
-            'permissions' => $permissions,
+            'permissions' => $this->encodePermissions($permissions),
             'is_active' => true,
-            'joined_at' => now()
+            'joined_at' => now(),
         ]);
     }
 
@@ -100,8 +101,31 @@ class Pharmacy extends Model
     {
         return $this->users()->updateExistingPivot($userId, [
             'role' => $role,
-            'permissions' => $permissions
+            'permissions' => $this->encodePermissions($permissions),
         ]);
+    }
+
+    /**
+     * Pivot attach/update bypasses casts, so encode JSON explicitly.
+     *
+     * @param  mixed  $permissions
+     */
+    private function encodePermissions($permissions): ?string
+    {
+        if ($permissions === null || $permissions === '' || $permissions === []) {
+            return null;
+        }
+
+        if (is_string($permissions)) {
+            $decoded = json_decode($permissions, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                return json_encode(array_values($decoded));
+            }
+
+            return json_encode([$permissions]);
+        }
+
+        return json_encode(array_values((array) $permissions));
     }
 
     public function createdBy()

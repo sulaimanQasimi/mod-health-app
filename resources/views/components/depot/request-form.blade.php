@@ -37,7 +37,7 @@
 
     <div class="col-md-4">
         <label class="form-label" for="source_depot_id">{{ localize('global.depot.source_depot') }}</label>
-        <select name="source_depot_id" id="source_depot_id" class="form-select select2 @error('source_depot_id') is-invalid @enderror">
+        <select name="source_depot_id" id="source_depot_id" class="form-select select2 @error('source_depot_id') is-invalid @enderror" required>
             <option value="">{{ localize('global.select') }}</option>
             @foreach($sourceOptions as $option)
                 <option value="{{ $option['id'] }}" @selected(old('source_depot_id', $defaults['source_depot_id'] ?? '') == $option['id'])>{{ $option['name'] }}</option>
@@ -188,8 +188,9 @@ document.addEventListener('DOMContentLoaded', function () {
         let label = null;
         if (isPharmacy) {
             const pharmacyId = pharmacySelect?.value;
-            depot = contextDepots.find(d => String(d.pharmacy_id || '') === String(pharmacyId || '')) || null;
-            label = (pharmacyId && contextPharmacies[pharmacyId]) || depot?.name || null;
+            const sourceId = sourceDepot?.value;
+            depot = contextDepots.find(d => String(d.id) === String(sourceId || '')) || null;
+            label = (pharmacyId && contextPharmacies[pharmacyId]) || null;
         } else {
             const depotId = requestingDepot?.value
                 || document.querySelector('input[type="hidden"][name="requesting_depot_id"]')?.value;
@@ -374,7 +375,10 @@ document.addEventListener('DOMContentLoaded', function () {
     onChange(destination, refreshContext);
     onChange(requestingDepot, refreshContext);
     onChange(pharmacySelect, refreshContext);
-    onChange(sourceDepot, reloadAllAvailable);
+    onChange(sourceDepot, function () {
+        refreshContext();
+        reloadAllAvailable();
+    });
 
     requestingDepot?.addEventListener('change', function () {
         const parentId = parentMap[this.value];

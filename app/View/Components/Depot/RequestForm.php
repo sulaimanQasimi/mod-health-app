@@ -120,9 +120,10 @@ class RequestForm extends Component
     {
         $selectedRequestingId = old('requesting_depot_id', $this->defaults['requesting_depot_id'] ?? '');
         $selectedPharmacyId = old('pharmacy_id', $this->defaults['pharmacy_id'] ?? '');
+        $selectedSourceId = old('source_depot_id', $this->defaults['source_depot_id'] ?? '');
 
         $contextDepot = $this->isPharmacyDestination
-            ? $contextDepots->first(fn ($depot) => (string) ($depot['pharmacy_id'] ?? '') === (string) $selectedPharmacyId)
+            ? $contextDepots->get((int) $selectedSourceId)
             : $contextDepots->get((int) $selectedRequestingId);
 
         return [
@@ -130,7 +131,7 @@ class RequestForm extends Component
             'department_name' => data_get($contextDepot, 'department_name'),
             'request_user_name' => $this->contextUserName,
             'pharmacy_depot_label' => $this->isPharmacyDestination
-                ? ($this->contextPharmacyNames[(int) $selectedPharmacyId] ?? data_get($contextDepot, 'name'))
+                ? ($this->contextPharmacyNames[(int) $selectedPharmacyId] ?? null)
                 : data_get($contextDepot, 'name'),
         ];
     }

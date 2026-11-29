@@ -26,12 +26,6 @@ class DepotQuery
             ->where('department_id', $departmentId)
             ->get();
     }
-    public function getDepotsByPharmacy($pharmacyId)
-    {
-        return Depot::query()
-            ->where('pharmacy_id', $pharmacyId)
-            ->get();
-    }
     public function getDepotsByParentDepot($parentDepotId)
     {
         return Depot::query()

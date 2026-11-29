@@ -395,12 +395,15 @@ class HospitalizationController extends Controller
 
     public function report()
     {
-        $foodTypes = FoodType::all();
         $doctors = Doctor::orderBy('name')->get(['id', 'name']);
         $branchId = auth()->user()->branch_id;
         $rooms = Room::where('branch_id', $branchId)->orderBy('name')->get(['id', 'name']);
+        $departments = Department::query()
+            ->where('branch_id', $branchId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
-        return view('pages.hospitalizations.reports.index', compact('foodTypes', 'doctors', 'rooms'));
+        return view('pages.hospitalizations.reports.index', compact('doctors', 'rooms', 'departments'));
     }
 
     /**
@@ -416,9 +419,7 @@ class HospitalizationController extends Controller
             ->leftJoin('branches as b', 'h.branch_id', '=', 'b.id')
             ->leftJoin('doctors as d', 'h.doctor_id', '=', 'd.id')
             ->leftJoin('rooms as rm', 'h.room_id', '=', 'rm.id')
-            ->leftJoin('food_types as f', function ($join) {
-                $join->on('h.food_type_id', 'like', DB::raw('concat("%", f.id, "%")'));
-            })
+            ->leftJoin('departments as dep', 'appt.department_id', '=', 'dep.id')
             ->where('h.branch_id', $user->branch_id);
 
         if (! $user->hasRole(['admin', 'super_admin'])) {
@@ -433,17 +434,8 @@ class HospitalizationController extends Controller
             $query->where('p.name', 'like', '%' . $request->patient_name . '%');
         }
 
-        if ($request->filled('food_type_id')) {
-            $foodTypeIds = [$request->food_type_id];
-            $query->where(function ($q) use ($foodTypeIds) {
-                foreach ($foodTypeIds as $foodTypeId) {
-                    $q->orWhere('h.food_type_id', 'like', '%' . $foodTypeId . '%');
-                }
-            });
-        }
-
-        if ($request->filled('companion_card_type')) {
-            $query->where('h.companion_card_type', $request->companion_card_type);
+        if ($request->filled('department_id')) {
+            $query->where('appt.department_id', (int) $request->department_id);
         }
 
         if ($request->filled('discharge_status')) {
@@ -488,9 +480,8 @@ class HospitalizationController extends Controller
             'd.name as doctor_name',
             'b.name as branch_name',
             'rm.name as room_name',
-            'h.companion_card_type',
-            'h.discharge_status',
-            'f.name as food_type_name'
+            'dep.name as department_name',
+            'h.discharge_status'
         );
     }
 
@@ -545,7 +536,7 @@ class HospitalizationController extends Controller
         } else {
             $spreadsheet = $reader->load('report_templates/hospitalizations_report.xlsx');
             $sheet = $spreadsheet->getActiveSheet();
-            foreach (['A' => 5, 'B' => 36, 'C' => 18, 'D' => 18, 'E' => 18, 'F' => 18, 'G' => 22, 'H' => 22, 'I' => 18, 'J' => 18] as $col => $w) {
+            foreach (['A' => 5, 'B' => 36, 'C' => 22, 'D' => 18, 'E' => 18, 'F' => 22, 'G' => 22, 'H' => 18, 'I' => 18] as $col => $w) {
                 $sheet->getColumnDimension($col)->setWidth($w);
             }
             $row = 3;
@@ -555,18 +546,17 @@ class HospitalizationController extends Controller
                 $lineNo++;
                 $sheet->setCellValue('A' . $row, $lineNo);
                 $sheet->setCellValue('B' . $row, $item->patient_name);
-                $sheet->setCellValue('C' . $row, $item->room_name);
-                $sheet->setCellValue('D' . $row, $item->food_type_name);
-                $sheet->setCellValue('E' . $row, $item->companion_card_type);
-                $sheet->setCellValue('F' . $row, $item->discharge_status);
-                $sheet->setCellValue('G' . $row, $item->doctor_name);
-                $sheet->setCellValue('H' . $row, $item->branch_name);
-                $sheet->setCellValue('I' . $row, $item->jalali_created_at);
-                $sheet->setCellValue('J' . $row, $item->jalali_discharged_at);
+                $sheet->setCellValue('C' . $row, $item->department_name);
+                $sheet->setCellValue('D' . $row, $item->room_name);
+                $sheet->setCellValue('E' . $row, $item->discharge_status);
+                $sheet->setCellValue('F' . $row, $item->doctor_name);
+                $sheet->setCellValue('G' . $row, $item->branch_name);
+                $sheet->setCellValue('H' . $row, $item->jalali_created_at);
+                $sheet->setCellValue('I' . $row, $item->jalali_discharged_at);
                 $row++;
             }
 
-            $sheet->getStyle('A2:J' . max(2, $row - 1))->getAlignment()->setWrapText(true);
+            $sheet->getStyle('A2:I' . max(2, $row - 1))->getAlignment()->setWrapText(true);
 
             return $this->exportResponse($spreadsheet);
         }

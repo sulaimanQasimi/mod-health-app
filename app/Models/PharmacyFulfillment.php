@@ -21,6 +21,8 @@ class PharmacyFulfillment extends Model
         'date',
         'form',
         'pharmacy_id',
+        'depot_id',
+        'depot_request_id',
         'user_id',
         'created_by',
         'updated_by',
@@ -71,6 +73,16 @@ class PharmacyFulfillment extends Model
     public function pharmacy()
     {
         return $this->belongsTo(Pharmacy::class);
+    }
+
+    public function depot()
+    {
+        return $this->belongsTo(Depot::class);
+    }
+
+    public function depotRequest()
+    {
+        return $this->belongsTo(DepotRequest::class);
     }
 
     /**

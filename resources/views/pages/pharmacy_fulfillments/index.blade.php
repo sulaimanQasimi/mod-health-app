@@ -184,6 +184,7 @@
                                     <th>{{localize('global.form_no')}}</th>
                                     <th>{{localize('global.date')}}</th>
                                     <th>{{localize('global.pharmacy')}}</th>
+                                    <th>{{localize('global.depot.source_depot')}}</th>
                                     <th>{{localize('global.user')}}</th>
                                     <th>{{localize('global.form')}}</th>
                                     <th>{{localize('global.created_by')}}</th>
@@ -214,6 +215,7 @@
                                                 <span class="text-muted">-</span>
                                             @endif
                                         </td>
+                                        <td>{{ $fulfillment->depot->name ?? '-' }}</td>
                                         <td>{{ $fulfillment->user->name ?? 'N/A' }}</td>
                                         <td>
                                             @if($fulfillment->form)
@@ -252,7 +254,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="11" class="text-center">{{ localize('global.no_pharmacy_fulfillments_found') }}</td>
+                                        <td colspan="12" class="text-center">{{ localize('global.no_pharmacy_fulfillments_found') }}</td>
                                     </tr>
                                 @endforelse
                             </tbody>

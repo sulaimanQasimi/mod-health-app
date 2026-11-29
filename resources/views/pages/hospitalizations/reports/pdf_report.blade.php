@@ -63,9 +63,8 @@
                 <tr>
                     <th>{{ localize('global.number') }}</th>
                     <th>{{ localize('global.patient_name') }}</th>
+                    <th>{{ localize('global.department') }}</th>
                     <th>{{ localize('global.room') }}</th>
-                    <th>{{ localize('global.food_type') }}</th>
-                    <th>{{ localize('global.companion_card_type') }}</th>
                     <th>{{ localize('global.discharge_status') }}</th>
                     <th>{{ localize('global.doctor_name') }}</th>
                     <th>{{ localize('global.branch') }}</th>
@@ -78,9 +77,8 @@
                     <tr>
                         <td>{{ $loop->iteration }}</td>
                         <td>{{ $item->patient_name }}</td>
+                        <td>{{ $item->department_name }}</td>
                         <td>{{ $item->room_name }}</td>
-                        <td>{{ $item->food_type_name }}</td>
-                        <td>{{ $item->companion_card_type }}</td>
                         <td>{{ $item->discharge_status }}</td>
                         <td>{{ $item->doctor_name }}</td>
                         <td>{{ $item->branch_name }}</td>

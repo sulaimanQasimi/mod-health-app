@@ -25,7 +25,7 @@
                         <i class="bx bx-slider-alt me-1"></i>{{ localize('global.depot.stock_adjustment') }}
                     </a>
                 @endif
-                @if(($permissions['movement_pharmacy'] ?? true) && $depot->pharmacy_id)
+                @if($permissions['movement_pharmacy'] ?? true)
                     <a href="{{ route('depots.movements.depot_to_pharmacy', ['from_depot_id' => $depot->id]) }}" class="btn btn-sm btn-outline-danger">
                         <i class="bx bx-clinic me-1"></i>{{ localize('global.depot.depot_to_pharmacy') }}
                     </a>
@@ -113,10 +113,6 @@
                 <div class="col-md-4">
                     <div class="text-muted small">{{ localize('global.depot.department') }}</div>
                     <div class="fw-semibold">{{ $depot->department?->name ?? '-' }}</div>
-                </div>
-                <div class="col-md-4">
-                    <div class="text-muted small">{{ localize('global.depot.pharmacy') }}</div>
-                    <div class="fw-semibold">{{ $depot->pharmacy?->name ?? '-' }}</div>
                 </div>
                 <div class="col-md-4">
                     <div class="text-muted small">{{ localize('global.depot.parent_depot') }}</div>

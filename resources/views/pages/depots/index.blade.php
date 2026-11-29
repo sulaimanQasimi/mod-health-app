@@ -50,15 +50,6 @@
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">{{ localize('global.depot.pharmacy') }}</label>
-                    <select name="pharmacy_id" class="form-select select2">
-                        <option value="">{{ localize('global.all') }}</option>
-                        @foreach($pharmacies as $pharmacy)
-                            <option value="{{ $pharmacy->id }}" @selected((string) request('pharmacy_id') === (string) $pharmacy->id)>{{ $pharmacy->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-3">
                     <label class="form-label">{{ localize('global.depot.parent_depot') }}</label>
                     <select name="parent_depot_id" class="form-select select2">
                         <option value="">{{ localize('global.all') }}</option>
@@ -109,7 +100,6 @@
                             <th>{{ localize('global.depot.address') }}</th>
                             <th>{{ localize('global.depot.department') }}</th>
                             <th>{{ localize('global.depot.branch') }}</th>
-                            <th>{{ localize('global.depot.pharmacy') }}</th>
                             <th>{{ localize('global.depot.parent_depot') }}</th>
                             <th>{{ localize('global.users') }}</th>
                             <th>{{ localize('global.depot.is_active') }}</th>
@@ -124,7 +114,6 @@
                                 <td>{{ $depot->address }}</td>
                                 <td>{{ $depot->department?->name }}</td>
                                 <td>{{ $depot->branch?->name }}</td>
-                                <td>{{ $depot->pharmacy?->name }}</td>
                                 <td>{{ $depot->parentDepot?->name }}</td>
                                 <td>
                                     @forelse($depot->activeUsers->take(2) as $user)

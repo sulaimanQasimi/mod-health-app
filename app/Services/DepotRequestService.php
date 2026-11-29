@@ -208,6 +208,8 @@ class DepotRequestService
             'form_no' => $transactionNumber,
             'date' => $transactionDate,
             'pharmacy_id' => $request->pharmacy_id,
+            'depot_id' => $request->source_depot_id,
+            'depot_request_id' => $request->id,
             'user_id' => Auth::id(),
         ]);
 

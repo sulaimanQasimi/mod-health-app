@@ -34,7 +34,6 @@ class DepotController extends Controller
         $query = Depot::query()->with([
             'department',
             'branch',
-            'pharmacy',
             'parentDepot',
             'activeUsers',
         ]);
@@ -49,9 +48,6 @@ class DepotController extends Controller
         }
         if ($request->filled('department_id')) {
             $query->where('department_id', $request->department_id);
-        }
-        if ($request->filled('pharmacy_id')) {
-            $query->where('pharmacy_id', $request->pharmacy_id);
         }
         if ($request->filled('parent_depot_id')) {
             $query->where('parent_depot_id', $request->parent_depot_id);
@@ -75,7 +71,6 @@ class DepotController extends Controller
             'depots' => $depots,
             'branches' => collect($options['branches'])->map(fn ($item) => (object) $item),
             'departments' => collect($options['departments'])->map(fn ($item) => (object) $item),
-            'pharmacies' => collect($options['pharmacies'])->map(fn ($item) => (object) $item),
             'parentDepots' => collect($options['depots'])->map(fn ($item) => (object) $item),
             'permissions' => $this->depotCrudPermissions(),
             'navUrls' => $this->depotNavUrls(),
@@ -92,7 +87,6 @@ class DepotController extends Controller
         return view('pages.depots.create', [
             'branches' => collect($options['branches'])->map(fn ($item) => (object) $item),
             'departments' => collect($options['departments'])->map(fn ($item) => (object) $item),
-            'pharmacies' => collect($options['pharmacies'])->map(fn ($item) => (object) $item),
             'depots' => collect($options['depots'])->map(fn ($item) => (object) $item),
             'users' => User::query()->orderBy('name')->get(['id', 'name', 'last_name', 'email']),
             'navUrls' => $this->depotNavUrls(),
@@ -111,7 +105,6 @@ class DepotController extends Controller
             'is_base' => 'nullable|boolean',
             'department_id' => 'nullable|exists:departments,id',
             'branch_id' => 'nullable|exists:branches,id',
-            'pharmacy_id' => 'nullable|exists:pharmacies,id',
             'parent_depot_id' => 'nullable|exists:depots,id',
             'user_ids' => 'nullable|array',
             'user_ids.*' => 'nullable|exists:users,id',
@@ -154,7 +147,6 @@ class DepotController extends Controller
         $depot->load([
             'department',
             'branch',
-            'pharmacy',
             'parentDepot',
             'activeUsers',
         ]);
@@ -171,12 +163,7 @@ class DepotController extends Controller
 
         $pendingOutgoingRequests = DepotRequest::query()
             ->with(['items.medicine', 'items.tool', 'sourceDepot', 'pharmacy'])
-            ->where(function ($q) use ($depot) {
-                $q->where('requesting_depot_id', $depot->id);
-                if ($depot->pharmacy_id) {
-                    $q->orWhere('pharmacy_id', $depot->pharmacy_id);
-                }
-            })
+            ->where('requesting_depot_id', $depot->id)
             ->whereIn('status', [
                 DepotRequest::STATUS_DRAFT,
                 DepotRequest::STATUS_PENDING,
@@ -223,7 +210,7 @@ class DepotController extends Controller
                 'movement_pharmacy' => $this->userCanDepotAction(
                     DepotRolePermissions::ACTION_MOVEMENT_DEPOT_TO_PHARMACY,
                     $depot->id,
-                ) && (bool) $depot->pharmacy_id,
+                ),
             ]),
             'navUrls' => $this->depotNavUrls(),
             'navPermissions' => $this->depotNavPermissions(),
@@ -379,7 +366,6 @@ class DepotController extends Controller
             'depot' => $depot,
             'branches' => collect($options['branches'])->map(fn ($item) => (object) $item),
             'departments' => collect($options['departments'])->map(fn ($item) => (object) $item),
-            'pharmacies' => collect($options['pharmacies'])->map(fn ($item) => (object) $item),
             'depots' => collect($options['depots'])->map(fn ($item) => (object) $item),
             'users' => User::query()->orderBy('name')->get(['id', 'name', 'last_name', 'email']),
             'navUrls' => $this->depotNavUrls(),
@@ -398,7 +384,6 @@ class DepotController extends Controller
             'is_base' => 'nullable|boolean',
             'department_id' => 'nullable|exists:departments,id',
             'branch_id' => 'nullable|exists:branches,id',
-            'pharmacy_id' => 'nullable|exists:pharmacies,id',
             'parent_depot_id' => 'nullable|exists:depots,id|not_in:'.$depot->id,
             'user_ids' => 'nullable|array',
             'user_ids.*' => 'nullable|exists:users,id',

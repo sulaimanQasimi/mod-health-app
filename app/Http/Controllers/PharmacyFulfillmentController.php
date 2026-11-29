@@ -104,6 +104,7 @@ class PharmacyFulfillmentController extends Controller
                 'pharmacy_fulfillments.date',
                 'pharmacy_fulfillments.form',
                 'pharmacy_fulfillments.pharmacy_id',
+                'pharmacy_fulfillments.depot_id',
                 'pharmacy_fulfillments.user_id',
                 'pharmacy_fulfillments.created_by',
                 'pharmacy_fulfillments.created_at',
@@ -111,6 +112,7 @@ class PharmacyFulfillmentController extends Controller
             ->with([
                 'medicine:id,name',
                 'pharmacy:id,name',
+                'depot:id,name',
                 'user:id,name,last_name',
                 'createdBy:id,name,last_name',
             ]);
@@ -284,7 +286,7 @@ class PharmacyFulfillmentController extends Controller
             abort(403, 'Unauthorized access');
         }
 
-        $pharmacyFulfillment->load(['medicine', 'pharmacy', 'user', 'createdBy', 'updatedBy']);
+        $pharmacyFulfillment->load(['medicine', 'pharmacy', 'depot', 'depotRequest', 'user', 'createdBy', 'updatedBy']);
 
         return view('pages.pharmacy_fulfillments.show', compact('pharmacyFulfillment'));
     }

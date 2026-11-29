@@ -64,6 +64,16 @@
                                         </td>
                                     </tr>
                                     <tr>
+                                        <th>{{ localize('global.depot.source_depot') }}</th>
+                                        <td>
+                                            @if($pharmacyFulfillment->depot)
+                                                {{ $pharmacyFulfillment->depot->name }}
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    <tr>
                                         <th>{{ localize('global.user') }}</th>
                                         <td>{{ $pharmacyFulfillment->user->name ?? 'N/A' }}</td>
                                     </tr>

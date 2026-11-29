@@ -29,25 +29,15 @@
                                             placeholder="{{ localize('global.patient_name') }}" />
                                     </div>
                                     <div class="col-md-3">
-                                        <label for="food_type_id">{{ localize('global.food_type') }}</label>
-                                        <select class="form-control select2" name="food_type_id" id="food_type_id">
+                                        <label for="department_id">{{ localize('global.department') }}</label>
+                                        <select class="form-control select2" name="department_id" id="department_id">
                                             <option value="">{{ localize('global.select') }}</option>
-                                            @foreach ($foodTypes as $value)
-                                                <option value="{{ $value->id }}"
-                                                    {{ old('food_type_id') == $value->id ? 'selected' : '' }}>
-                                                    {{ $value->name }}
+                                            @foreach ($departments as $department)
+                                                <option value="{{ $department->id }}"
+                                                    {{ old('department_id') == $department->id ? 'selected' : '' }}>
+                                                    {{ $department->name }}
                                                 </option>
                                             @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label>{{ localize('global.companion_card_type') }}</label>
-                                        <select class="form-control select2" name="companion_card_type">
-                                            <option value="">{{ localize('global.select') }}</option>
-                                            <option value="12" {{ old('companion_card_type') == '12' ? 'selected' : '' }}>
-                                                {{ localize('global.12_hours') }}</option>
-                                            <option value="24" {{ old('companion_card_type') == '24' ? 'selected' : '' }}>
-                                                {{ localize('global.24_hours') }}</option>
                                         </select>
                                     </div>
                                     <div class="col-md-3">

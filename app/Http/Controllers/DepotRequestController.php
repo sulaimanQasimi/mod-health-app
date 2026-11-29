@@ -88,13 +88,20 @@ class DepotRequestController extends Controller
         $requestingDepotId = $destination !== 'pharmacy' && $defaultRequestingDepotId !== ''
             ? (int) $defaultRequestingDepotId
             : null;
+        $isPharmacyDestination = $destination === 'pharmacy';
 
-        $sourceDepotOptions = $requestingDepotId
-            ? $this->sourceResolver->sourceOptionsFor($requestingDepotId, $user)
-            : [];
+        $sourceDepotOptions = $isPharmacyDestination
+            ? $this->sourceResolver->sourceOptionsForPharmacyRequest($user)
+            : ($requestingDepotId
+                ? $this->sourceResolver->sourceOptionsFor($requestingDepotId, $user)
+                : []);
 
         $defaultSourceDepotId = $hintedSourceDepotId
             ?? ($requestingDepotId ? $this->sourceResolver->defaultSourceDepotId($requestingDepotId, $user) : null);
+
+        if ($isPharmacyDestination && ! $defaultSourceDepotId && $sourceDepotOptions !== []) {
+            $defaultSourceDepotId = (int) $sourceDepotOptions[0]['id'];
+        }
 
         return view('pages.depots.requests.create', array_merge($this->bladeFormOptions(), [
             'defaults' => [
@@ -158,7 +165,6 @@ class DepotRequestController extends Controller
         $depotRequest->load([
             'requestingDepot.branch',
             'requestingDepot.department',
-            'requestingDepot.pharmacy',
             'pharmacy',
             'sourceDepot',
             'items.medicine',
@@ -196,7 +202,6 @@ class DepotRequestController extends Controller
         $depotRequest->load([
             'requestingDepot.branch',
             'requestingDepot.department',
-            'requestingDepot.pharmacy',
             'pharmacy',
             'sourceDepot',
             'items.medicine',
@@ -206,9 +211,7 @@ class DepotRequestController extends Controller
         ]);
 
         $context = DepotRequestContext::forRequest($depotRequest);
-        $unitDepotId = $depotRequest->isPharmacyRequest()
-            ? Depot::query()->where('pharmacy_id', $depotRequest->pharmacy_id)->value('id')
-            : $depotRequest->requesting_depot_id;
+        $unitDepotId = $depotRequest->source_depot_id;
 
         $lines = $depotRequest->items->map(function (DepotRequestItem $item) use ($depotRequest, $unitDepotId) {
             $available = null;
@@ -272,9 +275,11 @@ class DepotRequestController extends Controller
         ]);
 
         $user = request()->user();
-        $sourceDepotOptions = $depotRequest->requesting_depot_id
-            ? $this->sourceResolver->sourceOptionsFor((int) $depotRequest->requesting_depot_id, $user)
-            : [];
+        $sourceDepotOptions = $depotRequest->isPharmacyRequest()
+            ? $this->sourceResolver->sourceOptionsForPharmacyRequest($user)
+            : ($depotRequest->requesting_depot_id
+                ? $this->sourceResolver->sourceOptionsFor((int) $depotRequest->requesting_depot_id, $user)
+                : []);
 
         $formItems = old('items', $depotRequest->items->map(fn (DepotRequestItem $item) => [
             'medicine_id' => $item->medicine_id,
@@ -577,10 +582,20 @@ class DepotRequestController extends Controller
 
         $sourceDepotId = (int) $request->query('source_depot_id');
         $user = $request->user();
+        $isPharmacyDestination = $request->query('destination') === 'pharmacy'
+            || $this->isPharmacyRequestContext($user);
 
-        if ($user && ! $this->isDepotSystemAdmin($user) && ! $user->hasAnySpatieDepotPermission()) {
+        if (
+            $user
+            && ! $isPharmacyDestination
+            && ! $this->isDepotSystemAdmin($user)
+            && ! $user->hasAnySpatieDepotPermission()
+        ) {
             abort_unless($user->hasDepotAccess($sourceDepotId), 403);
         }
+
+        $sourceDepot = Depot::query()->find($sourceDepotId);
+        abort_unless($sourceDepot && $sourceDepot->is_active, 404);
 
         session(['depot_request_source_hint' => $sourceDepotId]);
 
@@ -598,7 +613,12 @@ class DepotRequestController extends Controller
         $user = request()->user();
 
         $depotsQuery = Depot::query()->where('is_active', true)->orderBy('name');
-        if ($user && ! $user->hasRole(['super_admin', 'admin']) && ! $user->hasAnySpatieDepotPermission()) {
+        if (
+            $user
+            && ! $user->hasRole(['super_admin', 'admin'])
+            && ! $user->hasAnySpatieDepotPermission()
+            && ! $this->isPharmacyRequestContext($user)
+        ) {
             $allowedIds = $user->activeDepots->pluck('id')->all();
             $depotsQuery->whereIn('id', $allowedIds ?: [0]);
         }

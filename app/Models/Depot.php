@@ -18,7 +18,6 @@ class Depot extends Model
         'is_base',
         'department_id',
         'branch_id',
-        'pharmacy_id',
         'parent_depot_id',
         'created_by',
         'updated_by',
@@ -95,10 +94,7 @@ class Depot extends Model
     {
         return $this->belongsTo(Branch::class, 'branch_id');
     }
-    public function pharmacy()
-    {
-        return $this->belongsTo(Pharmacy::class, 'pharmacy_id');
-    }
+
     public function createdBy()
     {
         return $this->belongsTo(User::class, 'created_by');

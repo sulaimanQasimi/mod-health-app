@@ -14,13 +14,18 @@ class DepotRequestSourceResolver
     public function resolve(array $data, ?User $user = null, ?int $hintedSourceDepotId = null): int
     {
         if (! empty($data['pharmacy_id'])) {
-            if ($hintedSourceDepotId) {
-                $this->assertValidPharmacySourceDepot($hintedSourceDepotId);
+            $sourceDepotId = $hintedSourceDepotId
+                ?: (! empty($data['source_depot_id']) ? (int) $data['source_depot_id'] : null);
 
-                return $hintedSourceDepotId;
+            if (! $sourceDepotId) {
+                throw ValidationException::withMessages([
+                    'source_depot_id' => localize('global.depot.source_depot_required_for_pharmacy'),
+                ]);
             }
 
-            return $this->resolveForPharmacy((int) $data['pharmacy_id']);
+            $this->assertValidPharmacySourceDepot($sourceDepotId);
+
+            return $sourceDepotId;
         }
 
         if (empty($data['requesting_depot_id'])) {
@@ -42,6 +47,13 @@ class DepotRequestSourceResolver
             $this->assertValidSourceDepot($hintedSourceDepotId, $requestingDepotId, $user);
 
             return $hintedSourceDepotId;
+        }
+
+        if (! empty($data['source_depot_id'])) {
+            $explicitSourceId = (int) $data['source_depot_id'];
+            $this->assertValidSourceDepot($explicitSourceId, $requestingDepotId, $user);
+
+            return $explicitSourceId;
         }
 
         if ($requestingDepot->parent_depot_id) {
@@ -146,23 +158,6 @@ class DepotRequestSourceResolver
                 'source_depot_id' => localize('global.depot.source_depot_must_be_active'),
             ]);
         }
-    }
-
-    private function resolveForPharmacy(int $pharmacyId): int
-    {
-        $sourceDepotId = Depot::query()
-            ->where('pharmacy_id', $pharmacyId)
-            ->where('is_active', true)
-            ->orderByDesc('is_base')
-            ->value('id');
-
-        if (! $sourceDepotId) {
-            throw ValidationException::withMessages([
-                'pharmacy_id' => localize('global.depot.no_active_source_depot_for_pharmacy'),
-            ]);
-        }
-
-        return (int) $sourceDepotId;
     }
 
     private function assertValidSourceDepot(int $sourceDepotId, int $requestingDepotId, ?User $user): void

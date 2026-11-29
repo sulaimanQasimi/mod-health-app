@@ -259,6 +259,7 @@ class DepotTransactionController extends Controller
                 'form_no' => $transactionNumber,
                 'date' => $transactionDate,
                 'pharmacy_id' => $data['pharmacy_id'],
+                'depot_id' => $data['from_depot_id'],
                 'user_id' => Auth::id(),
             ]);
 

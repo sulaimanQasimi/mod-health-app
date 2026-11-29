@@ -21,7 +21,6 @@ class DepotForm extends Component
     /**
      * @param  iterable<int, object>  $branches
      * @param  iterable<int, object>  $departments
-     * @param  iterable<int, object>  $pharmacies
      * @param  iterable<int, object>  $depots
      * @param  iterable<int, object>  $users
      */
@@ -29,7 +28,6 @@ class DepotForm extends Component
         public ?Depot $depot = null,
         public iterable $branches = [],
         public iterable $departments = [],
-        public iterable $pharmacies = [],
         public iterable $depots = [],
         public iterable $users = [],
     ) {

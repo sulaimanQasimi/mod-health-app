@@ -36,17 +36,6 @@
     </div>
 
     <div class="col-md-4">
-        <label for="pharmacy_id" class="form-label">{{ localize('global.depot.pharmacy') }}</label>
-        <select name="pharmacy_id" id="pharmacy_id" class="form-select select2 @error('pharmacy_id') is-invalid @enderror">
-            <option value="">{{ localize('global.depot.pharmacy') }}</option>
-            @foreach($pharmacies as $pharmacy)
-                <option value="{{ $pharmacy->id }}" @selected(old('pharmacy_id', $depot->pharmacy_id ?? '') == $pharmacy->id)>{{ $pharmacy->name }}</option>
-            @endforeach
-        </select>
-        @error('pharmacy_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    </div>
-
-    <div class="col-md-4">
         <label for="parent_depot_id" class="form-label">{{ localize('global.depot.parent_depot') }}</label>
         <select name="parent_depot_id" id="parent_depot_id" class="form-select select2 @error('parent_depot_id') is-invalid @enderror">
             <option value="">{{ localize('global.depot.select_parent_depot') }}</option>

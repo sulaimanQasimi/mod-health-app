@@ -32,14 +32,19 @@ return new class extends Migration
             ['columns' => ['branch_id'], 'name' => 'sections_branch_id_index'],
         ]);
 
-        $this->addIndexes('depots', [
+        $depotIndexes = [
             ['columns' => ['department_id'], 'name' => 'depots_department_id_index'],
             ['columns' => ['branch_id'], 'name' => 'depots_branch_id_index'],
-            ['columns' => ['pharmacy_id'], 'name' => 'depots_pharmacy_id_index'],
             ['columns' => ['parent_depot_id'], 'name' => 'depots_parent_depot_id_index'],
             ['columns' => ['is_active'], 'name' => 'depots_is_active_index'],
             ['columns' => ['branch_id', 'is_active'], 'name' => 'depots_branch_id_is_active_index'],
-        ]);
+        ];
+
+        if (Schema::hasColumn('depots', 'pharmacy_id')) {
+            $depotIndexes[] = ['columns' => ['pharmacy_id'], 'name' => 'depots_pharmacy_id_index'];
+        }
+
+        $this->addIndexes('depots', $depotIndexes);
 
         $this->addIndexes('depot_users', [
             ['columns' => ['is_active'], 'name' => 'depot_users_is_active_index'],

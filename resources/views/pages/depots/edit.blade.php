@@ -27,7 +27,6 @@
                     :depot="$depot"
                     :branches="$branches"
                     :departments="$departments"
-                    :pharmacies="$pharmacies"
                     :depots="$depots"
                     :users="$users"
                 />

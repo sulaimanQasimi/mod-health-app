@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Depot;
 use App\Models\DepotRequest;
+use App\Models\DepotRequestItem;
 use App\Models\DepotTransaction;
 use App\Models\Medicine;
+use App\Models\Pharmacy;
+use App\Models\PharmacyFulfillment;
 use App\Models\Tool;
+use App\Models\User;
 use App\Services\DepotRequestService;
 use App\Services\DepotStockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +104,22 @@ class DepotModuleTest extends TestCase
         $this->assertSame(50, $service->availableMedicineStock($depot->id, $medicine->id));
     }
 
+    public function test_depot_create_does_not_store_pharmacy_id(): void
+    {
+        $depot = Depot::create([
+            'name' => 'Standalone',
+            'is_active' => true,
+            'pharmacy_id' => 999,
+        ]);
+
+        $this->assertDatabaseHas('depots', [
+            'id' => $depot->id,
+            'name' => 'Standalone',
+        ]);
+        $this->assertFalse(array_key_exists('pharmacy_id', $depot->getAttributes()));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('depots', 'pharmacy_id'));
+    }
+
     public function test_request_approve_and_fulfill_creates_transfer_transaction(): void
     {
         $source = Depot::create(['name' => 'Base', 'is_active' => true, 'is_base' => true]);
@@ -119,9 +139,14 @@ class DepotModuleTest extends TestCase
         $depotRequest = DepotRequest::create([
             'requesting_depot_id' => $child->id,
             'source_depot_id' => $source->id,
+            'status' => DepotRequest::STATUS_DRAFT,
+        ]);
+
+        DepotRequestItem::create([
+            'depot_request_id' => $depotRequest->id,
             'medicine_id' => $medicine->id,
             'quantity' => 15,
-            'status' => DepotRequest::STATUS_DRAFT,
+            'sort_order' => 0,
         ]);
 
         $service = app(DepotRequestService::class);
@@ -131,10 +156,69 @@ class DepotModuleTest extends TestCase
 
         $depotRequest->refresh();
         $this->assertSame(DepotRequest::STATUS_FULFILLED, $depotRequest->status);
-        $this->assertNotNull($depotRequest->depot_transaction_id);
+        $this->assertNotNull($depotRequest->items()->first()?->depot_transaction_id);
 
         $stockService = app(DepotStockService::class);
         $this->assertSame(25, $stockService->availableMedicineStock($source->id, $medicine->id));
         $this->assertSame(15, $stockService->availableMedicineStock($child->id, $medicine->id));
+    }
+
+    public function test_pharmacy_request_fulfill_creates_pharmacy_fulfillment_linked_to_depot(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $source = Depot::create(['name' => 'Central Depot', 'is_active' => true, 'is_base' => true]);
+        $pharmacy = Pharmacy::create([
+            'name' => 'Ward Pharmacy',
+            'phone' => '0700000000',
+            'address' => 'Main Street',
+        ]);
+        $medicine = Medicine::create(['name' => 'Ceftriaxone']);
+
+        DepotTransaction::create([
+            'depot_id' => $source->id,
+            'medicine_id' => $medicine->id,
+            'type' => DepotTransaction::TYPE_STOCK_IN,
+            'transaction_type' => 'in',
+            'status' => DepotTransaction::STATUS_COMPLETED,
+            'quantity' => 30,
+            'transaction_date' => now()->toDateString(),
+        ]);
+
+        $depotRequest = DepotRequest::create([
+            'pharmacy_id' => $pharmacy->id,
+            'source_depot_id' => $source->id,
+            'status' => DepotRequest::STATUS_DRAFT,
+            'requested_by' => $user->id,
+        ]);
+
+        DepotRequestItem::create([
+            'depot_request_id' => $depotRequest->id,
+            'medicine_id' => $medicine->id,
+            'quantity' => 12,
+            'sort_order' => 0,
+        ]);
+
+        $service = app(DepotRequestService::class);
+        $service->submit($depotRequest);
+        $service->approve($depotRequest->fresh());
+        $service->fulfill($depotRequest->fresh());
+
+        $depotRequest->refresh();
+        $this->assertSame(DepotRequest::STATUS_FULFILLED, $depotRequest->status);
+
+        $fulfillment = PharmacyFulfillment::query()
+            ->where('pharmacy_id', $pharmacy->id)
+            ->where('medicine_id', $medicine->id)
+            ->first();
+
+        $this->assertNotNull($fulfillment);
+        $this->assertSame((string) 12, (string) $fulfillment->amount);
+        $this->assertSame($source->id, (int) $fulfillment->depot_id);
+        $this->assertSame($depotRequest->id, (int) $fulfillment->depot_request_id);
+
+        $stockService = app(DepotStockService::class);
+        $this->assertSame(18, $stockService->availableMedicineStock($source->id, $medicine->id));
     }
 }

@@ -21,15 +21,18 @@ class DepotRequestContext
         $requestUser ??= $request->requestedBy;
 
         if ($request->isPharmacyRequest()) {
-            $linkedDepot = Depot::query()
-                ->with(['branch:id,name', 'department:id,name', 'pharmacy:id,name'])
-                ->where('pharmacy_id', $request->pharmacy_id)
-                ->first();
+            $request->loadMissing([
+                'pharmacy:id,name',
+                'sourceDepot.branch:id,name',
+                'sourceDepot.department:id,name',
+            ]);
+
+            $sourceDepot = $request->sourceDepot;
 
             return [
-                'branch_name' => $linkedDepot?->branch?->name,
-                'department_name' => $linkedDepot?->department?->name,
-                'pharmacy_depot_label' => $request->pharmacy?->name ?? $linkedDepot?->name,
+                'branch_name' => $sourceDepot?->branch?->name,
+                'department_name' => $sourceDepot?->department?->name,
+                'pharmacy_depot_label' => $request->pharmacy?->name,
                 'request_user_name' => self::userDisplayName($requestUser),
             ];
         }
@@ -37,7 +40,6 @@ class DepotRequestContext
         $request->loadMissing([
             'requestingDepot.branch:id,name',
             'requestingDepot.department:id,name',
-            'requestingDepot.pharmacy:id,name',
         ]);
 
         $depot = $request->requestingDepot;
@@ -69,13 +71,13 @@ class DepotRequestContext
             ];
         }
 
-        $depot->loadMissing(['branch:id,name', 'department:id,name', 'pharmacy:id,name']);
+        $depot->loadMissing(['branch:id,name', 'department:id,name']);
 
         return [
             'branch_name' => $depot->branch?->name,
             'department_name' => $depot->department?->name,
             'pharmacy_depot_label' => $depot->name,
-            'pharmacy_name' => $depot->pharmacy?->name,
+            'pharmacy_name' => null,
         ];
     }
 

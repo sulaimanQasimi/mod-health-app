@@ -18,6 +18,10 @@ class DepotForm extends Component
     /** @var list<string> */
     public array $roleOptions = ['staff', 'manager', 'procurement', 'viewer'];
 
+    public string $mode;
+
+    public bool $isMainMode;
+
     /**
      * @param  iterable<int, object>  $branches
      * @param  iterable<int, object>  $departments
@@ -30,7 +34,16 @@ class DepotForm extends Component
         public iterable $departments = [],
         public iterable $depots = [],
         public iterable $users = [],
+        string $mode = 'main',
     ) {
+        $resolvedMode = old('depot_type', $mode);
+        if ($this->depot && ! old('depot_type')) {
+            $resolvedMode = $this->depot->is_base ? 'main' : 'section';
+        }
+
+        $this->mode = in_array($resolvedMode, ['main', 'section'], true) ? $resolvedMode : 'main';
+        $this->isMainMode = $this->mode === 'main';
+
         $this->selectedUsers = collect(old('user_ids', $depot ? $depot->activeUsers->pluck('id')->all() : []))->values();
         $this->selectedRoles = collect(old('roles', $depot ? $depot->activeUsers->pluck('pivot.role')->all() : []))->values();
 

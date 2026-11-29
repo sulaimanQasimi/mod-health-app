@@ -13,9 +13,14 @@
             <h5 class="mb-0">{{ localize('global.depot.title') }}</h5>
             <div class="d-flex flex-wrap gap-2">
                 @if($permissions['create'] ?? true)
-                    <a class="btn btn-primary" href="{{ route('depots.create') }}">
-                        <i class="bx bx-plus me-1"></i>{{ localize('global.depot.create') }}
-                    </a>
+                    <div class="btn-group">
+                        <a class="btn btn-primary" href="{{ route('depots.create', ['type' => 'main']) }}">
+                            <i class="bx bx-plus me-1"></i>{{ localize('global.depot.main_depot') }}
+                        </a>
+                        <a class="btn btn-outline-primary" href="{{ route('depots.create', ['type' => 'section']) }}">
+                            <i class="bx bx-git-branch me-1"></i>{{ localize('global.depot.section_depot') }}
+                        </a>
+                    </div>
                 @endif
             </div>
         </div>

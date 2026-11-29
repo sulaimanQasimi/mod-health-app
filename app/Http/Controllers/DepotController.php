@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DepotController extends Controller
@@ -78,16 +79,18 @@ class DepotController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorizeDepotPermission('depot.create');
 
+        $depotType = $this->resolveDepotType($request->query('type', old('depot_type', 'main')));
         $options = $this->depotFormOptions();
 
         return view('pages.depots.create', [
+            'depotType' => $depotType,
             'branches' => collect($options['branches'])->map(fn ($item) => (object) $item),
             'departments' => collect($options['departments'])->map(fn ($item) => (object) $item),
-            'depots' => collect($options['depots'])->map(fn ($item) => (object) $item),
+            'depots' => $this->parentDepotChoices($depotType),
             'users' => User::query()->orderBy('name')->get(['id', 'name', 'last_name', 'email']),
             'navUrls' => $this->depotNavUrls(),
             'navPermissions' => $this->depotNavPermissions(),
@@ -98,25 +101,15 @@ class DepotController extends Controller
     {
         $this->authorizeDepotPermission('depot.create');
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'address' => 'nullable|string|max:255',
-            'is_active' => 'nullable|boolean',
-            'is_base' => 'nullable|boolean',
-            'department_id' => 'nullable|exists:departments,id',
-            'branch_id' => 'nullable|exists:branches,id',
-            'parent_depot_id' => 'nullable|exists:depots,id',
-            'user_ids' => 'nullable|array',
-            'user_ids.*' => 'nullable|exists:users,id',
-            'roles' => 'nullable|array',
-            'roles.*' => 'nullable|in:manager,staff,procurement,viewer',
-        ]);
+        $data = $this->validateDepotForm($request);
+        $isMain = ($data['depot_type'] ?? 'main') === 'main';
 
-        $depot = DB::transaction(function () use ($data, $request) {
+        $depot = DB::transaction(function () use ($data, $request, $isMain) {
             $depot = Depot::create([
-                ...collect($data)->except(['user_ids', 'roles'])->all(),
+                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id'])->all(),
+                'parent_depot_id' => $isMain ? null : ($data['parent_depot_id'] ?? null),
                 'is_active' => $request->boolean('is_active', true),
-                'is_base' => $request->boolean('is_base'),
+                'is_base' => $isMain,
                 'created_by' => Auth::id(),
             ]);
 
@@ -360,13 +353,15 @@ class DepotController extends Controller
         $this->authorizeDepotPermission('depot.update');
 
         $depot->load('activeUsers');
+        $depotType = $depot->is_base ? 'main' : 'section';
         $options = $this->depotFormOptions($depot);
 
         return view('pages.depots.edit', [
             'depot' => $depot,
+            'depotType' => $depotType,
             'branches' => collect($options['branches'])->map(fn ($item) => (object) $item),
             'departments' => collect($options['departments'])->map(fn ($item) => (object) $item),
-            'depots' => collect($options['depots'])->map(fn ($item) => (object) $item),
+            'depots' => $this->parentDepotChoices($depotType, $depot->id),
             'users' => User::query()->orderBy('name')->get(['id', 'name', 'last_name', 'email']),
             'navUrls' => $this->depotNavUrls(),
             'navPermissions' => $this->depotNavPermissions(),
@@ -377,25 +372,17 @@ class DepotController extends Controller
     {
         $this->authorizeDepotPermission('depot.update');
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'address' => 'nullable|string|max:255',
-            'is_active' => 'nullable|boolean',
-            'is_base' => 'nullable|boolean',
-            'department_id' => 'nullable|exists:departments,id',
-            'branch_id' => 'nullable|exists:branches,id',
-            'parent_depot_id' => 'nullable|exists:depots,id|not_in:'.$depot->id,
-            'user_ids' => 'nullable|array',
-            'user_ids.*' => 'nullable|exists:users,id',
-            'roles' => 'nullable|array',
-            'roles.*' => 'nullable|in:manager,staff,procurement,viewer',
-        ]);
+        $lockedType = $depot->is_base ? 'main' : 'section';
+        $request->merge(['depot_type' => $lockedType]);
+        $data = $this->validateDepotForm($request, $depot);
+        $isMain = $lockedType === 'main';
 
-        DB::transaction(function () use ($data, $request, $depot) {
+        DB::transaction(function () use ($data, $request, $depot, $isMain) {
             $depot->update([
-                ...collect($data)->except(['user_ids', 'roles'])->all(),
+                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id'])->all(),
+                'parent_depot_id' => $isMain ? null : ($data['parent_depot_id'] ?? null),
                 'is_active' => $request->boolean('is_active'),
-                'is_base' => $request->boolean('is_base'),
+                'is_base' => $isMain,
                 'updated_by' => Auth::id(),
             ]);
 
@@ -426,5 +413,64 @@ class DepotController extends Controller
         return redirect()
             ->route('depots.index')
             ->with('success', localize('global.depot.depot_deleted_successfully'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateDepotForm(Request $request, ?Depot $depot = null): array
+    {
+        $depotType = $this->resolveDepotType($request->input('depot_type', 'main'));
+        $parentRule = $depotType === 'section'
+            ? [
+                'required',
+                Rule::exists('depots', 'id')->where(fn ($q) => $q->where('is_base', true)->where('is_active', true)),
+            ]
+            : ['nullable'];
+
+        if ($depot && $depotType === 'section') {
+            $parentRule[] = 'not_in:'.$depot->id;
+        }
+
+        return $request->validate([
+            'depot_type' => 'required|in:main,section',
+            'name' => 'required|string|max:255',
+            'address' => 'nullable|string|max:255',
+            'is_active' => 'nullable|boolean',
+            'is_base' => 'nullable|boolean',
+            'department_id' => 'nullable|exists:departments,id',
+            'branch_id' => 'nullable|exists:branches,id',
+            'parent_depot_id' => $parentRule,
+            'user_ids' => 'nullable|array',
+            'user_ids.*' => 'nullable|exists:users,id',
+            'roles' => 'nullable|array',
+            'roles.*' => 'nullable|in:manager,staff,procurement,viewer',
+        ]);
+    }
+
+    private function resolveDepotType(?string $type): string
+    {
+        return in_array($type, ['main', 'section'], true) ? $type : 'main';
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    private function parentDepotChoices(string $depotType, ?int $excludeDepotId = null)
+    {
+        if ($depotType !== 'section') {
+            return collect();
+        }
+
+        $query = Depot::query()
+            ->where('is_active', true)
+            ->where('is_base', true)
+            ->orderBy('name');
+
+        if ($excludeDepotId) {
+            $query->whereKeyNot($excludeDepotId);
+        }
+
+        return $query->get(['id', 'name']);
     }
 }

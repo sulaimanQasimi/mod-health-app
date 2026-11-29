@@ -1,3 +1,6 @@
+<input type="hidden" name="depot_type" value="{{ $mode }}">
+<input type="hidden" name="is_base" value="{{ $isMainMode ? '1' : '0' }}">
+
 <div class="row g-3">
     <div class="col-md-4">
         <label for="name" class="form-label">{{ localize('global.depot.name') }}</label>
@@ -35,18 +38,23 @@
         @error('department_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
-    <div class="col-md-4">
-        <label for="parent_depot_id" class="form-label">{{ localize('global.depot.parent_depot') }}</label>
-        <select name="parent_depot_id" id="parent_depot_id" class="form-select select2 @error('parent_depot_id') is-invalid @enderror">
-            <option value="">{{ localize('global.depot.select_parent_depot') }}</option>
-            @foreach($depots as $parentDepot)
-                @if(!$depot || $parentDepot->id !== $depot->id)
-                    <option value="{{ $parentDepot->id }}" @selected(old('parent_depot_id', $depot->parent_depot_id ?? '') == $parentDepot->id)>{{ $parentDepot->name }}</option>
-                @endif
-            @endforeach
-        </select>
-        @error('parent_depot_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    </div>
+    @if($isMainMode)
+        <input type="hidden" name="parent_depot_id" value="">
+    @else
+        <div class="col-md-4">
+            <label for="parent_depot_id" class="form-label">{{ localize('global.depot.parent_depot') }}</label>
+            <select name="parent_depot_id" id="parent_depot_id" class="form-select select2 @error('parent_depot_id') is-invalid @enderror" required>
+                <option value="">{{ localize('global.depot.select_parent_depot') }}</option>
+                @foreach($depots as $parentDepot)
+                    @if(!$depot || $parentDepot->id !== $depot->id)
+                        <option value="{{ $parentDepot->id }}" @selected(old('parent_depot_id', $depot->parent_depot_id ?? '') == $parentDepot->id)>{{ $parentDepot->name }}</option>
+                    @endif
+                @endforeach
+            </select>
+            @error('parent_depot_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <small class="text-muted">{{ localize('global.depot.section_depot_parent_hint') }}</small>
+        </div>
+    @endif
 
     <div class="col-md-4">
         <div class="form-check form-switch mt-4">
@@ -56,11 +64,14 @@
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="form-check form-switch mt-4">
-            <input type="hidden" name="is_base" value="0">
-            <input class="form-check-input" type="checkbox" name="is_base" id="is_base" value="1" @checked(old('is_base', $depot->is_base ?? false))>
-            <label class="form-check-label" for="is_base">{{ localize('global.depot.is_base') }}</label>
+    <div class="col-12">
+        <div class="alert alert-light border mb-0">
+            <strong>
+                {{ $isMainMode ? localize('global.depot.main_depot') : localize('global.depot.section_depot') }}
+            </strong>
+            <div class="text-muted small mt-1">
+                {{ $isMainMode ? localize('global.depot.main_depot_hint') : localize('global.depot.section_depot_hint') }}
+            </div>
         </div>
     </div>
 

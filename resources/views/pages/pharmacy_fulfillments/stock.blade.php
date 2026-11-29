@@ -103,9 +103,6 @@
                             @endif
                         </div>
                         <div class="pt-3 pt-md-0 text-end">
-                            <a class="btn btn-secondary" href="{{ route('pharmacy_fulfillments.index') }}">
-                                <i class="bx bx-list-ul me-sm-1"></i>{{ localize('global.pharmacy_fulfillments') }}
-                            </a>
                             <a class="btn btn-outline-secondary" href="{{ route('outcomes.index') }}">
                                 <i class="bx bx-exit me-sm-1"></i>{{ localize('global.stock_outcome') }}
                             </a>

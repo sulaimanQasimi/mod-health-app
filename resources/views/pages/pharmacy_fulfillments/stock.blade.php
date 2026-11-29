@@ -153,15 +153,19 @@
                                             <td>{{ ($stockItems->firstItem() ?? 1) + $index }}</td>
                                             <td>{{ $row->medicine_name ?? 'N/A' }}</td>
                                             <td>{{ $row->pharmacy_name ?? 'N/A' }}</td>
-                                            <td>{{ number_format($income) }}</td>
-                                            <td>{{ number_format($outcome) }}</td>
+                                            <td>
+                                                <span class="badge bg-success">{{ number_format($income) }}</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-warning">{{ number_format($outcome) }}</span>
+                                            </td>
                                             <td>
                                                 @if ($stock <= 0)
                                                     <span class="badge bg-danger">{{ number_format($stock) }}</span>
                                                 @elseif ($stock <= 10)
-                                                    <span class="badge bg-warning">{{ number_format($stock) }}</span>
+                                                    <span class="badge bg-warning text-dark">{{ number_format($stock) }}</span>
                                                 @else
-                                                    {{ number_format($stock) }}
+                                                    <span class="badge bg-primary">{{ number_format($stock) }}</span>
                                                 @endif
                                             </td>
                                         </tr>

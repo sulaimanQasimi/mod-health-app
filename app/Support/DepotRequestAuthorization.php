@@ -28,8 +28,8 @@ class DepotRequestAuthorization
             return true;
         }
 
-        // Approve / reject / fulfill are depot-side actions only.
-        // Pharmacy users must not process requests even if they can create them.
+        // Approve / reject / fulfill are source-depot actions only.
+        // Pharmacy creators can submit/track, but never process — even for their own request.
         if (! $user->hasDepotAccess($processingDepotId)) {
             return false;
         }

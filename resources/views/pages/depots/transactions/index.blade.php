@@ -132,9 +132,6 @@
                             <td>{{ number_format($transaction->quantity) }} {{ $transaction->unit?->symbol ?? $transaction->unit?->name }}</td>
                             <td>
                                 <x-depot.status-badge :status="$transaction->status" type="transaction" />
-                                @if($transaction->depotRequest)
-                                    <a href="{{ route('depots.requests.show', $transaction->depotRequest) }}" class="badge bg-info text-decoration-none">{{ localize('global.depot.request') }}</a>
-                                @endif
                             </td>
                             <td>{{ $transaction->createdBy?->name ?? '-' }}</td>
                             <td>{{ $transaction->transaction_date ? verta($transaction->transaction_date)->format('Y-m-d') : '-' }}</td>

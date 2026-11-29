@@ -406,7 +406,7 @@ class PharmacyFulfillmentController extends Controller
         ];
 
         if (!$selectedPharmacyId) {
-            $stockItems = new \Illuminate\Pagination\Paginator([], 15);
+            $stockItems = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 15);
             $medicines = collect();
 
             return view('pages.pharmacy_fulfillments.stock', compact(
@@ -550,10 +550,11 @@ class PharmacyFulfillmentController extends Controller
         $sortColumn = $sortableColumns[$sortBy] ?? 'medicine_name';
 
         $perPage = min(50, max(10, (int) $request->get('per_page', 15)));
+        // Full Laravel paginate is safe here: COUNT runs on the temp table, not the heavy CTE.
         $stockItems = $baseQuery
             ->orderBy($sortColumn, $sortOrder)
             ->orderBy('medicine_name')
-            ->simplePaginate($perPage)
+            ->paginate($perPage)
             ->appends(array_merge($request->query(), ['pharmacy_id' => $selectedPharmacyId]));
 
         return view('pages.pharmacy_fulfillments.stock', compact(

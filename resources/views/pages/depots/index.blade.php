@@ -9,10 +9,15 @@
     <x-depot.nav-tabs active="index" :urls="$navUrls ?? []" :permissions="$navPermissions ?? null" />
 
     <div class="card mb-3">
-        <div class="card-header">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 class="mb-0">
                 <i class="bx bx-filter-alt me-1"></i>{{ localize('global.documents.search') }}
             </h5>
+            @if($permissions['create'] ?? true)
+                <a class="btn btn-primary" href="{{ route('depots.create') }}">
+                    <i class="bx bx-plus me-1"></i>{{ localize('global.depot.create') }}
+                </a>
+            @endif
         </div>
         <div class="card-body">
             <form method="GET" action="{{ route('depots.index') }}" class="row g-3 align-items-end">
@@ -90,20 +95,8 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="card-header">
             <h5 class="mb-0">{{ localize('global.depot.list') }}</h5>
-            <div class="d-flex flex-wrap gap-2">
-                @if($permissions['create'] ?? true)
-                    <div class="btn-group">
-                        <a class="btn btn-primary" href="{{ route('depots.create', ['type' => 'main']) }}">
-                            <i class="bx bx-plus me-1"></i>{{ localize('global.depot.main_depot') }}
-                        </a>
-                        <a class="btn btn-outline-primary" href="{{ route('depots.create', ['type' => 'section']) }}">
-                            <i class="bx bx-git-branch me-1"></i>{{ localize('global.depot.section_depot') }}
-                        </a>
-                    </div>
-                @endif
-            </div>
         </div>
         <div class="card-body">
             <div class="table-responsive text-nowrap">

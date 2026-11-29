@@ -12,19 +12,6 @@
         <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
             <h5 class="mb-0">{{ localize('global.depot.depot_transactions') }}</h5>
             <div class="d-flex flex-wrap gap-2">
-                @if($navPermissions['reports'] ?? true)
-                <a href="{{ route('depots.reports.index') }}" class="btn btn-outline-secondary">
-                    <i class="bx bx-export me-1"></i>{{ localize('global.depot.reports') }}
-                </a>
-                @endif
-                @if($navPermissions['requests'] ?? true)
-                <a href="{{ route('depots.requests.create') }}" class="btn btn-outline-primary">
-                    <i class="bx bx-transfer me-1"></i>{{ localize('global.depot.depot_to_depot') }}
-                </a>
-                <a href="{{ route('depots.requests.create', ['destination' => 'pharmacy']) }}" class="btn btn-outline-primary">
-                    <i class="bx bx-clinic me-1"></i>{{ localize('global.depot.depot_to_pharmacy') }}
-                </a>
-                @endif
                 @if($permissions['create'] ?? true)
                 <a href="{{ route('depots.transactions.create') }}" class="btn btn-primary">
                     <i class="bx bx-plus me-1"></i>{{ localize('global.depot.new') }}

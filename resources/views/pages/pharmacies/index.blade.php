@@ -16,7 +16,7 @@
                             <div class="content-left">
                                 <span>{{ localize('global.total_pharmacies') }}</span>
                                 <div class="d-flex align-items-end mt-2">
-                                    <h4 class="mb-0 me-2 badge badge-center bg-success" style="font-size: xx-large;">
+                                    <h4 class="mb-0 text-success" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                         {{ $pharmacies->count() }}</h4>
                                 </div>
                             </div>
@@ -34,7 +34,7 @@
                             <div class="content-left">
                                 <span>{{ localize('global.active_pharmacies') }}</span>
                                 <div class="d-flex align-items-end mt-2">
-                                    <h4 class="mb-0 me-2 badge badge-center bg-primary" style="font-size: xx-large;">
+                                    <h4 class="mb-0 text-primary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                         {{ $pharmacies->count() }}</h4>
                                 </div>
                             </div>
@@ -55,7 +55,7 @@
                                     @php
                                         $currentMonth = \Carbon\Carbon::now()->format('Y-m');
                                     @endphp
-                                    <h4 class="mb-0 me-2 badge badge-center bg-info" style="font-size: xx-large;">
+                                    <h4 class="mb-0 text-info" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                         {{ $pharmacies->filter(function ($pharmacy) use ($currentMonth) {
                                             return $pharmacy->created_at && $pharmacy->created_at->format('Y-m') == $currentMonth;
                                         })->count() }}
@@ -76,7 +76,7 @@
                             <div class="content-left">
                                 <span>{{ localize('global.total_users') }}</span>
                                 <div class="d-flex align-items-end mt-2">
-                                    <h4 class="mb-0 me-2 badge badge-center bg-warning" style="font-size: xx-large;">
+                                    <h4 class="mb-0 text-warning" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                         {{ $pharmacies->unique('user_id')->count() }}</h4>
                                 </div>
                             </div>

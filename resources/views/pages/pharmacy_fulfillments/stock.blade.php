@@ -16,7 +16,7 @@
                                 <div class="content-left">
                                     <span>{{ localize('global.medicine_types') }}</span>
                                     <div class="d-flex align-items-end mt-2">
-                                        <h4 class="mb-0 me-2 badge badge-center bg-secondary" style="font-size: xx-large;">
+                                        <h4 class="mb-0 text-secondary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                             {{ number_format($stockStats['medicine_types'] ?? 0) }}
                                         </h4>
                                     </div>
@@ -35,7 +35,7 @@
                                 <div class="content-left">
                                     <span>{{ localize('global.pharmacy_outcome') }}</span>
                                     <div class="d-flex align-items-end mt-2">
-                                        <h4 class="mb-0 me-2 badge badge-center bg-warning" style="font-size: xx-large;">
+                                        <h4 class="mb-0 text-warning" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                             {{ number_format($stockStats['distributed'] ?? 0) }}
                                         </h4>
                                     </div>
@@ -54,7 +54,7 @@
                                 <div class="content-left">
                                     <span>{{ localize('global.total_stock') }}</span>
                                     <div class="d-flex align-items-end mt-2">
-                                        <h4 class="mb-0 me-2 badge badge-center bg-primary" style="font-size: xx-large;">
+                                        <h4 class="mb-0 text-primary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                             {{ number_format($stockStats['left_in_stock'] ?? 0) }}
                                         </h4>
                                     </div>
@@ -73,7 +73,7 @@
                                 <div class="content-left">
                                     <span>{{ localize('global.pending_from_depot') }}</span>
                                     <div class="d-flex align-items-end mt-2">
-                                        <h4 class="mb-0 me-2 badge badge-center bg-info" style="font-size: xx-large;">
+                                        <h4 class="mb-0 text-info" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                             {{ number_format($stockStats['pending_from_depot'] ?? 0) }}
                                         </h4>
                                     </div>

@@ -343,10 +343,17 @@
                         <div>{{ localize('global.depot.list') }}</div>
                     </a>
                 </li>
+                @can('depot.view')
+                <li class="menu-item {{ Route::is('depots.stock') || Route::is('depots.my_stock') ? 'active' : '' }}">
+                    <a href="{{ route('depots.my_stock') }}" class="menu-link">
+                        <div>{{ localize('global.depot.full_stock') }}</div>
+                    </a>
+                </li>
+                @endcan
                 @can('depot.transaction.view')
                 <li class="menu-item {{ Route::is('depots.transactions.*') ? 'active' : '' }}">
                     <a href="{{ route('depots.transactions.index') }}" class="menu-link">
-                        <div>{{ localize('global.depot.transactions') }}</div>
+                        <div>{{ localize('global.depot.depot_transactions') }}</div>
                     </a>
                 </li>
                 @endcan

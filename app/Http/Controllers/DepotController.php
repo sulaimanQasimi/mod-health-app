@@ -269,6 +269,30 @@ class DepotController extends Controller
         }, $chips);
     }
 
+    /**
+     * Sidebar entry: open stock for the current user's depot (first active / accessible).
+     */
+    public function myStock(Request $request): RedirectResponse
+    {
+        $this->authorizeDepotPermission('depot.view');
+
+        $user = $request->user();
+        $depot = $user->activeDepots()->orderBy('depots.name')->first();
+
+        if (! $depot) {
+            $query = Depot::query()->where('is_active', true)->orderBy('name');
+            $this->scopeQueryToUserDepots($query, $user);
+            $depot = $query->first();
+        }
+
+        if (! $depot) {
+            return redirect()->route('depots.index')
+                ->with('warning', localize('global.depot.no_depot_assigned'));
+        }
+
+        return redirect()->route('depots.stock', $depot);
+    }
+
     public function stock(Request $request, Depot $depot): View
     {
         $this->authorizeDepotRecord($depot, DepotRolePermissions::ACTION_VIEW);

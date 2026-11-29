@@ -9,17 +9,20 @@
         <x-depot.nav-tabs active="requests" :urls="$navUrls ?? []" :permissions="$navPermissions ?? null" />
     @endif
 
+    @php
+        $isPharmacyUi = ($viewContext ?? 'depot') === 'pharmacy' || request('destination_type') === 'pharmacy';
+    @endphp
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <h5 class="mb-1">
-                    {{ ($viewContext ?? 'depot') === 'pharmacy' ? localize('global.request_from_depot') : localize('global.depot.requests') }}
+                    {{ $isPharmacyUi ? localize('global.request_from_depot') : localize('global.depot.requests') }}
                 </h5>
                 <small class="text-muted">{{ localize('global.depot.request_items') }}</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 @if($permissions['create'] ?? true)
-                    <a href="{{ route('depots.requests.create', ($viewContext ?? 'depot') === 'pharmacy' ? ['destination' => 'pharmacy'] : []) }}" class="btn btn-primary">
+                    <a href="{{ route('depots.requests.create', $isPharmacyUi ? ['destination' => 'pharmacy'] : []) }}" class="btn btn-primary">
                         <i class="bx bx-plus me-1"></i>{{ localize('global.depot.new_request') }}
                     </a>
                 @endif
@@ -27,29 +30,35 @@
         </div>
         <div class="card-body">
             <form method="GET" class="row g-3 align-items-end mb-3">
-                <div class="col-md-3">
-                    <select name="destination_type" class="form-select">
-                        <option value="">{{ localize('global.depot.destination_type') }}</option>
-                        <option value="depot" @selected(request('destination_type') === 'depot')>{{ localize('global.depot.depot') }}</option>
-                        <option value="pharmacy" @selected(request('destination_type') === 'pharmacy')>{{ localize('global.pharmacy') }}</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <select name="requesting_depot_id" class="form-select select2">
-                        <option value="">{{ localize('global.depot.requesting_depot') }}</option>
-                        @foreach($depots as $depot)
-                            <option value="{{ $depot->id }}" @selected(request('requesting_depot_id') == $depot->id)>{{ $depot->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <select name="pharmacy_id" class="form-select select2">
-                        <option value="">{{ localize('global.pharmacy') }}</option>
-                        @foreach($pharmacies as $pharmacy)
-                            <option value="{{ $pharmacy->id }}" @selected(request('pharmacy_id') == $pharmacy->id)>{{ $pharmacy->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                @if($isPharmacyUi)
+                    <input type="hidden" name="destination_type" value="pharmacy">
+                @else
+                    <div class="col-md-3">
+                        <select name="destination_type" class="form-select">
+                            <option value="">{{ localize('global.depot.destination_type') }}</option>
+                            <option value="depot" @selected(request('destination_type') === 'depot')>{{ localize('global.depot.depot') }}</option>
+                            <option value="pharmacy" @selected(request('destination_type') === 'pharmacy')>{{ localize('global.pharmacy') }}</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="requesting_depot_id" class="form-select select2">
+                            <option value="">{{ localize('global.depot.requesting_depot') }}</option>
+                            @foreach($depots as $depot)
+                                <option value="{{ $depot->id }}" @selected(request('requesting_depot_id') == $depot->id)>{{ $depot->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                @if($isPharmacyUi)
+                    <div class="col-md-3">
+                        <select name="pharmacy_id" class="form-select select2">
+                            <option value="">{{ localize('global.pharmacy') }}</option>
+                            @foreach($pharmacies as $pharmacy)
+                                <option value="{{ $pharmacy->id }}" @selected(request('pharmacy_id') == $pharmacy->id)>{{ $pharmacy->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <div class="col-md-3">
                     <select name="source_depot_id" class="form-select select2">
                         <option value="">{{ localize('global.depot.source_depot') }}</option>
@@ -95,7 +104,7 @@
                     <button class="btn btn-primary" type="submit">
                         <i class="bx bx-search me-1"></i>{{ localize('global.search') }}
                     </button>
-                    <a href="{{ route('depots.requests.index') }}" class="btn btn-outline-secondary">{{ localize('global.reset') }}</a>
+                    <a href="{{ route('depots.requests.index', $isPharmacyUi ? ['destination_type' => 'pharmacy'] : []) }}" class="btn btn-outline-secondary">{{ localize('global.reset') }}</a>
                 </div>
             </form>
 

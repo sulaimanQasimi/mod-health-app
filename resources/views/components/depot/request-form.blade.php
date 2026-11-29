@@ -1,42 +1,50 @@
 <div class="row g-3">
+    @php
+        $lockDestination = in_array($viewContext, ['pharmacy', 'depot'], true);
+        $lockedDestination = $isPharmacyDestination ? 'pharmacy' : 'depot';
+    @endphp
     <div class="col-md-4">
         <label class="form-label" for="destination_type">{{ localize('global.depot.destination_type') }}</label>
-        <select name="destination_type" id="destination_type" class="form-select @error('destination_type') is-invalid @enderror" @if($viewContext === 'pharmacy') disabled @endif>
+        <select name="destination_type" id="destination_type" class="form-select @error('destination_type') is-invalid @enderror" @if($lockDestination) disabled @endif>
             <option value="depot" @selected($destinationType === 'depot')>{{ localize('global.depot.depot') }}</option>
             <option value="pharmacy" @selected($destinationType === 'pharmacy')>{{ localize('global.pharmacy') }}</option>
         </select>
-        @if($viewContext === 'pharmacy')
-            <input type="hidden" name="destination_type" value="pharmacy">
+        @if($lockDestination)
+            <input type="hidden" name="destination_type" value="{{ $lockedDestination }}">
         @endif
     </div>
 
-    <div class="col-md-4" id="requesting-depot-wrap" @if($isPharmacyDestination) style="display:none" @endif>
-        <label class="form-label" for="requesting_depot_id">{{ localize('global.depot.requesting_depot') }}</label>
-        <select name="requesting_depot_id" id="requesting_depot_id" class="form-select select2 @error('requesting_depot_id') is-invalid @enderror" @if($lockRequestingDepot) disabled @endif>
-            <option value="">{{ localize('global.select') }}</option>
-            @foreach($depots as $depot)
-                <option value="{{ $depot->id }}" @selected(old('requesting_depot_id', $defaults['requesting_depot_id'] ?? '') == $depot->id)>{{ $depot->name }}</option>
-            @endforeach
-        </select>
-        @if($lockRequestingDepot)
-            <input type="hidden" name="requesting_depot_id" value="{{ old('requesting_depot_id', $defaults['requesting_depot_id'] ?? '') }}">
-        @endif
-        @error('requesting_depot_id')<small class="text-danger">{{ $message }}</small>@enderror
-    </div>
+    @if(! $isPharmacyDestination)
+        <div class="col-md-4" id="requesting-depot-wrap">
+            <label class="form-label" for="requesting_depot_id">{{ localize('global.depot.requesting_depot') }}</label>
+            <select name="requesting_depot_id" id="requesting_depot_id" class="form-select select2 @error('requesting_depot_id') is-invalid @enderror" @if($lockRequestingDepot) disabled @endif>
+                <option value="">{{ localize('global.select') }}</option>
+                @foreach($depots as $depot)
+                    <option value="{{ $depot->id }}" @selected(old('requesting_depot_id', $defaults['requesting_depot_id'] ?? '') == $depot->id)>{{ $depot->name }}</option>
+                @endforeach
+            </select>
+            @if($lockRequestingDepot)
+                <input type="hidden" name="requesting_depot_id" value="{{ old('requesting_depot_id', $defaults['requesting_depot_id'] ?? '') }}">
+            @endif
+            @error('requesting_depot_id')<small class="text-danger">{{ $message }}</small>@enderror
+        </div>
+    @endif
 
-    <div class="col-md-4" id="pharmacy-wrap" @if(! $isPharmacyDestination) style="display:none" @endif>
-        <label class="form-label" for="pharmacy_id">{{ localize('global.pharmacy') }}</label>
-        <select name="pharmacy_id" id="pharmacy_id" class="form-select select2 @error('pharmacy_id') is-invalid @enderror" @if($lockPharmacy) disabled @endif>
-            <option value="">{{ localize('global.select') }}</option>
-            @foreach($pharmacyChoices as $pharmacy)
-                <option value="{{ $pharmacy->id }}" @selected(old('pharmacy_id', $defaults['pharmacy_id'] ?? '') == $pharmacy->id)>{{ $pharmacy->name }}</option>
-            @endforeach
-        </select>
-        @if($lockPharmacy)
-            <input type="hidden" name="pharmacy_id" value="{{ old('pharmacy_id', $defaults['pharmacy_id'] ?? '') }}">
-        @endif
-        @error('pharmacy_id')<small class="text-danger">{{ $message }}</small>@enderror
-    </div>
+    @if($isPharmacyDestination)
+        <div class="col-md-4" id="pharmacy-wrap">
+            <label class="form-label" for="pharmacy_id">{{ localize('global.pharmacy') }}</label>
+            <select name="pharmacy_id" id="pharmacy_id" class="form-select select2 @error('pharmacy_id') is-invalid @enderror" @if($lockPharmacy) disabled @endif>
+                <option value="">{{ localize('global.select') }}</option>
+                @foreach($pharmacyChoices as $pharmacy)
+                    <option value="{{ $pharmacy->id }}" @selected(old('pharmacy_id', $defaults['pharmacy_id'] ?? '') == $pharmacy->id)>{{ $pharmacy->name }}</option>
+                @endforeach
+            </select>
+            @if($lockPharmacy)
+                <input type="hidden" name="pharmacy_id" value="{{ old('pharmacy_id', $defaults['pharmacy_id'] ?? '') }}">
+            @endif
+            @error('pharmacy_id')<small class="text-danger">{{ $message }}</small>@enderror
+        </div>
+    @endif
 
     <div class="col-md-4">
         <label class="form-label" for="source_depot_id">{{ localize('global.depot.source_depot') }}</label>
@@ -295,25 +303,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function syncDestinationUi() {
-        const isPharmacy = (destination?.value || 'depot') === 'pharmacy';
+        const isPharmacy = (destination?.value || 'depot') === 'pharmacy'
+            || Boolean(document.querySelector('input[type="hidden"][name="destination_type"][value="pharmacy"]'));
         if (requestingWrap) requestingWrap.style.display = isPharmacy ? 'none' : '';
         if (pharmacyWrap) pharmacyWrap.style.display = isPharmacy ? '' : 'none';
         document.querySelectorAll('.tool-col').forEach(el => {
             el.style.display = isPharmacy ? 'none' : '';
         });
         if (isPharmacy) {
-            if (requestingDepot) {
-                requestingDepot.removeAttribute('required');
-                requestingDepot.value = '';
-                if (window.jQuery) $('#requesting_depot_id').val('').trigger('change.select2');
-            }
             document.querySelectorAll('.item-tool').forEach(el => {
                 el.value = '';
                 if (window.jQuery) $(el).val('').trigger('change.select2');
             });
-        } else if (pharmacySelect) {
-            pharmacySelect.value = '';
-            if (window.jQuery) $('#pharmacy_id').val('').trigger('change.select2');
         }
     }
 
@@ -409,11 +410,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // Re-init after global forms-selects.js so table selects use body as dropdown parent.
     if (window.jQuery) {
         $(function () {
-            initSelect2(document.getElementById('request-items-table') || document);
-            initSelect2(document.getElementById('requesting-depot-wrap') || document);
-            initSelect2(document.getElementById('pharmacy-wrap') || document);
-            const source = document.getElementById('source_depot_id');
-            if (source) initSelect2(source.parentElement || document);
+            const scopes = [
+                document.getElementById('request-items-table'),
+                document.getElementById('requesting-depot-wrap'),
+                document.getElementById('pharmacy-wrap'),
+                document.getElementById('source_depot_id')?.parentElement,
+            ].filter(Boolean);
+
+            scopes.forEach(initSelect2);
         });
     }
     syncDestinationUi();

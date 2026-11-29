@@ -270,27 +270,165 @@ class DepotController extends Controller
     }
 
     /**
-     * Sidebar entry: open stock for the current user's depot (first active / accessible).
+     * Dedicated "Depot Stock" page for the current user's depot(s).
      */
-    public function myStock(Request $request): RedirectResponse
+    public function myStock(Request $request): View|RedirectResponse
     {
         $this->authorizeDepotPermission('depot.view');
 
         $user = $request->user();
-        $depot = $user->activeDepots()->orderBy('depots.name')->first();
+        $userDepots = $user->activeDepots()->orderBy('depots.name')->get(['depots.id', 'depots.name', 'depots.is_active', 'depots.is_base']);
 
-        if (! $depot) {
+        if ($userDepots->isEmpty()) {
             $query = Depot::query()->where('is_active', true)->orderBy('name');
             $this->scopeQueryToUserDepots($query, $user);
-            $depot = $query->first();
+            $userDepots = $query->get(['id', 'name', 'is_active', 'is_base']);
         }
 
-        if (! $depot) {
+        if ($userDepots->isEmpty()) {
             return redirect()->route('depots.index')
                 ->with('warning', localize('global.depot.no_depot_assigned'));
         }
 
-        return redirect()->route('depots.stock', $depot);
+        $selectedDepotId = $request->filled('depot_id')
+            ? (int) $request->depot_id
+            : (int) $userDepots->first()->id;
+
+        if (! $userDepots->pluck('id')->contains($selectedDepotId)) {
+            abort(403);
+        }
+
+        $depot = $userDepots->firstWhere('id', $selectedDepotId)
+            ?? Depot::query()->findOrFail($selectedDepotId);
+
+        $this->authorizeDepotRecord($depot, DepotRolePermissions::ACTION_VIEW);
+
+        $itemType = $request->get('item_type') ?: null;
+        $search = $request->get('search') ?: null;
+        $stockStatus = $request->get('stock_status') ?: null;
+        $sortBy = $request->get('sort_by', 'name');
+        $sortOrder = $request->get('sort_order', 'asc');
+
+        $stockStats = $this->stockService->stockStatsForDepot($depot->id);
+
+        $stockItems = $this->stockService
+            ->stockItemsForDepot($depot->id, $itemType, $search, includeZero: true)
+            ->when(
+                ! $stockStatus,
+                fn ($items) => $items->where('available', '>', 0),
+            )
+            ->pipe(fn ($items) => $this->stockService->filterAndSortStockItems(
+                $items,
+                $stockStatus,
+                (string) $sortBy,
+                (string) $sortOrder,
+            ))
+            ->map(fn (array $item) => [
+                ...$item,
+                'stock_status' => DepotUi::stockLevel((int) $item['available']),
+                'is_tool' => $item['item_type'] === 'tool',
+                'item_type_label' => $item['item_type'] === 'tool'
+                    ? localize('global.depot.tool')
+                    : localize('global.medicine'),
+            ])
+            ->values();
+
+        $maxQuantity = max(1, (int) ($stockItems->max('available') ?: 1));
+        $stockItems = $stockItems->map(function (array $item) use ($maxQuantity) {
+            $available = (int) $item['available'];
+
+            return [
+                ...$item,
+                'bar_percent' => min(100, max(0, (int) round(($available / $maxQuantity) * 100))),
+            ];
+        });
+
+        $perPage = min(50, max(10, (int) $request->get('per_page', 25)));
+        $page = max(1, (int) $request->get('page', 1));
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(
+            $stockItems->forPage($page, $perPage)->values(),
+            $stockItems->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
+
+        $activeStatus = (string) ($stockStatus ?? '');
+        $statusChips = [
+            [
+                'value' => '',
+                'label' => localize('global.all'),
+                'icon' => 'bx-grid-alt',
+                'count' => $stockStats['total_healthy'] + $stockStats['total_low_stock'],
+                'active' => $activeStatus === '',
+            ],
+            [
+                'value' => 'healthy',
+                'label' => localize('global.in_stock'),
+                'icon' => 'bx-check-circle',
+                'count' => $stockStats['total_healthy'],
+                'active' => $activeStatus === 'healthy',
+            ],
+            [
+                'value' => 'low_stock',
+                'label' => localize('global.low_stock'),
+                'icon' => 'bx-error',
+                'count' => $stockStats['total_low_stock'],
+                'active' => $activeStatus === 'low_stock',
+            ],
+            [
+                'value' => 'out_of_stock',
+                'label' => localize('global.out_of_stock'),
+                'icon' => 'bx-x-circle',
+                'count' => $stockStats['total_out_of_stock'],
+                'active' => $activeStatus === 'out_of_stock',
+            ],
+        ];
+
+        foreach ($statusChips as &$chip) {
+            $query = array_filter(
+                array_merge($request->except(['page', 'stock_status']), [
+                    'depot_id' => $selectedDepotId,
+                    'stock_status' => $chip['value'],
+                ]),
+                fn ($value) => $value !== null && $value !== ''
+            );
+            $chip['url'] = route('depots.my_stock', $query);
+        }
+        unset($chip);
+
+        return view('pages.depots.my_stock', [
+            'depot' => $depot,
+            'userDepots' => $userDepots,
+            'selectedDepotId' => $selectedDepotId,
+            'stockItems' => $paginator,
+            'stockStats' => $stockStats,
+            'maxQuantity' => $maxQuantity,
+            'itemType' => $itemType,
+            'search' => $search,
+            'filters' => [
+                'item_type' => (string) ($itemType ?? ''),
+                'search' => (string) ($search ?? ''),
+                'stock_status' => $activeStatus,
+                'sort_by' => (string) $sortBy,
+                'sort_order' => (string) $sortOrder,
+                'per_page' => $perPage,
+            ],
+            'statusChips' => $statusChips,
+            'permissions' => [
+                'request_create' => $this->userCanDepotAction(
+                    DepotRolePermissions::ACTION_REQUEST_CREATE,
+                    $depot->id,
+                ),
+                'transaction_create' => $this->userCanDepotAction(
+                    DepotRolePermissions::ACTION_TRANSACTION_CREATE,
+                    $depot->id,
+                ),
+            ],
+        ]);
     }
 
     public function stock(Request $request, Depot $depot): View

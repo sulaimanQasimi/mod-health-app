@@ -31,98 +31,91 @@
                         </div>
                     </div>
 
-                    <div class="card-body border-bottom py-2">
-                        <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2" type="button" data-bs-toggle="collapse" data-bs-target="#stockFiltersCollapse" aria-expanded="false" aria-controls="stockFiltersCollapse">
-                            <i class="bx bx-filter-alt"></i>
-                            <span>{{ localize('global.filters') }}</span>
-                            <i class="bx bx-chevron-down filter-toggle-icon rotated ms-1" style="transition: transform 0.2s;"></i>
-                        </button>
-                        <div class="collapse mt-3" id="stockFiltersCollapse">
-                            <form id="stockFiltersForm" method="GET" action="{{ route('pharmacy_fulfillments.stock') }}" class="row g-3">
-                                <div class="col-md-3">
-                                    <label for="search" class="form-label">{{ localize('global.search') }}</label>
-                                    <input type="text" class="form-control" id="search" name="search"
-                                        value="{{ request('search') }}" placeholder="{{ localize('global.search_by_medicine_pharmacy') }}">
-                                </div>
+                    <div class="card-body border-bottom">
+                        <form id="stockFiltersForm" method="GET" action="{{ route('pharmacy_fulfillments.stock') }}" class="row g-3">
+                            <div class="col-md-3">
+                                <label for="search" class="form-label">{{ localize('global.search') }}</label>
+                                <input type="text" class="form-control" id="search" name="search"
+                                    value="{{ request('search') }}" placeholder="{{ localize('global.search_by_medicine_pharmacy') }}">
+                            </div>
 
+                            <div class="col-md-3">
+                                <label for="medicine_id" class="form-label">{{ localize('global.medicine') }}</label>
+                                <select class="form-select select2" id="medicine_id" name="medicine_id" data-placeholder="{{ localize('global.all_medicines') }}">
+                                    <option value="">{{ localize('global.all_medicines') }}</option>
+                                    @foreach ($medicines as $medicine)
+                                        <option value="{{ $medicine->id }}" {{ (string) request('medicine_id') === (string) $medicine->id ? 'selected' : '' }}>
+                                            {{ $medicine->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            @if ($pharmacies && $pharmacies->isNotEmpty())
                                 <div class="col-md-3">
-                                    <label for="medicine_id" class="form-label">{{ localize('global.medicine') }}</label>
-                                    <select class="form-select select2 filter-auto-submit" id="medicine_id" name="medicine_id" data-placeholder="{{ localize('global.all_medicines') }}">
-                                        <option value="">{{ localize('global.all_medicines') }}</option>
-                                        @foreach ($medicines as $medicine)
-                                            <option value="{{ $medicine->id }}" {{ (string) request('medicine_id') === (string) $medicine->id ? 'selected' : '' }}>
-                                                {{ $medicine->name }}
+                                    <label for="pharmacy_id" class="form-label">{{ localize('global.pharmacy') }}</label>
+                                    <select class="form-select" id="pharmacy_id" name="pharmacy_id" required>
+                                        @foreach ($pharmacies as $pharmacy)
+                                            <option value="{{ $pharmacy->id }}" {{ (string) ($selectedPharmacyId ?? request('pharmacy_id')) === (string) $pharmacy->id ? 'selected' : '' }}>
+                                                {{ $pharmacy->name }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    <small class="text-muted">{{ localize('global.select_pharmacy_first_for_user') }}</small>
                                 </div>
+                            @endif
 
-                                @if ($pharmacies && $pharmacies->isNotEmpty())
-                                    <div class="col-md-3">
-                                        <label for="pharmacy_id" class="form-label">{{ localize('global.pharmacy') }}</label>
-                                        <select class="form-select filter-auto-submit" id="pharmacy_id" name="pharmacy_id" required>
-                                            @foreach ($pharmacies as $pharmacy)
-                                                <option value="{{ $pharmacy->id }}" {{ (string) ($selectedPharmacyId ?? request('pharmacy_id')) === (string) $pharmacy->id ? 'selected' : '' }}>
-                                                    {{ $pharmacy->name }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        <small class="text-muted">{{ localize('global.select_pharmacy_first_for_user') }}</small>
-                                    </div>
-                                @endif
+                            <div class="col-md-2">
+                                <label for="stock_status" class="form-label">{{ localize('global.stock_status') }}</label>
+                                <select class="form-select" id="stock_status" name="stock_status">
+                                    <option value="">{{ localize('global.all_statuses') }}</option>
+                                    <option value="out_of_stock" {{ request('stock_status') == 'out_of_stock' ? 'selected' : '' }}>
+                                        {{ localize('global.out_of_stock') }}
+                                    </option>
+                                    <option value="low_stock" {{ request('stock_status') == 'low_stock' ? 'selected' : '' }}>
+                                        {{ localize('global.low_stock') }}
+                                    </option>
+                                </select>
+                            </div>
 
-                                <div class="col-md-2">
-                                    <label for="stock_status" class="form-label">{{ localize('global.stock_status') }}</label>
-                                    <select class="form-select filter-auto-submit" id="stock_status" name="stock_status">
-                                        <option value="">{{ localize('global.all_statuses') }}</option>
-                                        <option value="out_of_stock" {{ request('stock_status') == 'out_of_stock' ? 'selected' : '' }}>
-                                            {{ localize('global.out_of_stock') }}
+                            <div class="col-md-2">
+                                <label for="sort_by" class="form-label">{{ localize('global.sort_by') }}</label>
+                                <select class="form-select" id="sort_by" name="sort_by">
+                                    <option value="medicine" {{ request('sort_by', 'medicine') == 'medicine' ? 'selected' : '' }}>{{ localize('global.medicine') }}</option>
+                                    <option value="pharmacy" {{ request('sort_by') == 'pharmacy' ? 'selected' : '' }}>{{ localize('global.pharmacy') }}</option>
+                                    <option value="income" {{ request('sort_by') == 'income' ? 'selected' : '' }}>{{ localize('global.stock_income') }}</option>
+                                    <option value="outcome" {{ request('sort_by') == 'outcome' ? 'selected' : '' }}>{{ localize('global.pharmacy_outcome') }}</option>
+                                    <option value="stock" {{ request('sort_by') == 'stock' ? 'selected' : '' }}>{{ localize('global.stock') }}</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-2">
+                                <label for="sort_order" class="form-label">{{ localize('global.sort_order') }}</label>
+                                <select class="form-select" id="sort_order" name="sort_order">
+                                    <option value="asc" {{ request('sort_order', 'asc') == 'asc' ? 'selected' : '' }}>{{ localize('global.ascending') }}</option>
+                                    <option value="desc" {{ request('sort_order') == 'desc' ? 'selected' : '' }}>{{ localize('global.descending') }}</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-2">
+                                <label for="per_page" class="form-label">{{ localize('global.per_page') }}</label>
+                                <select class="form-select" id="per_page" name="per_page">
+                                    @foreach ([10, 15, 25, 50, 100] as $perPage)
+                                        <option value="{{ $perPage }}" {{ request('per_page', 15) == $perPage ? 'selected' : '' }}>
+                                            {{ $perPage }}
                                         </option>
-                                        <option value="low_stock" {{ request('stock_status') == 'low_stock' ? 'selected' : '' }}>
-                                            {{ localize('global.low_stock') }}
-                                        </option>
-                                    </select>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <label for="sort_by" class="form-label">{{ localize('global.sort_by') }}</label>
-                                    <select class="form-select filter-auto-submit" id="sort_by" name="sort_by">
-                                        <option value="medicine" {{ request('sort_by', 'medicine') == 'medicine' ? 'selected' : '' }}>{{ localize('global.medicine') }}</option>
-                                        <option value="pharmacy" {{ request('sort_by') == 'pharmacy' ? 'selected' : '' }}>{{ localize('global.pharmacy') }}</option>
-                                        <option value="income" {{ request('sort_by') == 'income' ? 'selected' : '' }}>{{ localize('global.stock_income') }}</option>
-                                        <option value="outcome" {{ request('sort_by') == 'outcome' ? 'selected' : '' }}>{{ localize('global.pharmacy_outcome') }}</option>
-                                        <option value="stock" {{ request('sort_by') == 'stock' ? 'selected' : '' }}>{{ localize('global.stock') }}</option>
-                                    </select>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <label for="sort_order" class="form-label">{{ localize('global.sort_order') }}</label>
-                                    <select class="form-select filter-auto-submit" id="sort_order" name="sort_order">
-                                        <option value="asc" {{ request('sort_order', 'asc') == 'asc' ? 'selected' : '' }}>{{ localize('global.ascending') }}</option>
-                                        <option value="desc" {{ request('sort_order') == 'desc' ? 'selected' : '' }}>{{ localize('global.descending') }}</option>
-                                    </select>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <label for="per_page" class="form-label">{{ localize('global.per_page') }}</label>
-                                    <select class="form-select filter-auto-submit" id="per_page" name="per_page">
-                                        @foreach ([10, 15, 25, 50, 100] as $perPage)
-                                            <option value="{{ $perPage }}" {{ request('per_page', 15) == $perPage ? 'selected' : '' }}>
-                                                {{ $perPage }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-12">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bx bx-search"></i> {{ localize('global.search') }}
-                                    </button>
-                                    <a href="{{ route('pharmacy_fulfillments.stock') }}" class="btn btn-secondary">
-                                        <i class="bx bx-refresh"></i> {{ localize('global.clear') }}
-                                    </a>
-                                </div>
-                            </form>
-                        </div>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bx bx-search"></i> {{ localize('global.search') }}
+                                </button>
+                                <a href="{{ route('pharmacy_fulfillments.stock') }}" class="btn btn-secondary">
+                                    <i class="bx bx-refresh"></i> {{ localize('global.clear') }}
+                                </a>
+                            </div>
+                        </form>
                     </div>
 
                     <div class="card-body">
@@ -137,56 +130,44 @@
                             </span>
                         </div>
 
-                        <div class="table-responsive">
-                            <table class="table stock-table align-middle">
+                        <div class="table-responsive text-nowrap">
+                            <table class="table table-striped align-middle">
                                 <thead>
                                     <tr>
+                                        <th>{{ localize('global.number') }}</th>
                                         <th>{{ localize('global.medicine') }}</th>
                                         <th>{{ localize('global.pharmacy') }}</th>
-                                        <th class="text-end">{{ localize('global.stock_income') }}</th>
-                                        <th class="text-end">{{ localize('global.pharmacy_outcome') }}</th>
-                                        <th class="text-end">{{ localize('global.stock') }}</th>
+                                        <th>{{ localize('global.stock_income') }}</th>
+                                        <th>{{ localize('global.pharmacy_outcome') }}</th>
+                                        <th>{{ localize('global.stock') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse ($stockItems as $row)
+                                    @forelse ($stockItems as $index => $row)
                                         @php
                                             $stock = (int) $row->stock;
                                             $income = (int) $row->income;
                                             $outcome = (int) $row->outcome;
-                                            $rowClass = '';
-                                            if ($stock <= 0) {
-                                                $rowClass = 'stock-row-critical';
-                                            } elseif ($stock <= 10) {
-                                                $rowClass = 'stock-row-warning';
-                                            }
                                         @endphp
-                                        <tr class="{{ $rowClass }}">
-                                            <td>
-                                                <div class="fw-semibold">{{ $row->medicine_name ?? 'N/A' }}</div>
-                                            </td>
+                                        <tr>
+                                            <td>{{ ($stockItems->firstItem() ?? 1) + $index }}</td>
+                                            <td>{{ $row->medicine_name ?? 'N/A' }}</td>
                                             <td>{{ $row->pharmacy_name ?? 'N/A' }}</td>
-                                            <td class="text-end">
-                                                <span class="badge bg-success">{{ number_format($income) }}</span>
-                                            </td>
-                                            <td class="text-end">
-                                                <span class="badge bg-warning">{{ number_format($outcome) }}</span>
-                                            </td>
-                                            <td class="text-end">
-                                                @if ($stock < 0)
+                                            <td>{{ number_format($income) }}</td>
+                                            <td>{{ number_format($outcome) }}</td>
+                                            <td>
+                                                @if ($stock <= 0)
                                                     <span class="badge bg-danger">{{ number_format($stock) }}</span>
-                                                @elseif($stock == 0)
-                                                    <span class="badge bg-secondary">{{ number_format($stock) }}</span>
-                                                @elseif($stock <= 10)
+                                                @elseif ($stock <= 10)
                                                     <span class="badge bg-warning">{{ number_format($stock) }}</span>
                                                 @else
-                                                    <span class="badge bg-primary">{{ number_format($stock) }}</span>
+                                                    {{ number_format($stock) }}
                                                 @endif
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="5" class="text-center py-4">{{ localize('global.no_pharmacy_stock_found') }}</td>
+                                            <td colspan="6" class="text-center py-4">{{ localize('global.no_pharmacy_stock_found') }}</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -210,50 +191,3 @@
         </div>
     </div>
 @endsection
-
-@push('custom-css')
-    <style>
-        .filter-toggle-icon.rotated {
-            transform: rotate(-90deg);
-        }
-
-        .stock-table thead th {
-            white-space: nowrap;
-        }
-
-        .stock-row-warning {
-            background-color: rgba(255, 171, 0, 0.08);
-        }
-
-        .stock-row-critical {
-            background-color: rgba(255, 62, 29, 0.08);
-        }
-    </style>
-@endpush
-
-@push('custom-js')
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const form = document.getElementById('stockFiltersForm');
-            document.querySelectorAll('.filter-auto-submit').forEach(function(el) {
-                el.addEventListener('change', function() {
-                    form.submit();
-                });
-            });
-
-            var filtersCollapse = document.getElementById('stockFiltersCollapse');
-            var toggleIcon = document.querySelector('.filter-toggle-icon');
-            if (filtersCollapse && toggleIcon) {
-                filtersCollapse.addEventListener('show.bs.collapse', function() {
-                    toggleIcon.classList.remove('rotated');
-                });
-                filtersCollapse.addEventListener('hide.bs.collapse', function() {
-                    toggleIcon.classList.add('rotated');
-                });
-                if (!filtersCollapse.classList.contains('show')) {
-                    toggleIcon.classList.add('rotated');
-                }
-            }
-        });
-    </script>
-@endpush

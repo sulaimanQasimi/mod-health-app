@@ -25,7 +25,7 @@
                 <a href="{{ route('depots.requests.print', $depotRequest) }}" class="btn btn-outline-primary btn-sm" target="_blank">
                     <i class="bx bx-printer"></i> {{ localize('global.depot.print_form_14') }}
                 </a>
-                <a href="{{ route('depots.requests.index') }}" class="btn btn-outline-secondary btn-sm">{{ localize('global.back') }}</a>
+                <a href="{{ route('depots.requests.index', (($viewContext ?? 'depot') === 'pharmacy' || $depotRequest->pharmacy_id) ? ['destination_type' => 'pharmacy'] : []) }}" class="btn btn-outline-secondary btn-sm">{{ localize('global.back') }}</a>
             </div>
         </div>
         <div class="card-body">

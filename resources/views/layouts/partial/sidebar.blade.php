@@ -252,9 +252,18 @@
             </li>
         @endif
 
+        @php
+            $sidebarDepotRequest = request()->route('depotRequest');
+            $isPharmacyDepotRequestRoute = Route::is('depots.requests.*') && (
+                request('destination_type') === 'pharmacy'
+                || request('destination') === 'pharmacy'
+                || (is_object($sidebarDepotRequest) && ! empty($sidebarDepotRequest->pharmacy_id))
+            );
+            $isDepotDepotRequestRoute = Route::is('depots.requests.*') && ! $isPharmacyDepotRequestRoute;
+        @endphp
         @if ($canSeePharmacyStockMenu)
             <li
-                class="menu-item {{ Route::is('prescription_stocks.*') || Route::is('pharmacy_fulfillments.stock') || Route::is('pharmacies.*') || Route::is('depots.requests.*') ? 'active open' : '' }}">
+                class="menu-item {{ Route::is('prescription_stocks.*') || Route::is('pharmacy_fulfillments.stock') || Route::is('pharmacies.*') || $isPharmacyDepotRequestRoute ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-package"></i>
                     <div>{{ localize('global.prescription_stocks') }}</div>
@@ -278,7 +287,7 @@
                     @endif
 
                     @if ($isPharmacyManager || $isPharmacyProcurement || $sidebarUser?->hasRole(['admin', 'super_admin']))
-                        <li class="menu-item {{ Route::is('depots.requests.*') ? 'active' : '' }}">
+                        <li class="menu-item {{ $isPharmacyDepotRequestRoute ? 'active' : '' }}">
                             <a href="{{ route('depots.requests.index', ['destination_type' => 'pharmacy']) }}" class="menu-link">
                                 <div>{{ localize('global.request_from_depot') }}</div>
                             </a>
@@ -310,7 +319,7 @@
                 </ul>
             </li>
         @endif
-        <li class="menu-item {{ Route::is('depots.*') || Route::is('tools.*') ? 'active open' : '' }}">
+        <li class="menu-item {{ ((Route::is('depots.*') || Route::is('tools.*')) && ! $isPharmacyDepotRequestRoute) ? 'active open' : '' }}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-store"></i>
                 <div>{{ localize('global.depot.title') }}</div>
@@ -329,7 +338,7 @@
                 </li>
                 @endcan
                 @canany(['depot.request.create', 'depot.request.approve', 'depot.request.fulfill'])
-                <li class="menu-item {{ Route::is('depots.requests.*') ? 'active' : '' }}">
+                <li class="menu-item {{ $isDepotDepotRequestRoute ? 'active' : '' }}">
                     <a href="{{ route('depots.requests.index') }}" class="menu-link">
                         <div>{{ localize('global.depot.requests') }}</div>
                     </a>

@@ -201,7 +201,7 @@ class DepotRequestController extends Controller
             'canProcessRequest' => ($permissions['approve'] ?? false) || ($permissions['reject'] ?? false) || ($permissions['fulfill'] ?? false),
             'workflowSteps' => DepotRequest::WORKFLOW_STEPS,
             'context' => DepotRequestContext::forRequest($depotRequest),
-            'viewContext' => $this->isPharmacyRequestContext() ? 'pharmacy' : 'depot',
+            'viewContext' => ($this->isPharmacyRequestContext() || $depotRequest->isPharmacyRequest()) ? 'pharmacy' : 'depot',
             'currentRank' => $depotRequest->workflowRank(),
             'navUrls' => $this->depotNavUrls(),
             'navPermissions' => $this->depotNavPermissions(),

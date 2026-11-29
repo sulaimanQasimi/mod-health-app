@@ -24,7 +24,7 @@
                 <h5 class="mb-1">{{ localize('global.depot.new_request') }}</h5>
                 <small class="text-muted">{{ localize('global.depot.requests') }}</small>
             </div>
-            <a href="{{ route('depots.requests.index') }}" class="btn btn-outline-secondary">
+            <a href="{{ route('depots.requests.index', ($viewContext ?? 'depot') === 'pharmacy' ? ['destination_type' => 'pharmacy'] : []) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-arrow-back me-1"></i>{{ localize('global.back') }}
             </a>
         </div>

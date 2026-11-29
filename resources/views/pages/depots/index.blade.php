@@ -9,23 +9,13 @@
     <x-depot.nav-tabs active="index" :urls="$navUrls ?? []" :permissions="$navPermissions ?? null" />
 
     <div class="card mb-3">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <h5 class="mb-0">{{ localize('global.depot.title') }}</h5>
-            <div class="d-flex flex-wrap gap-2">
-                @if($permissions['create'] ?? true)
-                    <div class="btn-group">
-                        <a class="btn btn-primary" href="{{ route('depots.create', ['type' => 'main']) }}">
-                            <i class="bx bx-plus me-1"></i>{{ localize('global.depot.main_depot') }}
-                        </a>
-                        <a class="btn btn-outline-primary" href="{{ route('depots.create', ['type' => 'section']) }}">
-                            <i class="bx bx-git-branch me-1"></i>{{ localize('global.depot.section_depot') }}
-                        </a>
-                    </div>
-                @endif
-            </div>
+        <div class="card-header">
+            <h5 class="mb-0">
+                <i class="bx bx-filter-alt me-1"></i>{{ localize('global.documents.search') }}
+            </h5>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('depots.index') }}" class="row g-3 align-items-end mb-3">
+            <form method="GET" action="{{ route('depots.index') }}" class="row g-3 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label">{{ localize('global.search') }}</label>
                     <input
@@ -75,8 +65,8 @@
                     <label class="form-label">{{ localize('global.depot.is_base') }}</label>
                     <select name="is_base" class="form-select">
                         <option value="">{{ localize('global.all') }}</option>
-                        <option value="1" @selected(request('is_base') === '1')>{{ localize('global.depot.base') }}</option>
-                        <option value="0" @selected(request('is_base') === '0')>{{ localize('global.depot.child') }}</option>
+                        <option value="1" @selected(request('is_base') === '1')>{{ localize('global.depot.main_depot') }}</option>
+                        <option value="0" @selected(request('is_base') === '0')>{{ localize('global.depot.section_depot') }}</option>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -96,7 +86,26 @@
                     </a>
                 </div>
             </form>
+        </div>
+    </div>
 
+    <div class="card mb-3">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0">{{ localize('global.depot.list') }}</h5>
+            <div class="d-flex flex-wrap gap-2">
+                @if($permissions['create'] ?? true)
+                    <div class="btn-group">
+                        <a class="btn btn-primary" href="{{ route('depots.create', ['type' => 'main']) }}">
+                            <i class="bx bx-plus me-1"></i>{{ localize('global.depot.main_depot') }}
+                        </a>
+                        <a class="btn btn-outline-primary" href="{{ route('depots.create', ['type' => 'section']) }}">
+                            <i class="bx bx-git-branch me-1"></i>{{ localize('global.depot.section_depot') }}
+                        </a>
+                    </div>
+                @endif
+            </div>
+        </div>
+        <div class="card-body">
             <div class="table-responsive text-nowrap">
                 <table class="table table-hover">
                     <thead>
@@ -137,7 +146,7 @@
                                 </td>
                                 <td>
                                     <span @class(['badge', 'bg-warning text-dark' => $depot->is_base, 'bg-secondary' => ! $depot->is_base])>
-                                        {{ $depot->is_base ? localize('global.depot.base') : localize('global.depot.child') }}
+                                        {{ $depot->is_base ? localize('global.depot.main_depot') : localize('global.depot.section_depot') }}
                                     </span>
                                 </td>
                                 <td>
@@ -164,7 +173,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-muted text-center">{{ localize('global.no_data_found') }}</td>
+                                <td colspan="9" class="text-muted text-center">{{ localize('global.no_data_found') }}</td>
                             </tr>
                         @endforelse
                     </tbody>

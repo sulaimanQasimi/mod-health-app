@@ -106,7 +106,8 @@ class DepotController extends Controller
 
         $depot = DB::transaction(function () use ($data, $request, $isMain) {
             $depot = Depot::create([
-                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id'])->all(),
+                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id', 'department_id'])->all(),
+                'department_id' => $isMain ? null : ($data['department_id'] ?? null),
                 'parent_depot_id' => $isMain ? null : ($data['parent_depot_id'] ?? null),
                 'is_active' => $request->boolean('is_active', true),
                 'is_base' => $isMain,
@@ -379,7 +380,8 @@ class DepotController extends Controller
 
         DB::transaction(function () use ($data, $request, $depot, $isMain) {
             $depot->update([
-                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id'])->all(),
+                ...collect($data)->except(['user_ids', 'roles', 'depot_type', 'is_base', 'parent_depot_id', 'department_id'])->all(),
+                'department_id' => $isMain ? null : ($data['department_id'] ?? null),
                 'parent_depot_id' => $isMain ? null : ($data['parent_depot_id'] ?? null),
                 'is_active' => $request->boolean('is_active'),
                 'is_base' => $isMain,

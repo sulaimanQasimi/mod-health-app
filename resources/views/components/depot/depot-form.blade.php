@@ -27,20 +27,21 @@
         @error('branch_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
-    <div class="col-md-4">
-        <label for="department_id" class="form-label">{{ localize('global.depot.department') }}</label>
-        <select name="department_id" id="department_id" class="form-select select2 @error('department_id') is-invalid @enderror">
-            <option value="">{{ localize('global.depot.department') }}</option>
-            @foreach($departments as $department)
-                <option value="{{ $department->id }}" @selected(old('department_id', $depot->department_id ?? '') == $department->id)>{{ $department->name }}</option>
-            @endforeach
-        </select>
-        @error('department_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    </div>
-
     @if($isMainMode)
+        <input type="hidden" name="department_id" value="">
         <input type="hidden" name="parent_depot_id" value="">
     @else
+        <div class="col-md-4">
+            <label for="department_id" class="form-label">{{ localize('global.depot.department') }}</label>
+            <select name="department_id" id="department_id" class="form-select select2 @error('department_id') is-invalid @enderror">
+                <option value="">{{ localize('global.depot.department') }}</option>
+                @foreach($departments as $department)
+                    <option value="{{ $department->id }}" @selected(old('department_id', $depot->department_id ?? '') == $department->id)>{{ $department->name }}</option>
+                @endforeach
+            </select>
+            @error('department_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+
         <div class="col-md-4">
             <label for="parent_depot_id" class="form-label">{{ localize('global.depot.parent_depot') }}</label>
             <select name="parent_depot_id" id="parent_depot_id" class="form-select select2 @error('parent_depot_id') is-invalid @enderror" required>

@@ -530,9 +530,10 @@ class HospitalizationController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $html = view('pages.hospitalizations.reports.pdf_report', ['items' => $items])->render();
         if ($request->type == 'pdf') {
-            $mpdf = new Mpdf(['format' => 'A4-L']);
+            $mpdf = $this->createAppFontMpdf(['format' => 'A4-L']);
             $mpdf->WriteHTML($html);
             $mpdf->Output('pdf_report.pdf', 'D');
+            return null;
         } else {
             $spreadsheet = $reader->load('report_templates/hospitalizations_report.xlsx');
             $sheet = $spreadsheet->getActiveSheet();
@@ -572,6 +573,37 @@ class HospitalizationController extends Controller
         $response->headers->set('Content-Disposition', 'attachment;filename="item_report.xls"');
         $response->headers->set('Cache-Control', 'max-age=0');
         return $response;
+    }
+
+    /**
+     * Create an mPDF instance using the same Persian app font (mod_font.ttf).
+     */
+    private function createAppFontMpdf(array $options = []): Mpdf
+    {
+        $defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
+        $fontDirs = $defaultConfig['fontDir'];
+
+        $defaultFontConfig = (new \Mpdf\Config\FontVariables())->getDefaults();
+        $fontData = $defaultFontConfig['fontdata'];
+
+        $config = array_merge([
+            'mode' => 'utf-8',
+            'format' => 'A4-L',
+            'directionality' => 'rtl',
+            'autoScriptToLang' => true,
+            'autoLangToFont' => true,
+            'fontDir' => array_merge($fontDirs, [
+                public_path('assets/fonts'),
+            ]),
+            'fontdata' => $fontData + [
+                'persian_font' => [
+                    'R' => 'mod_font.ttf',
+                ],
+            ],
+            'default_font' => 'persian_font',
+        ], $options);
+
+        return new Mpdf($config);
     }
 
     public function updateHospitalization(Request $request, $id)

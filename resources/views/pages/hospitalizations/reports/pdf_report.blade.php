@@ -1,33 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-
+    <title>{{ localize('global.hospitalizations_report_title') }}</title>
     <style type="text/css">
-     @font-face {
-            font-family: 'ModFont';
-            src: url('{{ asset("assets/fonts/mod_font.ttf") }}') format('truetype');
-            font-weight: normal;
-            font-style: normal;
-        }
-        
-        *{
-            font-family: 'ModFont', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
         body,
-        .label {
-            font-family: 'ModFont', 'Arial', sans-serif !important;
+        body * {
+            font-family: persian_font, DejaVu Sans, sans-serif !important;
+            font-weight: normal !important;
         }
 
-        .excel_table_title {
+        body {
+            direction: rtl;
+            text-align: right;
+            margin: 0;
+            padding: 20px;
+            background-color: #fff;
+        }
+
+        .header {
             text-align: center;
+            margin-bottom: 24px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 16px;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+
+        .header-table td {
+            border: none;
+            vertical-align: middle;
+            padding: 4px;
+        }
+
+        .logo-image {
+            width: 70px;
+            height: 70px;
+            object-fit: contain;
+        }
+
+        .header h1 {
+            color: #333;
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .header p {
+            color: #666;
+            margin: 5px 0 0 0;
+            font-size: 12px;
         }
 
         #print_excel_table {
             border-collapse: collapse;
             width: 100%;
             direction: rtl;
+            font-size: 11px;
         }
 
         #print_excel_table td,
@@ -41,13 +74,9 @@
             background-color: #f2f2f2;
         }
 
-        #print_excel_table tr:hover {
-            background-color: #ddd;
-        }
-
         #print_excel_table th {
-            padding-top: 12px;
-            padding-bottom: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
             text-align: center;
             background-color: #c2bfbf;
             color: rgb(34, 33, 33);
@@ -56,7 +85,23 @@
 </head>
 
 <body>
-    <h2 class="excel_table_title">{{ localize('global.hospitalizations_report_title') }}</h2>
+    <div class="header">
+        <table class="header-table">
+            <tr>
+                <td style="width: 15%; text-align: right;">
+                    <img src="{{ public_path('images/logos/لوگو قومنداني.JPG') }}" alt="Logo" class="logo-image">
+                </td>
+                <td style="width: 70%; text-align: center;">
+                    <h1>{{ localize('global.hospitalizations_report_title') }}</h1>
+                    <p>{{ localize('global.generated_on') }}: {{ now()->format('Y/m/d H:i:s') }}</p>
+                </td>
+                <td style="width: 15%; text-align: left;">
+                    <img src="{{ public_path('images/logos/لوگوی جدید وزارت دفاع ملی.png') }}" alt="Logo" class="logo-image">
+                </td>
+            </tr>
+        </table>
+    </div>
+
     <div class="col-md-12 mt-2">
         <table class="table" id="print_excel_table">
             <thead>

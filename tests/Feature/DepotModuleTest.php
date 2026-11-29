@@ -203,7 +203,6 @@ class DepotModuleTest extends TestCase
         $service = app(DepotRequestService::class);
         $service->submit($depotRequest);
         $service->approve($depotRequest->fresh());
-        $service->fulfill($depotRequest->fresh());
 
         $depotRequest->refresh();
         $this->assertSame(DepotRequest::STATUS_FULFILLED, $depotRequest->status);

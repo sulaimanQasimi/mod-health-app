@@ -95,7 +95,14 @@ class DepotRequestService
                 'approved_at' => now(),
             ]);
 
-            return $request->fresh();
+            $request = $request->fresh();
+
+            // Pharmacy requests: approval immediately moves stock into pharmacy incomes.
+            if ($request->isPharmacyRequest()) {
+                return $this->fulfill($request);
+            }
+
+            return $request;
         });
     }
 

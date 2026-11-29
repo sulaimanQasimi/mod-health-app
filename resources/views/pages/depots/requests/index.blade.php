@@ -12,12 +12,14 @@
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <h5 class="mb-1">{{ localize('global.depot.requests') }}</h5>
+                <h5 class="mb-1">
+                    {{ ($viewContext ?? 'depot') === 'pharmacy' ? localize('global.request_from_depot') : localize('global.depot.requests') }}
+                </h5>
                 <small class="text-muted">{{ localize('global.depot.request_items') }}</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 @if($permissions['create'] ?? true)
-                    <a href="{{ route('depots.requests.create') }}" class="btn btn-primary">
+                    <a href="{{ route('depots.requests.create', ($viewContext ?? 'depot') === 'pharmacy' ? ['destination' => 'pharmacy'] : []) }}" class="btn btn-primary">
                         <i class="bx bx-plus me-1"></i>{{ localize('global.depot.new_request') }}
                     </a>
                 @endif

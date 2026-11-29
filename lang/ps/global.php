@@ -4439,6 +4439,7 @@ return [
 'usage_count' => 'تحویل شوی',
 'no_medicine_usage_found' => 'هیڅ د درمل کارول ونه موندل شول',
 'search_by_medicine' => 'پر درمل لټون',
+'request_from_depot' => 'له ډیپو څخه غوښتنه',
 'pharmacy_fulfillments' => 'د درملتون بشپړول',
 'unit_type' => 'د واحد ډول',
 'form_no' => 'د فورم شمېره',

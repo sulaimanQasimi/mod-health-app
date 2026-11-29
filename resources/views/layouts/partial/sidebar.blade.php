@@ -254,7 +254,7 @@
 
         @if ($canSeePharmacyStockMenu)
             <li
-                class="menu-item {{ Route::is('prescription_stocks.*') || Route::is('pharmacy_fulfillments.*') || Route::is('pharmacies.*') ? 'active open' : '' }}">
+                class="menu-item {{ Route::is('prescription_stocks.*') || Route::is('pharmacy_fulfillments.stock') || Route::is('pharmacies.*') || Route::is('depots.requests.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-package"></i>
                     <div>{{ localize('global.prescription_stocks') }}</div>
@@ -278,9 +278,9 @@
                     @endif
 
                     @if ($isPharmacyManager || $isPharmacyProcurement || $sidebarUser?->hasRole(['admin', 'super_admin']))
-                        <li class="menu-item {{ Route::is('pharmacy_fulfillments.*') ? 'active' : '' }}">
-                            <a href="{{ route('pharmacy_fulfillments.index') }}" class="menu-link">
-                                <div>{{ localize('global.pharmacy_fulfillments') }}</div>
+                        <li class="menu-item {{ Route::is('depots.requests.*') ? 'active' : '' }}">
+                            <a href="{{ route('depots.requests.index', ['destination_type' => 'pharmacy']) }}" class="menu-link">
+                                <div>{{ localize('global.request_from_depot') }}</div>
                             </a>
                         </li>
                         <li class="menu-item {{ Route::is('pharmacy_fulfillments.stock') ? 'active' : '' }}">
@@ -291,11 +291,6 @@
                     @endif
 
                     @if ($isPharmacyManager || $sidebarUser?->hasRole(['admin', 'super_admin']))
-                        <li class="menu-item {{ Route::is('incomes.*') ? 'active' : '' }}">
-                            <a href="{{ route('incomes.index') }}" class="menu-link">
-                                <div>{{ localize('global.stock_income') }}</div>
-                            </a>
-                        </li>
                         <li class="menu-item {{ Route::is('outcomes.index') ? 'active' : '' }}">
                             <a href="{{ route('outcomes.index') }}" class="menu-link">
                                 <div>{{ localize('global.stock_outcome') }}</div>

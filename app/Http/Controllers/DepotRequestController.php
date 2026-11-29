@@ -361,14 +361,20 @@ class DepotRequestController extends Controller
     {
         $this->authorizeDepotRequestRecord($depotRequest, DepotRolePermissions::ACTION_REQUEST_APPROVE);
 
+        $wasPharmacyRequest = $depotRequest->isPharmacyRequest();
+
         try {
-            $this->requestService->approve($depotRequest);
+            $depotRequest = $this->requestService->approve($depotRequest);
         } catch (ValidationException $e) {
             return $this->redirectWithValidationToast($e);
         }
 
+        $message = $wasPharmacyRequest
+            ? localize('global.depot.request_fulfilled_and_transferred')
+            : localize('global.depot.request_approved');
+
         return redirect()->route('depots.requests.show', $depotRequest)
-            ->with('success', localize('global.depot.request_approved'));
+            ->with('success', $message);
     }
 
     public function reject(Request $request, DepotRequest $depotRequest): RedirectResponse

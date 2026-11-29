@@ -4048,6 +4048,7 @@ return [
     'medicine_usage_statistics' => 'Medicine usage statistics',
     'usage_count' => 'Delivered',
     'no_medicine_usage_found' => 'No medicine usage found to display',
+    'request_from_depot' => 'Request from Depot',
     'pharmacy_fulfillments' => 'Pharmacy fulfillments',
     'unit_type' => 'Unit type',
     'form_no' => 'Form number',

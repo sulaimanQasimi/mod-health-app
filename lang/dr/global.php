@@ -4471,6 +4471,7 @@ return [
     'search_by_medicine' => 'جستجو بر اساس نام ادویه',
     'search' => 'جستجو',
     'clear' => 'پاک کردن',
+    'request_from_depot' => 'درخواست از دیپو',
     'pharmacy_fulfillments' => 'اکمال دواخانه',
     'unit_type' => 'نوع واحد',
     'form_no' => 'شماره فرم',

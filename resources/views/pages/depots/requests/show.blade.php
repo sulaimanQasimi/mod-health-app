@@ -103,7 +103,7 @@
                 @if($permissions['reject'] ?? false)
                     <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ localize('global.reject') }}</button>
                 @endif
-                @if($permissions['fulfill'] ?? false)
+                @if(($permissions['fulfill'] ?? false) && ! $depotRequest->isPharmacyRequest())
                     <form action="{{ route('depots.requests.fulfill', $depotRequest) }}" method="POST">@csrf<button class="btn btn-primary" onclick="return confirm(@json(localize('global.depot.confirm_fulfill')))">{{ localize('global.fulfill') }}</button></form>
                 @endif
                 @if($permissions['cancel'] ?? false)

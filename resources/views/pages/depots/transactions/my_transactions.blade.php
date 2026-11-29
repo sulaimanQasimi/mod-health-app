@@ -7,7 +7,7 @@
     @endif
 
     {{-- Header --}}
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-5">
         <div>
             <h4 class="mb-1">{{ localize('global.depot.depot_transactions') }}</h4>
             <p class="text-muted mb-0">
@@ -32,13 +32,13 @@
     </div>
 
     {{-- Summary cards --}}
-    <div class="row g-3 mb-4">
+    <div class="row g-4 mb-5">
         <div class="col-6 col-lg-3">
-            <div class="card bg-label-primary h-100">
-                <div class="card-body">
+            <div class="card bg-label-primary h-100 shadow-none">
+                <div class="card-body py-4">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <div class="text-muted small mb-1">{{ localize('global.all') }}</div>
+                            <div class="text-muted small mb-2">{{ localize('global.all') }}</div>
                             <h4 class="mb-0 text-primary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                 {{ number_format($stats['total'] ?? 0) }}
                             </h4>
@@ -49,11 +49,11 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="card bg-label-success h-100">
-                <div class="card-body">
+            <div class="card bg-label-success h-100 shadow-none">
+                <div class="card-body py-4">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <div class="text-muted small mb-1">{{ localize('global.completed') }}</div>
+                            <div class="text-muted small mb-2">{{ localize('global.completed') }}</div>
                             <h4 class="mb-0 text-success" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                 {{ number_format($stats['completed'] ?? 0) }}
                             </h4>
@@ -64,11 +64,11 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="card bg-label-info h-100">
-                <div class="card-body">
+            <div class="card bg-label-info h-100 shadow-none">
+                <div class="card-body py-4">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <div class="text-muted small mb-1">{{ localize('global.depot.stock_in') }}</div>
+                            <div class="text-muted small mb-2">{{ localize('global.depot.stock_in') }}</div>
                             <h4 class="mb-0 text-info" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                 {{ number_format($stats['stock_in'] ?? 0) }}
                             </h4>
@@ -79,11 +79,11 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="card bg-label-warning h-100">
-                <div class="card-body">
+            <div class="card bg-label-warning h-100 shadow-none">
+                <div class="card-body py-4">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
-                            <div class="text-muted small mb-1">{{ localize('global.depot.stock_out') }}</div>
+                            <div class="text-muted small mb-2">{{ localize('global.depot.stock_out') }}</div>
                             <h4 class="mb-0 text-warning" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
                                 {{ number_format($stats['stock_out'] ?? 0) }}
                             </h4>
@@ -96,9 +96,9 @@
     </div>
 
     {{-- Filters + table --}}
-    <div class="card">
-        <div class="card-header border-bottom">
-            <form method="GET" action="{{ route('depots.transactions.my') }}" id="myTxnFilters" class="row g-3 align-items-end">
+    <div class="card mb-4">
+        <div class="card-header border-bottom pb-4">
+            <form method="GET" action="{{ route('depots.transactions.my') }}" id="myTxnFilters" class="row g-4 align-items-end">
                 @if($userDepots->count() > 1)
                     <div class="col-md-3">
                         <label class="form-label" for="depot_id">{{ localize('global.depot.depot') }}</label>
@@ -180,8 +180,8 @@
             </form>
         </div>
 
-        <div class="card-body">
-            <div class="d-flex flex-wrap gap-2 mb-3">
+        <div class="card-body pt-4">
+            <div class="d-flex flex-wrap gap-2 mb-4">
                 @foreach($statusChips as $chip)
                     <a
                         href="{{ $chip['url'] }}"
@@ -196,7 +196,7 @@
                 @endforeach
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-4">
                 <span class="text-muted small">
                     {{ localize('global.showing') }}
                     {{ $transactions->firstItem() ?? 0 }}

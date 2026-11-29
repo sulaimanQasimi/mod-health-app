@@ -4584,6 +4584,7 @@ return [
         'destination_pharmacy_required' => 'Destination pharmacy is required.',
         'requesting_depot_must_be_active' => 'Requesting depot must be active.',
         'source_depot_must_be_active' => 'Source depot must be active.',
+        'pharmacy_request_requires_main_depot' => 'Pharmacy requests may only target a main (parent) depot.',
         'only_pending_can_be_approved' => 'Only pending requests can be approved.',
         'only_pending_can_be_rejected' => 'Only pending requests can be rejected.',
         'only_approved_can_be_fulfilled' => 'Only approved requests can be fulfilled.',

@@ -42,6 +42,7 @@
                     :source-depot-options="$sourceDepotOptions"
                     :view-context="$viewContext"
                     :lock-requesting-depot="$lockRequestingDepot"
+                    :lock-pharmacy="$lockPharmacy ?? false"
                     :depot-request="$depotRequest"
                     :form-data="$formData"
                     :user-pharmacies="$userPharmacies ?? null"

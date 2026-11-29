@@ -23,11 +23,17 @@ class DepotRequestAuthorization
             return false;
         }
 
-        if ($user->hasRole(['super_admin', 'admin']) || $user->hasSpatieDepotPermission($action)) {
+        // Super admins may process any request.
+        if ($user->hasRole(['super_admin', 'admin'])) {
             return true;
         }
 
-        return $user->hasDepotAccess($processingDepotId)
-            && $user->canPerformDepotAction($processingDepotId, $action);
+        // Approve / reject / fulfill are depot-side actions only.
+        // Pharmacy users must not process requests even if they can create them.
+        if (! $user->hasDepotAccess($processingDepotId)) {
+            return false;
+        }
+
+        return $user->canPerformDepotAction($processingDepotId, $action);
     }
 }

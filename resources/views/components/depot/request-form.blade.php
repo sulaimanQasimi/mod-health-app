@@ -26,12 +26,15 @@
 
     <div class="col-md-4" id="pharmacy-wrap" @if(! $isPharmacyDestination) style="display:none" @endif>
         <label class="form-label" for="pharmacy_id">{{ localize('global.pharmacy') }}</label>
-        <select name="pharmacy_id" id="pharmacy_id" class="form-select select2 @error('pharmacy_id') is-invalid @enderror">
+        <select name="pharmacy_id" id="pharmacy_id" class="form-select select2 @error('pharmacy_id') is-invalid @enderror" @if($lockPharmacy) disabled @endif>
             <option value="">{{ localize('global.select') }}</option>
             @foreach($pharmacyChoices as $pharmacy)
                 <option value="{{ $pharmacy->id }}" @selected(old('pharmacy_id', $defaults['pharmacy_id'] ?? '') == $pharmacy->id)>{{ $pharmacy->name }}</option>
             @endforeach
         </select>
+        @if($lockPharmacy)
+            <input type="hidden" name="pharmacy_id" value="{{ old('pharmacy_id', $defaults['pharmacy_id'] ?? '') }}">
+        @endif
         @error('pharmacy_id')<small class="text-danger">{{ $message }}</small>@enderror
     </div>
 

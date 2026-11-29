@@ -66,6 +66,7 @@ class RequestForm extends Component
         public array $sourceDepotOptions = [],
         public string $viewContext = 'depot',
         public bool $lockRequestingDepot = false,
+        public bool $lockPharmacy = false,
         public ?object $depotRequest = null,
         public array $formData = [],
         public ?iterable $userPharmacies = null,

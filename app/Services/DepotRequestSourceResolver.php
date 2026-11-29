@@ -133,12 +133,15 @@ class DepotRequestSourceResolver
     }
 
     /**
+     * Pharmacy requests may only target main (parent) depots.
+     *
      * @return list<array{id: int, name: string}>
      */
     public function sourceOptionsForPharmacyRequest(?User $user = null): array
     {
         return Depot::query()
             ->where('is_active', true)
+            ->where('is_base', true)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Depot $depot) => [
@@ -156,6 +159,12 @@ class DepotRequestSourceResolver
         if (! $sourceDepot || ! $sourceDepot->is_active) {
             throw ValidationException::withMessages([
                 'source_depot_id' => localize('global.depot.source_depot_must_be_active'),
+            ]);
+        }
+
+        if (! $sourceDepot->is_base) {
+            throw ValidationException::withMessages([
+                'source_depot_id' => localize('global.depot.pharmacy_request_requires_main_depot'),
             ]);
         }
     }

@@ -4663,6 +4663,7 @@ return [
         'destination_pharmacy_required' => 'دواخانه مقصد الزامی است.',
         'requesting_depot_must_be_active' => 'دیپوی درخواست‌کننده باید فعال باشد.',
         'source_depot_must_be_active' => 'دیپوی منبع باید فعال باشد.',
+        'pharmacy_request_requires_main_depot' => 'درخواست دواخانه فقط به دیپوی اصلی (والد) ارسال می‌شود.',
         'only_pending_can_be_approved' => 'فقط درخواست‌های در انتظار قابل تأیید هستند.',
         'only_pending_can_be_rejected' => 'فقط درخواست‌های در انتظار قابل رد هستند.',
         'only_approved_can_be_fulfilled' => 'فقط درخواست‌های تأییدشده قابل تکمیل هستند.',

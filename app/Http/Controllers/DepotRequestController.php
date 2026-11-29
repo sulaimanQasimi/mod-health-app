@@ -103,6 +103,16 @@ class DepotRequestController extends Controller
             $defaultSourceDepotId = (int) $sourceDepotOptions[0]['id'];
         }
 
+        // Pharmacy-side requests: only the caller's related pharmacy, locked.
+        if ($isPharmacyDestination && $defaultPharmacyId !== '' && $user && ! $this->isDepotSystemAdmin($user)) {
+            $allowedPharmacyIds = $this->allowedPharmacyIdsForRequests($user);
+            if (! in_array((int) $defaultPharmacyId, $allowedPharmacyIds, true)) {
+                $defaultPharmacyId = (string) ($allowedPharmacyIds[0] ?? '');
+            }
+        }
+
+        $pharmacyContext = $this->isPharmacyRequestContext();
+
         return view('pages.depots.requests.create', array_merge($this->bladeFormOptions(), [
             'defaults' => [
                 'destination_type' => $destination === 'pharmacy' ? 'pharmacy' : 'depot',
@@ -112,7 +122,8 @@ class DepotRequestController extends Controller
             ],
             'sourceDepotOptions' => $sourceDepotOptions,
             'lockRequestingDepot' => $destination !== 'pharmacy' && $requestingDepotId !== null,
-            'viewContext' => $this->isPharmacyRequestContext() ? 'pharmacy' : 'depot',
+            'lockPharmacy' => $pharmacyContext && $defaultPharmacyId !== '',
+            'viewContext' => $pharmacyContext ? 'pharmacy' : 'depot',
             'userPharmacies' => $user?->activePharmacies ?? collect(),
             'depotRequest' => null,
             'formItems' => old('items', [['medicine_id' => '', 'tool_id' => '', 'unit_id' => '', 'quantity' => 1, 'batch_number' => '']]),
@@ -293,17 +304,21 @@ class DepotRequestController extends Controller
             $formItems = [['medicine_id' => '', 'tool_id' => '', 'unit_id' => '', 'quantity' => 1, 'batch_number' => '']];
         }
 
+        $pharmacyContext = $this->isPharmacyRequestContext();
+        $pharmacyId = (string) ($depotRequest->pharmacy_id ?? '');
+
         return view('pages.depots.requests.edit', array_merge($this->bladeFormOptions(), [
             'depotRequest' => $depotRequest,
             'defaults' => [
                 'destination_type' => $depotRequest->isPharmacyRequest() ? 'pharmacy' : 'depot',
                 'requesting_depot_id' => (string) ($depotRequest->requesting_depot_id ?? ''),
-                'pharmacy_id' => (string) ($depotRequest->pharmacy_id ?? ''),
+                'pharmacy_id' => $pharmacyId,
                 'source_depot_id' => (string) $depotRequest->source_depot_id,
             ],
             'sourceDepotOptions' => $sourceDepotOptions,
             'lockRequestingDepot' => false,
-            'viewContext' => $this->isPharmacyRequestContext() ? 'pharmacy' : 'depot',
+            'lockPharmacy' => $pharmacyContext && $pharmacyId !== '',
+            'viewContext' => $pharmacyContext ? 'pharmacy' : 'depot',
             'userPharmacies' => $user?->activePharmacies ?? collect(),
             'formItems' => $formItems,
             'navUrls' => $this->depotNavUrls(),
@@ -602,6 +617,10 @@ class DepotRequestController extends Controller
 
         $sourceDepot = Depot::query()->find($sourceDepotId);
         abort_unless($sourceDepot && $sourceDepot->is_active, 404);
+
+        if ($isPharmacyDestination) {
+            abort_unless((bool) $sourceDepot->is_base, 404);
+        }
 
         session(['depot_request_source_hint' => $sourceDepotId]);
 

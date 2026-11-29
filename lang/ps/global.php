@@ -4726,6 +4726,7 @@ return [
         'destination_pharmacy_required' => 'د منزل دواخانه اړینه ده.',
         'requesting_depot_must_be_active' => 'غوښتونکی ډیپو باید فعال وي.',
         'source_depot_must_be_active' => 'سرچینه ډیپو باید فعال وي.',
+        'pharmacy_request_requires_main_depot' => 'د درملتون غوښتنه یوازې اصلي (پلرني) ډیپو ته لیږل کیږي.',
         'only_pending_can_be_approved' => 'یوازې په تمه غوښتنې تایید کیدی شي.',
         'only_pending_can_be_rejected' => 'یوازې په تمه غوښتنې رد کیدی شي.',
         'only_approved_can_be_fulfilled' => 'یوازې تایید شوې غوښتنې بشپړېدای شي.',

@@ -1596,6 +1596,7 @@ return [
 'total_stock' => 'ټول موجودي',
 'pharmacy_income' => 'دواخانه وارده',
 'pharmacy_outcome' => 'توضیح شوی',
+'pending_from_depot' => 'د ډیپو څخه پاتې',
 'pharmacy_created_successfully.' => 'دواخانه په بریالیتوب جوړه شوه',
 'pharmacy_updated_successfully.' => 'دواخانه په بریالیتوب تازه شوه',
 'pharmacy_deleted_successfully.' => 'دواخانه په بریالیتوب حذف شوه',

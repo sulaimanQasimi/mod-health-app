@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DepotRequest;
 use App\Models\PharmacyFulfillment;
 use App\Models\Medicine;
 use App\Models\Pharmacy;
@@ -376,16 +377,17 @@ class PharmacyFulfillmentController extends Controller
 
     /**
      * Pharmacy stock dashboard: income (sum of fulfillments) minus outcome (sum of outcomes) per medicine per pharmacy.
+     * Always scoped to ONE pharmacy. Stats use light aggregates; the heavy CTE runs once for the paginated table.
      */
     public function stock(Request $request)
     {
         $user = Auth::user();
-        $userPharmacies = $user->activePharmacies;
         $isAdmin = $user->hasRole(['admin', 'super_admin']);
+        $userPharmacies = $user->activePharmacies()->get(['pharmacies.id', 'pharmacies.name']);
 
         // Always scope to ONE pharmacy on stock — scanning all pharmacies 504s on production.
         $pharmacies = $isAdmin
-            ? Pharmacy::orderBy('name')->get(['id', 'name'])
+            ? Pharmacy::query()->orderBy('name')->get(['id', 'name'])
             : $userPharmacies->sortBy('name')->values();
 
         $selectedPharmacyId = $request->filled('pharmacy_id')
@@ -396,40 +398,60 @@ class PharmacyFulfillmentController extends Controller
             abort(403);
         }
 
+        $stockStats = [
+            'medicine_types' => 0,
+            'distributed' => 0,
+            'left_in_stock' => 0,
+            'pending_from_depot' => 0,
+        ];
+
         if (!$selectedPharmacyId) {
             $stockItems = new \Illuminate\Pagination\Paginator([], 15);
             $medicines = collect();
+
             return view('pages.pharmacy_fulfillments.stock', compact(
                 'stockItems',
                 'pharmacies',
                 'userPharmacies',
                 'medicines',
-                'selectedPharmacyId'
+                'selectedPharmacyId',
+                'stockStats'
             ));
         }
 
         $pharmacyId = (int) $selectedPharmacyId;
+        $pharmacyName = (string) ($pharmacies->firstWhere('id', $pharmacyId)->name
+            ?? Pharmacy::query()->whereKey($pharmacyId)->value('name')
+            ?? '');
+        $pharmacyNameSql = DB::getPdo()->quote($pharmacyName);
 
-        // Only medicines already used by this pharmacy (not the full medicines table).
-        $medicineIds = DB::table('pharmacy_fulfillments')
-            ->where('pharmacy_id', $pharmacyId)
+        // Cap medicine filter options so select2 payload stays small.
+        $medicines = Medicine::query()
             ->whereNull('deleted_at')
-            ->distinct()
-            ->pluck('medicine_id');
+            ->whereIn('id', function ($query) use ($pharmacyId) {
+                $query->select('medicine_id')
+                    ->from('pharmacy_fulfillments')
+                    ->where('pharmacy_id', $pharmacyId)
+                    ->whereNull('deleted_at');
+            })
+            ->orderBy('name')
+            ->limit(400)
+            ->get(['id', 'name']);
 
         if ($request->filled('medicine_id')) {
-            $medicineIds = $medicineIds->push((int) $request->medicine_id)->unique()->values();
+            $selectedMedicineId = (int) $request->medicine_id;
+            if (!$medicines->contains('id', $selectedMedicineId)) {
+                $selectedMedicine = Medicine::query()
+                    ->whereNull('deleted_at')
+                    ->whereKey($selectedMedicineId)
+                    ->first(['id', 'name']);
+                if ($selectedMedicine) {
+                    $medicines = $medicines->prepend($selectedMedicine)->values();
+                }
+            }
         }
 
-        $medicines = $medicineIds->isEmpty()
-            ? collect()
-            : Medicine::query()
-                ->whereNull('deleted_at')
-                ->whereIn('id', $medicineIds)
-                ->orderBy('name')
-                ->get(['id', 'name']);
-
-        // Single CTE for one pharmacy (no second stats pass — view does not use stockStats).
+        // Build stock once into a temp table — cards + paginated list read from it (no double CTE).
         $cte = "
             WITH ft AS (
                 SELECT pharmacy_id, medicine_id, SUM(CAST(amount AS UNSIGNED)) AS total
@@ -464,7 +486,7 @@ class PharmacyFulfillmentController extends Controller
                 m.id AS medicine_id,
                 m.name AS medicine_name,
                 {$pharmacyId} AS pharmacy_id,
-                (SELECT name FROM pharmacies WHERE id = {$pharmacyId} LIMIT 1) AS pharmacy_name,
+                {$pharmacyNameSql} AS pharmacy_name,
                 COALESCE(ft.total, 0) AS income,
                 COALESCE(ot.total, 0) AS outcome,
                 COALESCE(ft.total, 0) - COALESCE(ot.total, 0) AS stock
@@ -474,7 +496,33 @@ class PharmacyFulfillmentController extends Controller
             LEFT JOIN ot ON ot.pharmacy_id = u.pharmacy_id AND ot.medicine_id = u.medicine_id
         ";
 
-        $baseQuery = DB::table(DB::raw("({$cte}) as stock_rows"));
+        DB::statement('DROP TEMPORARY TABLE IF EXISTS tmp_pf_stock');
+        DB::statement("CREATE TEMPORARY TABLE tmp_pf_stock AS {$cte}");
+        DB::statement('ALTER TABLE tmp_pf_stock ADD INDEX tmp_pf_stock_medicine_id (medicine_id)');
+        DB::statement('ALTER TABLE tmp_pf_stock ADD INDEX tmp_pf_stock_stock (stock)');
+
+        $statsRow = DB::table('tmp_pf_stock')
+            ->selectRaw('
+                COUNT(*) as medicine_types,
+                COALESCE(SUM(outcome), 0) as distributed,
+                COALESCE(SUM(stock), 0) as left_in_stock
+            ')
+            ->first();
+
+        $stockStats = [
+            'medicine_types' => (int) ($statsRow->medicine_types ?? 0),
+            'distributed' => (int) ($statsRow->distributed ?? 0),
+            'left_in_stock' => (int) ($statsRow->left_in_stock ?? 0),
+            'pending_from_depot' => (int) DB::table('depot_request_items as dri')
+                ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
+                ->whereNull('dr.deleted_at')
+                ->where('dr.pharmacy_id', $pharmacyId)
+                ->where('dr.status', DepotRequest::STATUS_PENDING)
+                ->whereNotNull('dri.medicine_id')
+                ->sum('dri.quantity'),
+        ];
+
+        $baseQuery = DB::table('tmp_pf_stock');
 
         if ($request->filled('search')) {
             $baseQuery->where('medicine_name', 'like', '%' . $request->search . '%');
@@ -513,7 +561,8 @@ class PharmacyFulfillmentController extends Controller
             'pharmacies',
             'userPharmacies',
             'medicines',
-            'selectedPharmacyId'
+            'selectedPharmacyId',
+            'stockStats'
         ));
     }
 

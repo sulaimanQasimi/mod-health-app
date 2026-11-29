@@ -1622,6 +1622,7 @@ return [
     'total_stock' => 'موجودی کل',
     'pharmacy_income' => 'وارده دواخانه',
     'pharmacy_outcome' => 'توضیح شده',
+    'pending_from_depot' => 'در انتظار از دیپو',
     'income_record_created_successfully.' => 'رکورد وارده با موفقیت ایجاد شد',
     'outcome_record_created_successfully.' => 'رکورد خروجی با موفقیت ایجاد شد',
     'appointment_created_successfully.' => 'ملاقات با موفقیت ایجاد شد',

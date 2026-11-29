@@ -6,6 +6,87 @@
             @if (Session::has('success') || Session::has('error') || Session::has('warning'))
                 @include('components.toast')
             @endif
+
+            <!-- Statistics Cards -->
+            <div class="row g-4 mb-4">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card bg-label-secondary">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <div class="content-left">
+                                    <span>{{ localize('global.medicine_types') }}</span>
+                                    <div class="d-flex align-items-end mt-2">
+                                        <h4 class="mb-0 me-2 badge badge-center bg-secondary" style="font-size: xx-large;">
+                                            {{ number_format($stockStats['medicine_types'] ?? 0) }}
+                                        </h4>
+                                    </div>
+                                </div>
+                                <span class="badge bg-secondary rounded p-2">
+                                    <i class="bx bx-capsule bx-lg"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card bg-label-warning">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <div class="content-left">
+                                    <span>{{ localize('global.pharmacy_outcome') }}</span>
+                                    <div class="d-flex align-items-end mt-2">
+                                        <h4 class="mb-0 me-2 badge badge-center bg-warning" style="font-size: xx-large;">
+                                            {{ number_format($stockStats['distributed'] ?? 0) }}
+                                        </h4>
+                                    </div>
+                                </div>
+                                <span class="badge bg-warning rounded p-2">
+                                    <i class="bx bx-up-arrow-circle bx-lg"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card bg-label-primary">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <div class="content-left">
+                                    <span>{{ localize('global.total_stock') }}</span>
+                                    <div class="d-flex align-items-end mt-2">
+                                        <h4 class="mb-0 me-2 badge badge-center bg-primary" style="font-size: xx-large;">
+                                            {{ number_format($stockStats['left_in_stock'] ?? 0) }}
+                                        </h4>
+                                    </div>
+                                </div>
+                                <span class="badge bg-primary rounded p-2">
+                                    <i class="bx bx-package bx-lg"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card bg-label-info">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <div class="content-left">
+                                    <span>{{ localize('global.pending_from_depot') }}</span>
+                                    <div class="d-flex align-items-end mt-2">
+                                        <h4 class="mb-0 me-2 badge badge-center bg-info" style="font-size: xx-large;">
+                                            {{ number_format($stockStats['pending_from_depot'] ?? 0) }}
+                                        </h4>
+                                    </div>
+                                </div>
+                                <span class="badge bg-info rounded p-2">
+                                    <i class="bx bx-time-five bx-lg"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="col-xl">
                 <div class="card mb-4">
                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -54,7 +135,7 @@
                             @if ($pharmacies && $pharmacies->isNotEmpty())
                                 <div class="col-md-3">
                                     <label for="pharmacy_id" class="form-label">{{ localize('global.pharmacy') }}</label>
-                                    <select class="form-select" id="pharmacy_id" name="pharmacy_id" required>
+                                    <select class="form-select" id="pharmacy_id" name="pharmacy_id" required onchange="this.form.submit()">
                                         @foreach ($pharmacies as $pharmacy)
                                             <option value="{{ $pharmacy->id }}" {{ (string) ($selectedPharmacyId ?? request('pharmacy_id')) === (string) $pharmacy->id ? 'selected' : '' }}>
                                                 {{ $pharmacy->name }}
@@ -100,8 +181,8 @@
                             <div class="col-md-2">
                                 <label for="per_page" class="form-label">{{ localize('global.per_page') }}</label>
                                 <select class="form-select" id="per_page" name="per_page">
-                                    @foreach ([10, 15, 25, 50, 100] as $perPage)
-                                        <option value="{{ $perPage }}" {{ request('per_page', 15) == $perPage ? 'selected' : '' }}>
+                                    @foreach ([10, 15, 25, 50] as $perPage)
+                                        <option value="{{ $perPage }}" {{ (int) request('per_page', 15) === $perPage ? 'selected' : '' }}>
                                             {{ $perPage }}
                                         </option>
                                     @endforeach

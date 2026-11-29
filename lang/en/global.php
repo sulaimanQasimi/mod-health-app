@@ -545,6 +545,7 @@ return [
     'total_stock' => 'Total Stock',
     'pharmacy_income' => 'Pharmacy Income',
     'pharmacy_outcome' => 'Issued',
+    'pending_from_depot' => 'Pending from Depot',
     'total_low_stock' => 'Total Low Stock',
     'total_out_of_stock' => 'Total Out of Stock',
     'total_overstocked' => 'Total Overstocked',

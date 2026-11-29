@@ -1525,6 +1525,9 @@ Route::prefix('depots')->middleware(['auth'])->name('depots.')->group(function (
     Route::get('transactions', [DepotTransactionController::class, 'index'])
         ->middleware('permission:depot.transaction.view')
         ->name('transactions.index');
+    Route::get('my-transactions', [DepotTransactionController::class, 'myTransactions'])
+        ->middleware('permission:depot.transaction.view')
+        ->name('transactions.my');
     Route::get('transactions/create', [DepotTransactionController::class, 'create'])
         ->middleware('permission:depot.transaction.create')
         ->name('transactions.create');

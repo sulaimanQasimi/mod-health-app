@@ -351,8 +351,8 @@
                 </li>
                 @endcan
                 @can('depot.transaction.view')
-                <li class="menu-item {{ Route::is('depots.transactions.*') ? 'active' : '' }}">
-                    <a href="{{ route('depots.transactions.index') }}" class="menu-link">
+                <li class="menu-item {{ Route::is('depots.transactions.my') || Route::is('depots.transactions.show') || Route::is('depots.transactions.create') ? 'active' : '' }}">
+                    <a href="{{ route('depots.transactions.my') }}" class="menu-link">
                         <div>{{ localize('global.depot.depot_transactions') }}</div>
                     </a>
                 </li>

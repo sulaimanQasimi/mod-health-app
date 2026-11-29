@@ -81,6 +81,147 @@ class DepotTransactionController extends Controller
         ]));
     }
 
+    /**
+     * Dedicated "Depot Transactions" page for the current user's depot(s).
+     */
+    public function myTransactions(Request $request): View|RedirectResponse
+    {
+        $this->authorizeDepotPermission('depot.transaction.view');
+
+        $user = $request->user();
+        $userDepots = $user->activeDepots()->orderBy('depots.name')->get(['depots.id', 'depots.name', 'depots.is_active', 'depots.is_base']);
+
+        if ($userDepots->isEmpty()) {
+            $query = Depot::query()->where('is_active', true)->orderBy('name');
+            $this->scopeQueryToUserDepots($query, $user);
+            $userDepots = $query->get(['id', 'name', 'is_active', 'is_base']);
+        }
+
+        if ($userDepots->isEmpty()) {
+            return redirect()->route('depots.index')
+                ->with('warning', localize('global.depot.no_depot_assigned'));
+        }
+
+        $selectedDepotId = $request->filled('depot_id')
+            ? (int) $request->depot_id
+            : (int) $userDepots->first()->id;
+
+        if (! $userDepots->pluck('id')->contains($selectedDepotId)) {
+            abort(403);
+        }
+
+        $depot = $userDepots->firstWhere('id', $selectedDepotId)
+            ?? Depot::query()->findOrFail($selectedDepotId);
+
+        $this->authorizeDepotRecord($depot, DepotRolePermissions::ACTION_TRANSACTION_VIEW);
+
+        $baseQuery = DepotTransaction::query()->forDepot($selectedDepotId);
+
+        $stats = [
+            'total' => (clone $baseQuery)->count(),
+            'completed' => (clone $baseQuery)->where('status', DepotTransaction::STATUS_COMPLETED)->count(),
+            'pending' => (clone $baseQuery)->where('status', DepotTransaction::STATUS_PENDING)->count(),
+            'cancelled' => (clone $baseQuery)->where('status', DepotTransaction::STATUS_CANCELLED)->count(),
+            'stock_in' => (clone $baseQuery)->where('type', DepotTransaction::TYPE_STOCK_IN)->where('status', DepotTransaction::STATUS_COMPLETED)->count(),
+            'stock_out' => (clone $baseQuery)->whereIn('type', [
+                DepotTransaction::TYPE_STOCK_OUT,
+                DepotTransaction::TYPE_DEPOT_TO_PHARMACY,
+                DepotTransaction::TYPE_DEPOT_TO_DEPOT,
+            ])->where('status', DepotTransaction::STATUS_COMPLETED)->count(),
+        ];
+
+        $listQuery = DepotTransaction::with([
+            'depot',
+            'fromDepot',
+            'toDepot',
+            'pharmacy',
+            'medicine',
+            'tool',
+            'unit',
+            'createdBy',
+        ])->forDepot($selectedDepotId);
+
+        // Apply filters except depot_id (already scoped).
+        $filterRequest = $request->duplicate();
+        $filterRequest->query->remove('depot_id');
+        $this->applyTransactionFilters($listQuery, $filterRequest);
+
+        $activeStatus = (string) $request->get('status', '');
+        $statusChips = [
+            [
+                'value' => '',
+                'label' => localize('global.all'),
+                'icon' => 'bx-grid-alt',
+                'count' => $stats['total'],
+                'active' => $activeStatus === '',
+            ],
+            [
+                'value' => DepotTransaction::STATUS_COMPLETED,
+                'label' => localize('global.completed'),
+                'icon' => 'bx-check-circle',
+                'count' => $stats['completed'],
+                'active' => $activeStatus === DepotTransaction::STATUS_COMPLETED,
+            ],
+            [
+                'value' => DepotTransaction::STATUS_PENDING,
+                'label' => localize('global.pending'),
+                'icon' => 'bx-time-five',
+                'count' => $stats['pending'],
+                'active' => $activeStatus === DepotTransaction::STATUS_PENDING,
+            ],
+            [
+                'value' => DepotTransaction::STATUS_CANCELLED,
+                'label' => localize('global.cancelled'),
+                'icon' => 'bx-x-circle',
+                'count' => $stats['cancelled'],
+                'active' => $activeStatus === DepotTransaction::STATUS_CANCELLED,
+            ],
+        ];
+
+        foreach ($statusChips as &$chip) {
+            $queryParams = array_filter(
+                array_merge($request->except(['page', 'status']), [
+                    'depot_id' => $selectedDepotId,
+                    'status' => $chip['value'],
+                ]),
+                fn ($value) => $value !== null && $value !== ''
+            );
+            $chip['url'] = route('depots.transactions.my', $queryParams);
+        }
+        unset($chip);
+
+        $perPage = (int) $request->get('per_page', 25);
+        if (! in_array($perPage, [10, 15, 25, 50], true)) {
+            $perPage = 25;
+        }
+
+        $transactions = $listQuery
+            ->latest('transaction_date')
+            ->latest('id')
+            ->paginate($perPage)
+            ->appends(array_merge($request->query(), ['depot_id' => $selectedDepotId]));
+
+        return view('pages.depots.transactions.my_transactions', [
+            'depot' => $depot,
+            'userDepots' => $userDepots,
+            'selectedDepotId' => $selectedDepotId,
+            'transactions' => $transactions,
+            'stats' => $stats,
+            'statusChips' => $statusChips,
+            'typeOptions' => depot_label_options(DepotTransaction::types(), 'type'),
+            'filters' => [
+                'search' => (string) $request->get('search', ''),
+                'type' => (string) $request->get('type', ''),
+                'item_type' => (string) $request->get('item_type', ''),
+                'date_from' => (string) $request->get('date_from', ''),
+                'date_to' => (string) $request->get('date_to', ''),
+                'status' => $activeStatus,
+                'per_page' => $perPage,
+            ],
+            'permissions' => $this->depotTransactionPermissions($selectedDepotId),
+        ]);
+    }
+
     public function create(Request $request): View
     {
         $this->authorizeDepotPermission('depot.transaction.create');
@@ -139,7 +280,7 @@ class DepotTransactionController extends Controller
             ]);
         });
 
-        return redirect()->route('depots.transactions.index')
+        return redirect()->route('depots.transactions.my', ['depot_id' => $depotId])
             ->with('success', localize('global.depot.transaction_created_successfully'));
     }
 
@@ -197,7 +338,9 @@ class DepotTransactionController extends Controller
             ]);
         });
 
-        return redirect()->route('depots.transactions.index')
+        $depotId = $depotTransaction->primaryDepotId();
+
+        return redirect()->route('depots.transactions.my', array_filter(['depot_id' => $depotId]))
             ->with('success', localize('global.depot.transaction_cancelled_successfully'));
     }
 

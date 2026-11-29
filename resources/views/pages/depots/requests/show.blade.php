@@ -20,7 +20,12 @@
 
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h5 class="mb-0">{{ $depotRequest->request_number }}</h5>
+            <div>
+                <h5 class="mb-0">{{ $depotRequest->request_number }}</h5>
+                @if(($viewContext ?? 'depot') === 'pharmacy')
+                    <small class="text-muted">{{ localize('global.request_from_depot') }}</small>
+                @endif
+            </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('depots.requests.print', $depotRequest) }}" class="btn btn-outline-primary btn-sm" target="_blank">
                     <i class="bx bx-printer"></i> {{ localize('global.depot.print_form_14') }}
@@ -92,19 +97,21 @@
 
             <div class="d-flex flex-wrap gap-2 mt-4">
                 @if($permissions['edit'] ?? false)
-                    <a href="{{ route('depots.requests.edit', $depotRequest) }}" class="btn btn-outline-primary">{{ localize('global.edit') }}</a>
+                    <a href="{{ route('depots.requests.edit', array_filter(['depotRequest' => $depotRequest, 'destination_type' => ($viewContext ?? 'depot') === 'pharmacy' ? 'pharmacy' : null])) }}" class="btn btn-outline-primary">{{ localize('global.edit') }}</a>
                 @endif
                 @if($permissions['submit'] ?? false)
                     <form action="{{ route('depots.requests.submit', $depotRequest) }}" method="POST">@csrf<button class="btn btn-primary">{{ localize('global.submit') }}</button></form>
                 @endif
-                @if($permissions['approve'] ?? false)
-                    <form action="{{ route('depots.requests.approve', $depotRequest) }}" method="POST">@csrf<button class="btn btn-success">{{ localize('global.approve') }}</button></form>
-                @endif
-                @if($permissions['reject'] ?? false)
-                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ localize('global.reject') }}</button>
-                @endif
-                @if(($permissions['fulfill'] ?? false) && ! $depotRequest->isPharmacyRequest())
-                    <form action="{{ route('depots.requests.fulfill', $depotRequest) }}" method="POST">@csrf<button class="btn btn-primary" onclick="return confirm(@json(localize('global.depot.confirm_fulfill')))">{{ localize('global.fulfill') }}</button></form>
+                @if(($viewContext ?? 'depot') !== 'pharmacy')
+                    @if($permissions['approve'] ?? false)
+                        <form action="{{ route('depots.requests.approve', $depotRequest) }}" method="POST">@csrf<button class="btn btn-success">{{ localize('global.approve') }}</button></form>
+                    @endif
+                    @if($permissions['reject'] ?? false)
+                        <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ localize('global.reject') }}</button>
+                    @endif
+                    @if(($permissions['fulfill'] ?? false) && ! $depotRequest->isPharmacyRequest())
+                        <form action="{{ route('depots.requests.fulfill', $depotRequest) }}" method="POST">@csrf<button class="btn btn-primary" onclick="return confirm(@json(localize('global.depot.confirm_fulfill')))">{{ localize('global.fulfill') }}</button></form>
+                    @endif
                 @endif
                 @if($permissions['cancel'] ?? false)
                     <form action="{{ route('depots.requests.cancel', $depotRequest) }}" method="POST">@csrf<button class="btn btn-outline-secondary" onclick="return confirm(@json(localize('global.depot.confirm_cancel_request')))">{{ localize('global.cancel') }}</button></form>

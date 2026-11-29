@@ -135,7 +135,7 @@
                                 <td>{{ $item->totalQuantity() }} <small class="text-muted">({{ $item->items_count }})</small></td>
                                 <td>{{ $item->created_at ? verta($item->created_at)->format('Y-m-d') : '-' }}</td>
                                 <td class="text-nowrap">
-                                    <a href="{{ route('depots.requests.show', $item) }}" class="btn btn-sm btn-outline-secondary"><i class="bx bx-show-alt"></i></a>
+                                    <a href="{{ route('depots.requests.show', array_filter(['depotRequest' => $item, 'destination_type' => $isPharmacyUi ? 'pharmacy' : null])) }}" class="btn btn-sm btn-outline-secondary"><i class="bx bx-show-alt"></i></a>
                                     <a href="{{ route('depots.requests.print', $item) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="bx bx-printer"></i></a>
                                 </td>
                             </tr>

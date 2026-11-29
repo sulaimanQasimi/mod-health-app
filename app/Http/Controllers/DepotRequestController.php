@@ -13,6 +13,7 @@ use App\Models\DepotTransaction;
 use App\Models\Pharmacy;
 use App\Services\DepotRequestService;
 use App\Services\DepotRequestSourceResolver;
+use App\Support\DepotRequestAuthorization;
 use App\Support\DepotRequestContext;
 use App\Support\DepotRolePermissions;
 use Illuminate\Http\RedirectResponse;
@@ -167,7 +168,12 @@ class DepotRequestController extends Controller
             $this->requestService->submit($depotRequest);
         }
 
-        return redirect()->route('depots.requests.show', $depotRequest)
+        $showParams = ['depotRequest' => $depotRequest];
+        if (! empty($data['pharmacy_id'])) {
+            $showParams['destination_type'] = 'pharmacy';
+        }
+
+        return redirect()->route('depots.requests.show', $showParams)
             ->with('success', localize('global.depot.request_created_successfully'));
     }
 
@@ -192,7 +198,8 @@ class DepotRequestController extends Controller
             'statusLogs.user',
         ]);
 
-        $permissions = $this->requestActionPermissions($depotRequest);
+        $viewContext = $this->resolveRequestViewContext($depotRequest);
+        $permissions = $this->requestActionPermissions($depotRequest, $viewContext);
 
         return view('pages.depots.requests.show', [
             'depotRequest' => $depotRequest,
@@ -201,9 +208,7 @@ class DepotRequestController extends Controller
             'canProcessRequest' => ($permissions['approve'] ?? false) || ($permissions['reject'] ?? false) || ($permissions['fulfill'] ?? false),
             'workflowSteps' => DepotRequest::WORKFLOW_STEPS,
             'context' => DepotRequestContext::forRequest($depotRequest),
-            // Pharmacy UI is only for pharmacy creators tracking their own requests.
-            // Depot users process pharmacy-originated requests in the depot request UI.
-            'viewContext' => $this->isPharmacyRequestContext() ? 'pharmacy' : 'depot',
+            'viewContext' => $viewContext,
             'currentRank' => $depotRequest->workflowRank(),
             'navUrls' => $this->depotNavUrls(),
             'navPermissions' => $this->depotNavPermissions(),
@@ -311,6 +316,7 @@ class DepotRequestController extends Controller
 
         $isPharmacyRequest = $depotRequest->isPharmacyRequest();
         $pharmacyId = (string) ($depotRequest->pharmacy_id ?? '');
+        $viewContext = $this->resolveRequestViewContext($depotRequest);
 
         return view('pages.depots.requests.edit', array_merge($this->bladeFormOptions(), [
             'depotRequest' => $depotRequest,
@@ -323,7 +329,7 @@ class DepotRequestController extends Controller
             'sourceDepotOptions' => $sourceDepotOptions,
             'lockRequestingDepot' => ! $isPharmacyRequest,
             'lockPharmacy' => $isPharmacyRequest && $pharmacyId !== '',
-            'viewContext' => $isPharmacyRequest ? 'pharmacy' : 'depot',
+            'viewContext' => $viewContext,
             'userPharmacies' => $user?->activePharmacies ?? collect(),
             'formItems' => $formItems,
             'navUrls' => $this->depotNavUrls(),
@@ -358,7 +364,7 @@ class DepotRequestController extends Controller
             $this->requestService->syncItems($depotRequest, $data['items']);
         });
 
-        return redirect()->route('depots.requests.show', $depotRequest)
+        return redirect()->route('depots.requests.show', $this->requestShowRouteParams($depotRequest->fresh()))
             ->with('success', localize('global.updated_successfully'));
     }
 
@@ -373,7 +379,7 @@ class DepotRequestController extends Controller
             return $this->redirectWithValidationToast($e);
         }
 
-        return redirect()->route('depots.requests.show', $depotRequest)
+        return redirect()->route('depots.requests.show', $this->requestShowRouteParams($depotRequest->fresh()))
             ->with('success', localize('global.depot.request_submitted_for_approval'));
     }
 
@@ -456,7 +462,7 @@ class DepotRequestController extends Controller
             return $this->redirectWithValidationToast($e);
         }
 
-        return redirect()->route('depots.requests.show', $depotRequest)
+        return redirect()->route('depots.requests.show', $this->requestShowRouteParams($depotRequest->fresh()))
             ->with('success', localize('global.depot.request_cancelled'));
     }
 
@@ -510,31 +516,91 @@ class DepotRequestController extends Controller
     /**
      * @return array{submit: bool, approve: bool, reject: bool, fulfill: bool, cancel: bool, edit: bool}
      */
-    private function requestActionPermissions(DepotRequest $depotRequest): array
+    private function requestActionPermissions(DepotRequest $depotRequest, ?string $viewContext = null): array
     {
         $status = $depotRequest->status;
+        $viewContext ??= $this->resolveRequestViewContext($depotRequest);
+        $isPharmacyUi = $viewContext === 'pharmacy';
+
         $canCreate = $depotRequest->isPharmacyRequest()
             ? $this->canAccessPharmacyRequests()
+                && in_array((int) $depotRequest->pharmacy_id, $this->allowedPharmacyIdsForRequests(), true)
             : $this->userCanDepotAction(
                 DepotRolePermissions::ACTION_REQUEST_CREATE,
                 $depotRequest->requesting_depot_id,
             );
 
+        // Pharmacy UI is tracking-only: never expose approve/reject/fulfill there.
+        $canApprove = ! $isPharmacyUi
+            && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_APPROVE);
+        $canFulfill = ! $isPharmacyUi
+            && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_FULFILL);
+
         return [
             'edit' => $status === DepotRequest::STATUS_DRAFT && $canCreate,
             'submit' => $status === DepotRequest::STATUS_DRAFT && $canCreate,
-            'approve' => $status === DepotRequest::STATUS_PENDING
-                && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_APPROVE),
-            'reject' => $status === DepotRequest::STATUS_PENDING
-                && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_APPROVE),
-            'fulfill' => $status === DepotRequest::STATUS_APPROVED
-                && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_FULFILL),
+            'approve' => $status === DepotRequest::STATUS_PENDING && $canApprove,
+            'reject' => $status === DepotRequest::STATUS_PENDING && $canApprove,
+            'fulfill' => $status === DepotRequest::STATUS_APPROVED && $canFulfill,
             'cancel' => ($status === DepotRequest::STATUS_DRAFT && $canCreate)
                 || (
                     in_array($status, [DepotRequest::STATUS_PENDING, DepotRequest::STATUS_APPROVED], true)
-                    && $this->userCanProcessDepotRequest($depotRequest, DepotRolePermissions::ACTION_REQUEST_APPROVE)
+                    && $canApprove
                 ),
         ];
+    }
+
+    /**
+     * Pharmacy creators stay in pharmacy UI to view their own request info.
+     * Depot processors use depot UI (approve/reject lives there).
+     */
+    private function resolveRequestViewContext(DepotRequest $depotRequest): string
+    {
+        if (request('destination_type') === 'pharmacy' || request('destination') === 'pharmacy') {
+            return 'pharmacy';
+        }
+
+        if ($this->isPharmacyRequestContext()) {
+            return 'pharmacy';
+        }
+
+        $user = request()->user();
+        if ($user && $depotRequest->isPharmacyRequest()) {
+            $belongsToPharmacy = in_array(
+                (int) $depotRequest->pharmacy_id,
+                $this->allowedPharmacyIdsForRequests($user),
+                true
+            );
+            $canProcess = DepotRequestAuthorization::canProcess(
+                $user,
+                $depotRequest,
+                DepotRolePermissions::ACTION_REQUEST_APPROVE
+            ) || DepotRequestAuthorization::canProcess(
+                $user,
+                $depotRequest,
+                DepotRolePermissions::ACTION_REQUEST_FULFILL
+            );
+
+            if ($belongsToPharmacy && ! $canProcess) {
+                return 'pharmacy';
+            }
+        }
+
+        return 'depot';
+    }
+
+    /**
+     * @return array{depotRequest: DepotRequest, destination_type?: string}
+     */
+    private function requestShowRouteParams(DepotRequest $depotRequest): array
+    {
+        $params = ['depotRequest' => $depotRequest];
+
+        if ($this->resolveRequestViewContext($depotRequest) === 'pharmacy') {
+            $params['destination_type'] = 'pharmacy';
+        }
+
+        return $params;
     }
 
     /**

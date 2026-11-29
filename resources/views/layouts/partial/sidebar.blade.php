@@ -253,16 +253,23 @@
         @endif
 
         @php
-            // Pharmacy menu = create/track only (explicit pharmacy UI query).
-            // Depot menu = processing queue, including pharmacy-originated requests.
+            // Pharmacy menu = create/track only.
+            // Depot menu = processing queue (including pharmacy-originated requests).
             $explicitPharmacyRequestUi = request('destination_type') === 'pharmacy'
                 || request('destination') === 'pharmacy';
+            $sidebarDepotRequest = request()->route('depotRequest');
             $canOpenDepotRequestMenu = $sidebarUser?->hasRole(['admin', 'super_admin'])
                 || $sidebarUser?->can('depot.request.create')
                 || $sidebarUser?->can('depot.request.approve')
                 || $sidebarUser?->can('depot.request.fulfill');
+            $pharmacyUserViewingOwnRequest = Route::is('depots.requests.*')
+                && is_object($sidebarDepotRequest)
+                && ! empty($sidebarDepotRequest->pharmacy_id)
+                && ($isPharmacyManager || $isPharmacyProcurement)
+                && ! $canOpenDepotRequestMenu;
             $isPharmacyDepotRequestRoute = Route::is('depots.requests.*') && (
                 $explicitPharmacyRequestUi
+                || $pharmacyUserViewingOwnRequest
                 || (! $canOpenDepotRequestMenu && ($isPharmacyManager || $isPharmacyProcurement))
             );
             $isDepotDepotRequestRoute = Route::is('depots.requests.*') && ! $isPharmacyDepotRequestRoute;

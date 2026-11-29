@@ -21,24 +21,39 @@ class PharmacyController extends Controller
      */
     public function index(Request $request)
     {
-        if ($request->ajax()) {
-            $pharmacies = Pharmacy::with(['activeUsers', 'outcomes'])->get();
+        $stats = [
+            'total' => Pharmacy::query()->count(),
+            'new_this_month' => Pharmacy::query()
+                ->whereYear('created_at', now()->year)
+                ->whereMonth('created_at', now()->month)
+                ->count(),
+            'total_users' => (int) DB::table('pharmacy_users')
+                ->where('is_active', true)
+                ->selectRaw('count(distinct user_id) as aggregate')
+                ->value('aggregate'),
+        ];
 
-            if ($pharmacies) {
-                return response()->json([
-                    'data' => $pharmacies,
-                ]);
-            } else {
-                return response()->json([
-                    'message' => localize('global.internal_server_error'),
-                    'code' => 500,
-                    'data' => [],
-                ]);
-            }
+        $query = Pharmacy::query()
+            ->with(['activeUsers'])
+            ->latest('id');
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%");
+            });
         }
 
-        $pharmacies = Pharmacy::with(['activeUsers', 'outcomes'])->get();
-        return view('pages.pharmacies.index', compact('pharmacies'));
+        $perPage = (int) $request->get('per_page', 15);
+        if (! in_array($perPage, [10, 15, 25, 50], true)) {
+            $perPage = 15;
+        }
+
+        $pharmacies = $query->paginate($perPage)->appends($request->query());
+
+        return view('pages.pharmacies.index', compact('pharmacies', 'stats'));
     }
 
     /**

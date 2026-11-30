@@ -102,8 +102,19 @@
                 </div>
 
                 <div class="card-body border-bottom">
-                    <form method="GET" action="{{ route('pharmacy_fulfillments.stock') }}" class="row g-3 align-items-end">
-                        <div class="col-md-4">
+                    <form method="GET" action="{{ route('pharmacy_fulfillments.stock') }}" class="row g-3 align-items-end" id="pharmacyStockFilters">
+                        <div class="col-md-3">
+                            <label for="search" class="form-label">{{ localize('global.search') }}</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                <input type="text" class="form-control" id="search" name="search"
+                                    value="{{ request('search') }}"
+                                    placeholder="{{ localize('global.medicine') }}"
+                                    autocomplete="off">
+                            </div>
+                        </div>
+
+                        <div class="col-md-3">
                             <label for="medicine_id" class="form-label">{{ localize('global.medicine') }}</label>
                             <select class="form-select select2" id="medicine_id" name="medicine_id"
                                 data-placeholder="{{ localize('global.all_medicines') }}">
@@ -117,7 +128,7 @@
                         </div>
 
                         @if ($pharmacies && $pharmacies->isNotEmpty())
-                            <div class="col-md-3">
+                            <div class="col-md-2">
                                 <label for="pharmacy_id" class="form-label">{{ localize('global.pharmacy') }}</label>
                                 <select class="form-select" id="pharmacy_id" name="pharmacy_id" required onchange="this.form.submit()">
                                     @foreach ($pharmacies as $pharmacy)
@@ -142,7 +153,7 @@
                             </select>
                         </div>
 
-                        <div class="col-md-2">
+                        <div class="col-md-1">
                             <label for="per_page" class="form-label">{{ localize('global.per_page') }}</label>
                             <select class="form-select" id="per_page" name="per_page">
                                 @foreach ([10, 15, 25, 50] as $perPage)
@@ -228,3 +239,37 @@
         </div>
     </div>
 @endsection
+
+@push('custom-js')
+<script>
+    $(function () {
+        var $medicine = $('#medicine_id');
+        if (!$medicine.length || !$.fn.select2) {
+            return;
+        }
+
+        if ($medicine.hasClass('select2-hidden-accessible')) {
+            $medicine.select2('destroy');
+        }
+
+        if (!$medicine.parent().hasClass('position-relative')) {
+            $medicine.wrap('<div class="position-relative"></div>');
+        }
+
+        $medicine.select2({
+            placeholder: $medicine.data('placeholder') || @json(localize('global.all_medicines')),
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $(document.body),
+        });
+    });
+</script>
+<style>
+    .select2-container {
+        width: 100% !important;
+    }
+    .select2-container--open .select2-dropdown {
+        z-index: 3000;
+    }
+</style>
+@endpush

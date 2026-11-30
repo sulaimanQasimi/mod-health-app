@@ -47,12 +47,16 @@
     <div class="card">
         <div class="card-header"><h5 class="mb-0">{{ localize('global.depot.reports') }}</h5></div>
         <div class="card-body">
-            @foreach(['transactions' => localize('global.depot.report_transactions'), 'stock' => localize('global.depot.report_stock'), 'movements' => localize('global.depot.report_movements'), 'requests' => localize('global.depot.report_requests')] as $key => $label)
+            @foreach([
+                'transactions' => localize('global.depot.report_transactions'),
+                'stock' => localize('global.depot.report_stock'),
+                'requests' => localize('global.depot.report_requests'),
+            ] as $key => $label)
                 <div class="border rounded p-3 mb-3">
                     <h6>{{ $label }}</h6>
                     <form method="GET" action="{{ route('depots.reports.export') }}" class="row g-2 align-items-end">
                         <input type="hidden" name="report" value="{{ $key }}">
-                        @if(in_array($key, ['transactions', 'stock', 'movements']))
+                        @if(in_array($key, ['transactions', 'stock']))
                         <div class="col-md-3">
                             <select name="depot_id" class="form-select select2">
                                 <option value="">{{ localize('global.all') }}</option>
@@ -61,8 +65,6 @@
                                 @endforeach
                             </select>
                         </div>
-                        @endif
-                        @if(in_array($key, ['transactions', 'stock']))
                         <div class="col-md-2">
                             <select name="item_type" class="form-select">
                                 <option value="">{{ localize('global.all') }}</option>
@@ -75,8 +77,8 @@
                         <div class="col-md-3">
                             <select name="status" class="form-select">
                                 <option value="">{{ localize('global.all') }}</option>
-                                @foreach($requestStatusOptions as $value => $label)
-                                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+                                @foreach($requestStatusOptions as $value => $statusLabel)
+                                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $statusLabel }}</option>
                                 @endforeach
                             </select>
                         </div>

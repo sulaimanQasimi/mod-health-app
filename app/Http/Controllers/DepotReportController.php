@@ -169,19 +169,50 @@ class DepotReportController extends Controller
 
         return match ($report) {
             'stock' => $this->exportStock($request, $type),
-            'movements' => $this->exportMovements($request, $type),
             'requests' => $this->exportRequests($request, $type),
             default => $this->exportTransactions($request, $type),
         };
     }
 
+    /**
+     * mPDF with the same Persian app font used across system reports (mod_font.ttf).
+     */
+    private function createAppFontMpdf(array $options = []): Mpdf
+    {
+        $defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
+        $fontDirs = $defaultConfig['fontDir'];
+
+        $defaultFontConfig = (new \Mpdf\Config\FontVariables())->getDefaults();
+        $fontData = $defaultFontConfig['fontdata'];
+
+        $config = array_merge([
+            'mode' => 'utf-8',
+            'format' => 'A4-L',
+            'directionality' => 'rtl',
+            'autoScriptToLang' => true,
+            'autoLangToFont' => true,
+            'fontDir' => array_merge($fontDirs, [
+                public_path('assets/fonts'),
+            ]),
+            'fontdata' => $fontData + [
+                'persian_font' => [
+                    'R' => 'mod_font.ttf',
+                ],
+            ],
+            'default_font' => 'persian_font',
+        ], $options);
+
+        return new Mpdf($config);
+    }
+
     private function exportTransactions(Request $request, string $type)
     {
-        $items = $this->buildTransactionQuery($request)->get();
+        $items = $this->buildTransactionQuery($request)->limit(2000)->get();
 
         if ($type === 'pdf') {
-            $html = view('pages.depots.reports.transactions_pdf', compact('items'))->render();
-            $mpdf = new Mpdf(['format' => 'A4-L']);
+            $title = localize('global.depot.report_transactions');
+            $html = view('pages.depots.reports.transactions_pdf', compact('items', 'title'))->render();
+            $mpdf = $this->createAppFontMpdf();
             $mpdf->WriteHTML($html);
             $mpdf->Output('depot_transactions_report.pdf', 'D');
 
@@ -192,8 +223,8 @@ class DepotReportController extends Controller
             'Number', 'Type', 'Status', 'Source', 'Destination', 'Item Type', 'Item', 'Quantity', 'Date', 'Created By',
         ], $items, function ($item, $row, $sheet) {
             $sheet->setCellValue('A' . $row, $item->transaction_number);
-            $sheet->setCellValue('B' . $row, $item->type);
-            $sheet->setCellValue('C' . $row, $item->status);
+            $sheet->setCellValue('B' . $row, DepotUi::typeLabel($item->type));
+            $sheet->setCellValue('C' . $row, DepotUi::requestStatusLabel($item->status));
             $sheet->setCellValue('D' . $row, $item->fromDepot?->name ?? $item->depot?->name ?? '-');
             $sheet->setCellValue('E' . $row, $item->toDepot?->name ?? $item->pharmacy?->name ?? '-');
             $sheet->setCellValue('F' . $row, $item->itemType() ?? '-');
@@ -201,36 +232,6 @@ class DepotReportController extends Controller
             $sheet->setCellValue('H' . $row, $item->quantity);
             $sheet->setCellValue('I' . $row, optional($item->transaction_date)->format('Y-m-d'));
             $sheet->setCellValue('J' . $row, $item->createdBy?->name ?? '-');
-        });
-    }
-
-    private function exportMovements(Request $request, string $type)
-    {
-        $query = $this->buildTransactionQuery($request)
-            ->whereIn('type', [DepotTransaction::TYPE_DEPOT_TO_DEPOT, DepotTransaction::TYPE_DEPOT_TO_PHARMACY]);
-
-        $items = $query->get();
-
-        if ($type === 'pdf') {
-            $html = view('pages.depots.reports.movements_pdf', compact('items'))->render();
-            $mpdf = new Mpdf(['format' => 'A4-L']);
-            $mpdf->WriteHTML($html);
-            $mpdf->Output('depot_movements_report.pdf', 'D');
-
-            return null;
-        }
-
-        return $this->streamExcel('depot_movements_report.xlsx', [
-            'Number', 'Type', 'From Depot', 'To Depot/Pharmacy', 'Item', 'Quantity', 'Status', 'Date',
-        ], $items, function ($item, $row, $sheet) {
-            $sheet->setCellValue('A' . $row, $item->transaction_number);
-            $sheet->setCellValue('B' . $row, $item->type);
-            $sheet->setCellValue('C' . $row, $item->fromDepot?->name ?? '-');
-            $sheet->setCellValue('D' . $row, $item->toDepot?->name ?? $item->pharmacy?->name ?? '-');
-            $sheet->setCellValue('E' . $row, $item->medicine?->name ?? $item->tool?->name ?? '-');
-            $sheet->setCellValue('F' . $row, $item->quantity);
-            $sheet->setCellValue('G' . $row, $item->status);
-            $sheet->setCellValue('H' . $row, optional($item->transaction_date)->format('Y-m-d'));
         });
     }
 
@@ -247,8 +248,9 @@ class DepotReportController extends Controller
         }
 
         if ($type === 'pdf') {
-            $html = view('pages.depots.reports.stock_pdf', compact('items'))->render();
-            $mpdf = new Mpdf(['format' => 'A4-L']);
+            $title = localize('global.depot.report_stock');
+            $html = view('pages.depots.reports.stock_pdf', compact('items', 'title'))->render();
+            $mpdf = $this->createAppFontMpdf();
             $mpdf->WriteHTML($html);
             $mpdf->Output('depot_stock_report.pdf', 'D');
 
@@ -268,11 +270,12 @@ class DepotReportController extends Controller
 
     private function exportRequests(Request $request, string $type)
     {
-        $items = $this->buildRequestQuery($request)->get();
+        $items = $this->buildRequestQuery($request)->limit(2000)->get();
 
         if ($type === 'pdf') {
-            $html = view('pages.depots.reports.requests_pdf', compact('items'))->render();
-            $mpdf = new Mpdf(['format' => 'A4-L']);
+            $title = localize('global.depot.report_requests');
+            $html = view('pages.depots.reports.requests_pdf', compact('items', 'title'))->render();
+            $mpdf = $this->createAppFontMpdf();
             $mpdf->WriteHTML($html);
             $mpdf->Output('depot_requests_report.pdf', 'D');
 
@@ -283,7 +286,7 @@ class DepotReportController extends Controller
             'Number', 'Status', 'Destination', 'Source Depot', 'Item', 'Quantity', 'Requested By', 'Created At',
         ], $items, function ($item, $row, $sheet) {
             $sheet->setCellValue('A' . $row, $item->request_number);
-            $sheet->setCellValue('B' . $row, $item->status);
+            $sheet->setCellValue('B' . $row, DepotUi::requestStatusLabel($item->status));
             $sheet->setCellValue('C' . $row, $item->destinationLabel());
             $sheet->setCellValue('D' . $row, $item->sourceDepot?->name ?? '-');
             $sheet->setCellValue('E' . $row, $item->itemName());

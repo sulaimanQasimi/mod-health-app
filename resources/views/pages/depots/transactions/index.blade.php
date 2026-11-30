@@ -44,7 +44,7 @@
                     <select name="item_type" class="form-select">
                         <option value="">{{ localize('global.all') }}</option>
                         <option value="medicine" @selected(request('item_type') === 'medicine')>{{ localize('global.medicine') }}</option>
-                        <option value="tool" @selected(request('item_type') === 'tool')>{{ localize('global.tool') }}</option>
+                        <option value="tool" @selected(request('item_type') === 'tool')>{{ localize('global.depot.tool') }}</option>
                     </select>
                 </div>
                 <div class="col-md-2">
@@ -112,7 +112,7 @@
                         <th>{{ localize('global.source') }}</th>
                         <th>{{ localize('global.destination') }}</th>
                         <th>{{ localize('global.item') }}</th>
-                        <th>{{ localize('global.tool') }}</th>
+                        <th>{{ localize('global.depot.tool') }}</th>
                         <th>{{ localize('global.quantity') }}</th>
                         <th>{{ localize('global.status') }}</th>
                         <th>{{ localize('global.created_by') }}</th>

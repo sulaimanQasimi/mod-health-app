@@ -179,6 +179,12 @@ class DepotReportController extends Controller
      */
     private function createAppFontMpdf(array $options = []): Mpdf
     {
+        // Large landscape tables + embedded images need more headroom than the default 128M.
+        $currentLimit = ini_get('memory_limit');
+        if ($this->memoryLimitToBytes($currentLimit) < 256 * 1024 * 1024) {
+            @ini_set('memory_limit', '256M');
+        }
+
         $defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
         $fontDirs = $defaultConfig['fontDir'];
 
@@ -203,6 +209,24 @@ class DepotReportController extends Controller
         ], $options);
 
         return new Mpdf($config);
+    }
+
+    private function memoryLimitToBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '-1') {
+            return PHP_INT_MAX;
+        }
+
+        $unit = strtolower(substr($value, -1));
+        $number = (int) $value;
+
+        return match ($unit) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     private function exportTransactions(Request $request, string $type)

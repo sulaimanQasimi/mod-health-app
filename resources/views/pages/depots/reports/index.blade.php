@@ -69,7 +69,7 @@
                             <select name="item_type" class="form-select">
                                 <option value="">{{ localize('global.all') }}</option>
                                 <option value="medicine" @selected(request('item_type') === 'medicine')>{{ localize('global.medicine') }}</option>
-                                <option value="tool" @selected(request('item_type') === 'tool')>{{ localize('global.tool') }}</option>
+                                <option value="tool" @selected(request('item_type') === 'tool')>{{ localize('global.depot.tool') }}</option>
                             </select>
                         </div>
                         @endif

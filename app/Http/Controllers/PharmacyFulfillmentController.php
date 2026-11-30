@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PharmacyFulfillment;
 use App\Models\Medicine;
 use App\Models\Pharmacy;
+use App\Models\PharmacyFulfillment;
+use App\Models\PrescriptionItem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mpdf\Mpdf;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Mpdf\Mpdf;
 
 class PharmacyFulfillmentController extends Controller
 {
@@ -375,8 +378,8 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Pharmacy stock list: medicine name + on-hand quantity only.
-     * Always scoped to ONE pharmacy to keep the page light on production.
+     * Pharmacy stock list: medicine + pharmacy + on-hand quantity.
+     * Always scoped to ONE pharmacy. Built with Eloquent subqueries (no temp table / REGEXP).
      */
     public function stock(Request $request)
     {
@@ -396,25 +399,14 @@ class PharmacyFulfillmentController extends Controller
             abort(403);
         }
 
-        // Keep empty collections for any stale compiled views that still expect them.
-        $medicines = collect();
-        $stockStats = [
-            'medicine_types' => 0,
-            'distributed' => 0,
-            'left_in_stock' => 0,
-            'pending_from_depot' => 0,
-        ];
-
         if (! $selectedPharmacyId) {
-            $stockItems = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 15);
+            $stockItems = new LengthAwarePaginator([], 0, 15);
 
             return view('pages.pharmacy_fulfillments.stock', compact(
                 'stockItems',
                 'pharmacies',
                 'userPharmacies',
-                'medicines',
-                'selectedPharmacyId',
-                'stockStats'
+                'selectedPharmacyId'
             ));
         }
 
@@ -422,88 +414,50 @@ class PharmacyFulfillmentController extends Controller
         $pharmacyName = (string) ($pharmacies->firstWhere('id', $pharmacyId)->name
             ?? Pharmacy::query()->whereKey($pharmacyId)->value('name')
             ?? '');
-        $pharmacyNameSql = DB::getPdo()->quote($pharmacyName);
 
-        // Amount columns are VARCHAR; cast safely so bad/non-numeric rows cannot overflow.
-        $safeAmount = static fn (string $expr): string => "
-            CASE
-                WHEN TRIM(COALESCE({$expr}, '')) REGEXP '^[0-9]{1,15}([.][0-9]{1,2})?$'
-                THEN CAST(TRIM({$expr}) AS DECIMAL(18,2))
-                ELSE 0
-            END
-        ";
-        $fulfillmentAmount = $safeAmount('amount');
-        $prescriptionAmount = $safeAmount('COALESCE(pai.amount, pi.amount)');
+        $stockExpression = 'COALESCE(income.total, 0) - COALESCE(outcome.total, 0)';
 
-        $cte = "
-            WITH ft AS (
-                SELECT medicine_id, SUM({$fulfillmentAmount}) AS total
-                FROM pharmacy_fulfillments
-                WHERE deleted_at IS NULL AND pharmacy_id = {$pharmacyId}
-                GROUP BY medicine_id
-            ),
-            ot AS (
-                SELECT COALESCE(pai.medicine_id, pi.medicine_id) AS medicine_id,
-                       SUM({$prescriptionAmount}) AS total
-                FROM prescriptions p
-                INNER JOIN prescription_items pi
-                    ON pi.prescription_id = p.id
-                    AND pi.deleted_at IS NULL
-                LEFT JOIN prescription_alternative_items pai
-                    ON pai.prescription_item_id = pi.id
-                    AND pai.prescription_id = pi.prescription_id
-                    AND pai.is_selected = 1
-                    AND pai.deleted_at IS NULL
-                WHERE p.deleted_at IS NULL
-                  AND p.is_completed = 1
-                  AND p.pharmacy_id = {$pharmacyId}
-                GROUP BY COALESCE(pai.medicine_id, pi.medicine_id)
-            ),
-            pairs AS (
-                SELECT medicine_id FROM ft
-                UNION
-                SELECT medicine_id FROM ot
+        $stockQuery = Medicine::query()
+            ->select([
+                'medicines.id as medicine_id',
+                'medicines.name as medicine_name',
+            ])
+            ->selectRaw('? as pharmacy_name', [$pharmacyName])
+            ->selectRaw("{$stockExpression} as stock")
+            ->leftJoinSub(
+                $this->pharmacyIncomeByMedicineQuery($pharmacyId),
+                'income',
+                'income.medicine_id',
+                '=',
+                'medicines.id'
             )
-            SELECT
-                m.id AS medicine_id,
-                m.name AS medicine_name,
-                {$pharmacyNameSql} AS pharmacy_name,
-                COALESCE(ft.total, 0) - COALESCE(ot.total, 0) AS stock
-            FROM pairs u
-            INNER JOIN medicines m ON m.id = u.medicine_id AND m.deleted_at IS NULL
-            LEFT JOIN ft ON ft.medicine_id = u.medicine_id
-            LEFT JOIN ot ON ot.medicine_id = u.medicine_id
-        ";
-
-        DB::statement('DROP TEMPORARY TABLE IF EXISTS tmp_pf_stock');
-        DB::statement('
-            CREATE TEMPORARY TABLE tmp_pf_stock (
-                medicine_id BIGINT UNSIGNED NOT NULL,
-                medicine_name VARCHAR(255) NOT NULL,
-                pharmacy_name VARCHAR(255) NOT NULL,
-                stock DECIMAL(20,2) NOT NULL DEFAULT 0,
-                PRIMARY KEY (medicine_id),
-                KEY tmp_pf_stock_stock (stock)
-            ) ENGINE=InnoDB
-        ');
-        DB::statement("INSERT INTO tmp_pf_stock {$cte}");
-
-        $baseQuery = DB::table('tmp_pf_stock');
+            ->leftJoinSub(
+                $this->pharmacyOutcomeByMedicineQuery($pharmacyId),
+                'outcome',
+                'outcome.medicine_id',
+                '=',
+                'medicines.id'
+            )
+            ->where(function (Builder $query) {
+                $query->whereNotNull('income.medicine_id')
+                    ->orWhereNotNull('outcome.medicine_id');
+            });
 
         if ($request->filled('search')) {
-            $baseQuery->where('medicine_name', 'like', '%'.$request->search.'%');
+            $stockQuery->where('medicines.name', 'like', '%'.$request->search.'%');
         }
 
         $stockStatus = $request->get('stock_status');
         if ($stockStatus === 'out_of_stock') {
-            $baseQuery->where('stock', '<=', 0);
+            $stockQuery->whereRaw("{$stockExpression} <= 0");
         } elseif ($stockStatus === 'low_stock') {
-            $baseQuery->where('stock', '>', 0)->where('stock', '<=', 10);
+            $stockQuery->whereRaw("{$stockExpression} > 0")
+                ->whereRaw("{$stockExpression} <= 10");
         }
 
         $perPage = min(50, max(10, (int) $request->get('per_page', 15)));
-        $stockItems = $baseQuery
-            ->orderBy('medicine_name')
+        $stockItems = $stockQuery
+            ->orderBy('medicines.name')
             ->paginate($perPage)
             ->appends(array_merge($request->query(), ['pharmacy_id' => $selectedPharmacyId]));
 
@@ -511,14 +465,47 @@ class PharmacyFulfillmentController extends Controller
             'stockItems',
             'pharmacies',
             'userPharmacies',
-            'medicines',
-            'selectedPharmacyId',
-            'stockStats'
+            'selectedPharmacyId'
         ));
     }
 
     /**
-     * Prefer a pharmacy that already has fulfillments so cards are not empty on first load.
+     * Income per medicine for one pharmacy (fulfillments received).
+     */
+    private function pharmacyIncomeByMedicineQuery(int $pharmacyId): Builder
+    {
+        return PharmacyFulfillment::query()
+            ->select('medicine_id')
+            ->selectRaw('SUM(CAST(amount AS DECIMAL(18,2))) as total')
+            ->where('pharmacy_id', $pharmacyId)
+            ->groupBy('medicine_id');
+    }
+
+    /**
+     * Outcome per medicine for one pharmacy (completed prescriptions, incl. selected alternatives).
+     */
+    private function pharmacyOutcomeByMedicineQuery(int $pharmacyId): Builder
+    {
+        return PrescriptionItem::query()
+            ->selectRaw('COALESCE(pai.medicine_id, prescription_items.medicine_id) as medicine_id')
+            ->selectRaw('SUM(CAST(COALESCE(pai.amount, prescription_items.amount) AS DECIMAL(18,2))) as total')
+            ->join('prescriptions', function ($join) use ($pharmacyId) {
+                $join->on('prescriptions.id', '=', 'prescription_items.prescription_id')
+                    ->whereNull('prescriptions.deleted_at')
+                    ->where('prescriptions.is_completed', 1)
+                    ->where('prescriptions.pharmacy_id', $pharmacyId);
+            })
+            ->leftJoin('prescription_alternative_items as pai', function ($join) {
+                $join->on('pai.prescription_item_id', '=', 'prescription_items.id')
+                    ->on('pai.prescription_id', '=', 'prescription_items.prescription_id')
+                    ->where('pai.is_selected', 1)
+                    ->whereNull('pai.deleted_at');
+            })
+            ->groupBy(DB::raw('COALESCE(pai.medicine_id, prescription_items.medicine_id)'));
+    }
+
+    /**
+     * Prefer a pharmacy that already has fulfillments so the first load is not empty.
      *
      * @param  \Illuminate\Support\Collection<int, \App\Models\Pharmacy>  $pharmacies
      */
@@ -529,9 +516,10 @@ class PharmacyFulfillmentController extends Controller
         }
 
         $ids = $pharmacies->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $withStock = (int) (DB::table('pharmacy_fulfillments')
-            ->select('pharmacy_id', DB::raw('COUNT(*) as fulfillment_count'))
-            ->whereNull('deleted_at')
+
+        $withStock = (int) (PharmacyFulfillment::query()
+            ->select('pharmacy_id')
+            ->selectRaw('COUNT(*) as fulfillment_count')
             ->whereIn('pharmacy_id', $ids)
             ->groupBy('pharmacy_id')
             ->orderByDesc('fulfillment_count')

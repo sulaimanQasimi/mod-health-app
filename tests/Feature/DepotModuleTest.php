@@ -220,4 +220,40 @@ class DepotModuleTest extends TestCase
         $stockService = app(DepotStockService::class);
         $this->assertSame(18, $stockService->availableMedicineStock($source->id, $medicine->id));
     }
+
+    public function test_pharmacy_medicine_stock_is_not_the_source_depot_balance(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $source = Depot::create(['name' => 'Central Depot', 'is_active' => true, 'is_base' => true]);
+        $pharmacy = Pharmacy::create([
+            'name' => 'Ward Pharmacy',
+            'phone' => '0700000001',
+            'address' => 'Main Street',
+        ]);
+        $medicine = Medicine::create(['name' => 'Amoxicillin']);
+
+        DepotTransaction::create([
+            'depot_id' => $source->id,
+            'medicine_id' => $medicine->id,
+            'type' => DepotTransaction::TYPE_STOCK_IN,
+            'transaction_type' => 'in',
+            'status' => DepotTransaction::STATUS_COMPLETED,
+            'quantity' => 80,
+            'transaction_date' => now()->toDateString(),
+        ]);
+
+        PharmacyFulfillment::create([
+            'medicine_id' => $medicine->id,
+            'amount' => '14',
+            'form_no' => 'F-1',
+            'date' => now()->toDateString(),
+            'pharmacy_id' => $pharmacy->id,
+            'user_id' => $user->id,
+        ]);
+
+        $this->assertSame(80, app(DepotStockService::class)->availableMedicineStock($source->id, $medicine->id));
+        $this->assertSame(14, PharmacyFulfillment::availableMedicineStock($pharmacy->id, $medicine->id));
+    }
 }

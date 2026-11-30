@@ -425,6 +425,10 @@ class DepotTransactionController extends Controller
 
     public function stock(Request $request): JsonResponse
     {
+        if ($request->filled('pharmacy_id')) {
+            return $this->pharmacyMedicineStock($request);
+        }
+
         $request->validate([
             'depot_id' => ['required', 'exists:depots,id'],
             'item_type' => ['nullable', 'in:medicine,tool'],
@@ -456,6 +460,32 @@ class DepotTransactionController extends Controller
         return response()->json([
             'success' => true,
             'available_stock' => $this->stockService->availableMedicineStock((int) $request->depot_id, (int) $request->medicine_id),
+            'item_type' => DepotTransaction::ITEM_MEDICINE,
+        ]);
+    }
+
+    /**
+     * Medicine on hand at the pharmacy (موجودی ادویه), not the source depot balance.
+     */
+    private function pharmacyMedicineStock(Request $request): JsonResponse
+    {
+        $request->validate([
+            'pharmacy_id' => ['required', 'exists:pharmacies,id'],
+            'medicine_id' => ['required', 'exists:medicines,id'],
+        ]);
+
+        $pharmacyId = (int) $request->pharmacy_id;
+
+        abort_unless(
+            $this->canCreateDepotRequest()
+            || $this->userCanDepotAction(DepotRolePermissions::ACTION_TRANSACTION_VIEW),
+            403
+        );
+        abort_unless(in_array($pharmacyId, $this->allowedPharmacyIdsForRequests(), true), 403);
+
+        return response()->json([
+            'success' => true,
+            'available_stock' => PharmacyFulfillment::availableMedicineStock($pharmacyId, (int) $request->medicine_id),
             'item_type' => DepotTransaction::ITEM_MEDICINE,
         ]);
     }

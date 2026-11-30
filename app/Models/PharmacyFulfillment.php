@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PharmacyFulfillment extends Model
@@ -83,6 +84,37 @@ class PharmacyFulfillment extends Model
     public function depotRequest()
     {
         return $this->belongsTo(DepotRequest::class);
+    }
+
+    /**
+     * On-hand pharmacy quantity: fulfillments received minus completed prescriptions.
+     * Matches the pharmacy stock page (موجودی ادویه), not the supplying depot ledger.
+     */
+    public static function availableMedicineStock(int $pharmacyId, int $medicineId): int
+    {
+        $income = (int) static::query()
+            ->where('pharmacy_id', $pharmacyId)
+            ->where('medicine_id', $medicineId)
+            ->sum(DB::raw('CAST(amount AS UNSIGNED)'));
+
+        $outcome = DB::selectOne('
+            SELECT COALESCE(SUM(COALESCE(pai.amount, pi.amount, 0)), 0) AS total
+            FROM prescriptions p
+            INNER JOIN prescription_items pi
+                ON pi.prescription_id = p.id
+                AND pi.deleted_at IS NULL
+            LEFT JOIN prescription_alternative_items pai
+                ON pai.prescription_item_id = pi.id
+                AND pai.prescription_id = pi.prescription_id
+                AND pai.is_selected = 1
+                AND pai.deleted_at IS NULL
+            WHERE p.deleted_at IS NULL
+              AND p.is_completed = 1
+              AND p.pharmacy_id = ?
+              AND COALESCE(pai.medicine_id, pi.medicine_id) = ?
+        ', [$pharmacyId, $medicineId]);
+
+        return $income - (int) ($outcome->total ?? 0);
     }
 
     /**

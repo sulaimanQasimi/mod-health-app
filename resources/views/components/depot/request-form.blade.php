@@ -214,6 +214,27 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function isPharmacyDestination() {
+        return (destination?.value || 'depot') === 'pharmacy'
+            || Boolean(document.querySelector('input[type="hidden"][name="destination_type"][value="pharmacy"]'));
+    }
+
+    // Stock shown is the requester's own balance (pharmacy, or the requesting depot),
+    // not the source depot that will supply the request.
+    function stockLocation() {
+        if (isPharmacyDestination()) {
+            const pharmacyId = pharmacySelect?.value
+                || document.querySelector('input[type="hidden"][name="pharmacy_id"]')?.value
+                || '';
+            return { type: 'pharmacy', id: String(pharmacyId) };
+        }
+
+        const depotId = requestingDepot?.value
+            || document.querySelector('input[type="hidden"][name="requesting_depot_id"]')?.value
+            || '';
+        return { type: 'depot', id: String(depotId) };
+    }
+
     // ---- Available stock per line (port of useAvailableStock) ----
     function setAvailable(row, value, loading) {
         const cell = row.querySelector('.available-value');
@@ -235,19 +256,25 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     async function loadAvailable(row) {
-        const depotId = sourceDepot?.value;
+        const location = stockLocation();
         const medicineId = row.querySelector('.item-medicine')?.value;
         const toolId = row.querySelector('.item-tool')?.value;
         const kind = toolId ? 'tool' : 'medicine';
         const itemId = toolId || medicineId;
 
-        if (!depotId || !itemId) {
+        if (!location.id || !itemId || (location.type === 'pharmacy' && kind === 'tool')) {
             setAvailable(row, null);
             return;
         }
 
-        const params = new URLSearchParams({ depot_id: depotId, item_type: kind });
-        params.set(kind === 'tool' ? 'tool_id' : 'medicine_id', itemId);
+        const params = new URLSearchParams({ item_type: kind });
+        if (location.type === 'pharmacy') {
+            params.set('pharmacy_id', location.id);
+            params.set('medicine_id', itemId);
+        } else {
+            params.set('depot_id', location.id);
+            params.set(kind === 'tool' ? 'tool_id' : 'medicine_id', itemId);
+        }
         const key = params.toString();
 
         if (Object.prototype.hasOwnProperty.call(stockCache, key)) {
@@ -269,8 +296,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const available = payload.available_stock ?? null;
             stockCache[key] = available;
             // Ignore stale responses if the selection changed meanwhile.
+            const current = stockLocation();
             const currentItem = row.querySelector('.item-tool')?.value || row.querySelector('.item-medicine')?.value;
-            if (sourceDepot?.value === depotId && currentItem === itemId) {
+            if (current.type === location.type && current.id === location.id && currentItem === itemId) {
                 setAvailable(row, available);
             }
         } catch (e) {
@@ -375,14 +403,24 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    destination?.addEventListener('change', syncDestinationUi);
-    onChange(destination, refreshContext);
-    onChange(requestingDepot, refreshContext);
-    onChange(pharmacySelect, refreshContext);
-    onChange(sourceDepot, function () {
+    destination?.addEventListener('change', function () {
+        syncDestinationUi();
+        reloadAllAvailable();
+    });
+    onChange(destination, function () {
+        refreshContext();
+        syncDestinationUi();
+        reloadAllAvailable();
+    });
+    onChange(requestingDepot, function () {
         refreshContext();
         reloadAllAvailable();
     });
+    onChange(pharmacySelect, function () {
+        refreshContext();
+        reloadAllAvailable();
+    });
+    onChange(sourceDepot, refreshContext);
 
     requestingDepot?.addEventListener('change', function () {
         const parentId = parentMap[this.value];

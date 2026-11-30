@@ -3,15 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Medicine;
+use App\Models\Outcome;
 use App\Models\Pharmacy;
 use App\Models\PharmacyFulfillment;
-use App\Models\PrescriptionItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Mpdf\Mpdf;
@@ -380,9 +379,12 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Pharmacy stock list with a low-load strategy:
-     * - Default/search: paginate from fulfillments only, then compute outcome for that page's medicines.
-     * - Stock-status filters: short-lived cache of full pharmacy rows, then filter/paginate in memory.
+     * Pharmacy stock (موجودی) = fulfillments income − outcomes table.
+     *
+     * Easy scalable rule:
+     * 1) Page medicines from fulfillments (indexed by pharmacy).
+     * 2) Subtract only that page's outcome totals from `outcomes` (integer + indexes).
+     * Avoids scanning full prescription history as data grows.
      */
     public function stock(Request $request)
     {
@@ -423,9 +425,15 @@ class PharmacyFulfillmentController extends Controller
         $search = trim((string) $request->get('search', ''));
         $stockStatus = (string) $request->get('stock_status', '');
 
-        $stockItems = in_array($stockStatus, ['out_of_stock', 'low_stock'], true)
-            ? $this->paginateCachedPharmacyStock($request, $pharmacyId, $pharmacyName, $search, $stockStatus, $perPage, $page)
-            : $this->paginateLightPharmacyStock($request, $pharmacyId, $pharmacyName, $search, $perPage, $page);
+        $stockItems = $this->paginatePharmacyStock(
+            $request,
+            $pharmacyId,
+            $pharmacyName,
+            $search,
+            $stockStatus,
+            $perPage,
+            $page
+        );
 
         return view('pages.pharmacy_fulfillments.stock', compact(
             'stockItems',
@@ -436,16 +444,29 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Fast path: one light income page + outcome only for those medicine IDs.
+     * Paginate stock using indexed fulfillments + outcomes only.
      */
-    private function paginateLightPharmacyStock(
+    private function paginatePharmacyStock(
         Request $request,
         int $pharmacyId,
         string $pharmacyName,
         string $search,
+        string $stockStatus,
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
+        // Status filters need stock before paging — two small aggregates joined in SQL.
+        if (in_array($stockStatus, ['out_of_stock', 'low_stock'], true)) {
+            return $this->paginatePharmacyStockByStatus(
+                $request,
+                $pharmacyId,
+                $pharmacyName,
+                $search,
+                $stockStatus,
+                $perPage
+            );
+        }
+
         $incomeBase = PharmacyFulfillment::query()
             ->join('medicines', 'medicines.id', '=', 'pharmacy_fulfillments.medicine_id')
             ->whereNull('medicines.deleted_at')
@@ -496,84 +517,51 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Status filters need full stock values — cache the pharmacy snapshot briefly.
+     * Low/out-of-stock filters via SQL on aggregated income/outcome (no full table scan of prescriptions).
      */
-    private function paginateCachedPharmacyStock(
+    private function paginatePharmacyStockByStatus(
         Request $request,
         int $pharmacyId,
         string $pharmacyName,
         string $search,
         string $stockStatus,
         int $perPage,
-        int $page,
     ): LengthAwarePaginator {
-        /** @var list<array{medicine_id:int,medicine_name:string,pharmacy_name:string,stock:float}> $rows */
-        $rows = Cache::remember(
-            "pharmacy_stock_snapshot:{$pharmacyId}",
-            now()->addSeconds(90),
-            fn () => $this->buildPharmacyStockSnapshot($pharmacyId, $pharmacyName)
-        );
+        $stockExpr = 'COALESCE(income.total, 0) - COALESCE(outcome.total, 0)';
 
-        $collection = collect($rows);
+        $query = DB::query()
+            ->fromSub($this->pharmacyIncomeByMedicineQuery($pharmacyId), 'income')
+            ->leftJoinSub(
+                $this->pharmacyOutcomeByMedicineQuery($pharmacyId),
+                'outcome',
+                'outcome.medicine_id',
+                '=',
+                'income.medicine_id'
+            )
+            ->join('medicines', function ($join) {
+                $join->on('medicines.id', '=', 'income.medicine_id')
+                    ->whereNull('medicines.deleted_at');
+            })
+            ->select([
+                'income.medicine_id',
+                'medicines.name as medicine_name',
+            ])
+            ->selectRaw('? as pharmacy_name', [$pharmacyName])
+            ->selectRaw("{$stockExpr} as stock")
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where('medicines.name', 'like', '%'.$search.'%');
+            })
+            ->when($stockStatus === 'out_of_stock', function ($q) use ($stockExpr) {
+                $q->whereRaw("{$stockExpr} <= 0");
+            })
+            ->when($stockStatus === 'low_stock', function ($q) use ($stockExpr) {
+                $q->whereRaw("{$stockExpr} > 0 AND {$stockExpr} <= 10");
+            })
+            ->orderBy('medicines.name');
 
-        if ($search !== '') {
-            $needle = mb_strtolower($search);
-            $collection = $collection->filter(
-                fn (array $row) => str_contains(mb_strtolower($row['medicine_name']), $needle)
-            );
-        }
-
-        if ($stockStatus === 'out_of_stock') {
-            $collection = $collection->filter(fn (array $row) => $row['stock'] <= 0);
-        } elseif ($stockStatus === 'low_stock') {
-            $collection = $collection->filter(fn (array $row) => $row['stock'] > 0 && $row['stock'] <= 10);
-        }
-
-        $collection = $collection->sortBy('medicine_name', SORT_NATURAL | SORT_FLAG_CASE)->values();
-        $total = $collection->count();
-        $items = $collection
-            ->forPage($page, $perPage)
-            ->map(fn (array $row) => (object) $row)
-            ->values();
-
-        return new LengthAwarePaginator(
-            $items,
-            $total,
-            $perPage,
-            $page,
-            [
-                'path' => $request->url(),
-                'query' => array_merge($request->query(), ['pharmacy_id' => $pharmacyId]),
-            ]
-        );
-    }
-
-    /**
-     * @return list<array{medicine_id:int,medicine_name:string,pharmacy_name:string,stock:float}>
-     */
-    private function buildPharmacyStockSnapshot(int $pharmacyId, string $pharmacyName): array
-    {
-        $income = $this->pharmacyIncomeByMedicineQuery($pharmacyId)->pluck('total', 'medicine_id');
-        if ($income->isEmpty()) {
-            return [];
-        }
-
-        $medicineIds = $income->keys()->map(fn ($id) => (int) $id)->all();
-        $outcomes = $this->pharmacyOutcomeTotals($pharmacyId, $medicineIds);
-        $names = Medicine::query()->whereIn('id', $medicineIds)->pluck('name', 'id');
-
-        $rows = [];
-        foreach ($income as $medicineId => $incomeTotal) {
-            $medicineId = (int) $medicineId;
-            $rows[] = [
-                'medicine_id' => $medicineId,
-                'medicine_name' => (string) ($names[$medicineId] ?? ''),
-                'pharmacy_name' => $pharmacyName,
-                'stock' => (float) $incomeTotal - (float) ($outcomes[$medicineId] ?? 0),
-            ];
-        }
-
-        return $rows;
+        return $query
+            ->paginate($perPage)
+            ->appends(array_merge($request->query(), ['pharmacy_id' => $pharmacyId]));
     }
 
     /**
@@ -589,7 +577,7 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Outcome totals keyed by medicine_id, optionally limited to a page of medicines.
+     * Dispensed totals from the flat `outcomes` table (written when prescriptions are completed).
      *
      * @param  list<int>  $medicineIds
      * @return Collection<int, float|int|string>
@@ -605,37 +593,18 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Outcome per medicine for one pharmacy (completed prescriptions, incl. selected alternatives).
-     *
      * @param  list<int>|null  $medicineIds
      */
     private function pharmacyOutcomeByMedicineQuery(int $pharmacyId, ?array $medicineIds = null): Builder
     {
-        $query = PrescriptionItem::query()
-            ->selectRaw('COALESCE(pai.medicine_id, prescription_items.medicine_id) as medicine_id')
-            ->selectRaw('SUM(CAST(COALESCE(pai.amount, prescription_items.amount) AS DECIMAL(18,2))) as total')
-            ->join('prescriptions', function ($join) use ($pharmacyId) {
-                $join->on('prescriptions.id', '=', 'prescription_items.prescription_id')
-                    ->whereNull('prescriptions.deleted_at')
-                    ->where('prescriptions.is_completed', 1)
-                    ->where('prescriptions.pharmacy_id', $pharmacyId);
+        return Outcome::query()
+            ->select('medicine_id')
+            ->selectRaw('SUM(amount) as total')
+            ->where('pharmacy_id', $pharmacyId)
+            ->when($medicineIds !== null, function (Builder $query) use ($medicineIds) {
+                $query->whereIn('medicine_id', $medicineIds);
             })
-            ->leftJoin('prescription_alternative_items as pai', function ($join) {
-                $join->on('pai.prescription_item_id', '=', 'prescription_items.id')
-                    ->on('pai.prescription_id', '=', 'prescription_items.prescription_id')
-                    ->where('pai.is_selected', 1)
-                    ->whereNull('pai.deleted_at');
-            })
-            ->groupBy(DB::raw('COALESCE(pai.medicine_id, prescription_items.medicine_id)'));
-
-        if ($medicineIds !== null) {
-            $query->where(function (Builder $inner) use ($medicineIds) {
-                $inner->whereIn('prescription_items.medicine_id', $medicineIds)
-                    ->orWhereIn('pai.medicine_id', $medicineIds);
-            });
-        }
-
-        return $query;
+            ->groupBy('medicine_id');
     }
 
     /**

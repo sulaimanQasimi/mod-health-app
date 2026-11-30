@@ -87,48 +87,21 @@ class PharmacyFulfillment extends Model
     }
 
     /**
-     * On-hand pharmacy quantity: fulfillments received minus completed prescriptions.
-     * Matches the pharmacy stock page (موجودی ادویه), not the supplying depot ledger.
+     * On-hand pharmacy quantity: fulfillments − outcomes (same formula as stock page).
      */
     public static function availableMedicineStock(int $pharmacyId, int $medicineId): int
     {
-        $safeAmount = "
-            CASE
-                WHEN TRIM(COALESCE(%s, '')) REGEXP '^[0-9]{1,15}([.][0-9]{1,2})?$'
-                THEN CAST(TRIM(%s) AS DECIMAL(18,2))
-                ELSE 0
-            END
-        ";
-        $incomeExpr = sprintf($safeAmount, 'amount', 'amount');
-        $outcomeExpr = sprintf(
-            $safeAmount,
-            'COALESCE(pai.amount, pi.amount)',
-            'COALESCE(pai.amount, pi.amount)'
-        );
-
         $income = (int) static::query()
             ->where('pharmacy_id', $pharmacyId)
             ->where('medicine_id', $medicineId)
-            ->sum(DB::raw($incomeExpr));
+            ->sum(DB::raw('CAST(amount AS DECIMAL(18,2))'));
 
-        $outcome = DB::selectOne("
-            SELECT COALESCE(SUM({$outcomeExpr}), 0) AS total
-            FROM prescriptions p
-            INNER JOIN prescription_items pi
-                ON pi.prescription_id = p.id
-                AND pi.deleted_at IS NULL
-            LEFT JOIN prescription_alternative_items pai
-                ON pai.prescription_item_id = pi.id
-                AND pai.prescription_id = pi.prescription_id
-                AND pai.is_selected = 1
-                AND pai.deleted_at IS NULL
-            WHERE p.deleted_at IS NULL
-              AND p.is_completed = 1
-              AND p.pharmacy_id = ?
-              AND COALESCE(pai.medicine_id, pi.medicine_id) = ?
-        ", [$pharmacyId, $medicineId]);
+        $outcome = (int) Outcome::query()
+            ->where('pharmacy_id', $pharmacyId)
+            ->where('medicine_id', $medicineId)
+            ->sum('amount');
 
-        return $income - (int) ($outcome->total ?? 0);
+        return $income - $outcome;
     }
 
     /**

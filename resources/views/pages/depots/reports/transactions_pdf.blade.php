@@ -66,7 +66,7 @@
                 </td>
                 <td style="width: 70%;" class="header-title">
                     <h3>{{ $title ?? localize('global.depot.report_transactions') }}</h3>
-                    <p>{{ localize('global.generated_on') ?? 'Generated' }}: {{ verta()->format('Y/m/d H:i') }}</p>
+                    <p>{{ localize('global.date') }}: {{ verta()->format('Y/m/d H:i') }}</p>
                 </td>
                 <td style="width: 15%; text-align: left;">
                     <img src="{{ public_path('images/logos/mod_logo_pdf.jpg') }}" alt="Logo" class="logo-image">

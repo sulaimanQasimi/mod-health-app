@@ -142,6 +142,16 @@
                 </div>
 
                 <div class="col-md-2">
+                    <label class="form-label" for="stock_status">{{ localize('global.stock_status') }}</label>
+                    <select name="stock_status" id="stock_status" class="form-select" onchange="this.form.submit()">
+                        <option value="" @selected(($filters['stock_status'] ?? '') === '')>{{ localize('global.all') }}</option>
+                        <option value="healthy" @selected(($filters['stock_status'] ?? '') === 'healthy')>{{ localize('global.in_stock') }}</option>
+                        <option value="low_stock" @selected(($filters['stock_status'] ?? '') === 'low_stock')>{{ localize('global.low_stock') }}</option>
+                        <option value="out_of_stock" @selected(($filters['stock_status'] ?? '') === 'out_of_stock')>{{ localize('global.out_of_stock') }}</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
                     <label class="form-label" for="sort_by">{{ localize('global.sort_by') }}</label>
                     <select name="sort_by" id="sort_by" class="form-select" onchange="this.form.submit()">
                         <option value="name" @selected(($filters['sort_by'] ?? 'name') === 'name')>{{ localize('global.name') }}</option>
@@ -158,7 +168,6 @@
                     </select>
                 </div>
 
-                <input type="hidden" name="stock_status" value="{{ $filters['stock_status'] ?? '' }}">
                 <input type="hidden" name="per_page" value="{{ $filters['per_page'] ?? 25 }}">
 
                 <div class="col-12 d-flex flex-wrap gap-2">

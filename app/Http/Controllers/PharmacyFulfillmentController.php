@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DepotRequest;
 use App\Models\Medicine;
 use App\Models\Outcome;
 use App\Models\Pharmacy;
@@ -404,6 +405,13 @@ class PharmacyFulfillmentController extends Controller
             abort(403);
         }
 
+        $stockStats = [
+            'medicine_types' => 0,
+            'left_in_stock' => 0,
+            'low_stock' => 0,
+            'pending_from_depot' => 0,
+        ];
+
         if (! $selectedPharmacyId) {
             $stockItems = new LengthAwarePaginator([], 0, 15);
 
@@ -411,7 +419,8 @@ class PharmacyFulfillmentController extends Controller
                 'stockItems',
                 'pharmacies',
                 'userPharmacies',
-                'selectedPharmacyId'
+                'selectedPharmacyId',
+                'stockStats'
             ));
         }
 
@@ -419,6 +428,8 @@ class PharmacyFulfillmentController extends Controller
         $pharmacyName = (string) ($pharmacies->firstWhere('id', $pharmacyId)->name
             ?? Pharmacy::query()->whereKey($pharmacyId)->value('name')
             ?? '');
+
+        $stockStats = $this->pharmacyStockStats($pharmacyId);
 
         $perPage = min(50, max(10, (int) $request->get('per_page', 15)));
         $page = max(1, (int) $request->get('page', 1));
@@ -439,8 +450,61 @@ class PharmacyFulfillmentController extends Controller
             'stockItems',
             'pharmacies',
             'userPharmacies',
-            'selectedPharmacyId'
+            'selectedPharmacyId',
+            'stockStats'
         ));
+    }
+
+    /**
+     * Light summary cards: on-hand qty, low-stock medicine count, pending depot request qty.
+     *
+     * @return array{medicine_types: int, left_in_stock: int, low_stock: int, pending_from_depot: int}
+     */
+    private function pharmacyStockStats(int $pharmacyId): array
+    {
+        $incomeTotal = (int) PharmacyFulfillment::query()
+            ->where('pharmacy_id', $pharmacyId)
+            ->sum(DB::raw('CAST(amount AS DECIMAL(18,2))'));
+
+        $outcomeTotal = (int) Outcome::query()
+            ->where('pharmacy_id', $pharmacyId)
+            ->sum('amount');
+
+        $medicineTypes = (int) PharmacyFulfillment::query()
+            ->where('pharmacy_id', $pharmacyId)
+            ->distinct()
+            ->count('medicine_id');
+
+        $stockExpr = 'COALESCE(income.total, 0) - COALESCE(outcome.total, 0)';
+        $lowStock = (int) DB::query()
+            ->fromSub($this->pharmacyIncomeByMedicineQuery($pharmacyId), 'income')
+            ->leftJoinSub(
+                $this->pharmacyOutcomeByMedicineQuery($pharmacyId),
+                'outcome',
+                'outcome.medicine_id',
+                '=',
+                'income.medicine_id'
+            )
+            ->whereRaw("{$stockExpr} > 0 AND {$stockExpr} <= 10")
+            ->count();
+
+        $pendingFromDepot = (int) DB::table('depot_request_items as dri')
+            ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
+            ->whereNull('dr.deleted_at')
+            ->where('dr.pharmacy_id', $pharmacyId)
+            ->whereIn('dr.status', [
+                DepotRequest::STATUS_PENDING,
+                DepotRequest::STATUS_APPROVED,
+            ])
+            ->whereNotNull('dri.medicine_id')
+            ->sum('dri.quantity');
+
+        return [
+            'medicine_types' => $medicineTypes,
+            'left_in_stock' => $incomeTotal - $outcomeTotal,
+            'low_stock' => $lowStock,
+            'pending_from_depot' => $pendingFromDepot,
+        ];
     }
 
     /**

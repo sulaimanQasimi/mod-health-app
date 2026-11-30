@@ -7,6 +7,69 @@
                 @include('components.toast')
             @endif
 
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-lg-3">
+                    <div class="card bg-label-secondary h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small mb-1">{{ localize('global.medicine_types') }}</div>
+                                    <h4 class="mb-0 text-secondary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
+                                        {{ number_format($stockStats['medicine_types'] ?? 0) }}
+                                    </h4>
+                                </div>
+                                <span class="badge bg-secondary rounded p-2"><i class="bx bx-capsule bx-sm"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card bg-label-primary h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small mb-1">{{ localize('global.total_stock') }}</div>
+                                    <h4 class="mb-0 text-primary" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
+                                        {{ number_format($stockStats['left_in_stock'] ?? 0) }}
+                                    </h4>
+                                </div>
+                                <span class="badge bg-primary rounded p-2"><i class="bx bx-package bx-sm"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card bg-label-warning h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small mb-1">{{ localize('global.low_stock') }}</div>
+                                    <h4 class="mb-0 text-warning" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
+                                        {{ number_format($stockStats['low_stock'] ?? 0) }}
+                                    </h4>
+                                </div>
+                                <span class="badge bg-warning rounded p-2"><i class="bx bx-error bx-sm"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card bg-label-info h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small mb-1">{{ localize('global.pending_from_depot') }}</div>
+                                    <h4 class="mb-0 text-info" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
+                                        {{ number_format($stockStats['pending_from_depot'] ?? 0) }}
+                                    </h4>
+                                </div>
+                                <span class="badge bg-info rounded p-2"><i class="bx bx-time-five bx-sm"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="card mb-4">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>

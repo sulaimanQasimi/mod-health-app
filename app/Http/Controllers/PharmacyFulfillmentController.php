@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DepotRequest;
+use App\Models\DepotRequestItem;
 use App\Models\Medicine;
 use App\Models\Outcome;
 use App\Models\Pharmacy;
@@ -492,16 +493,18 @@ class PharmacyFulfillmentController extends Controller
             ")
             ->first();
 
-        $pendingFromDepot = (int) DB::table('depot_request_items as dri')
-            ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
-            ->whereNull('dr.deleted_at')
-            ->where('dr.pharmacy_id', $pharmacyId)
-            ->whereIn('dr.status', [
-                DepotRequest::STATUS_PENDING,
-                DepotRequest::STATUS_APPROVED,
-            ])
-            ->whereNotNull('dri.medicine_id')
-            ->sum('dri.quantity');
+        // Open pharmacy requests not yet received (draft/pending/approved).
+        $pendingFromDepot = (int) DepotRequestItem::query()
+            ->whereNotNull('medicine_id')
+            ->whereHas('depotRequest', function (Builder $query) use ($pharmacyId) {
+                $query->where('pharmacy_id', $pharmacyId)
+                    ->whereIn('status', [
+                        DepotRequest::STATUS_DRAFT,
+                        DepotRequest::STATUS_PENDING,
+                        DepotRequest::STATUS_APPROVED,
+                    ]);
+            })
+            ->sum('quantity');
 
         return [
             'medicine_types' => $medicineTypes,

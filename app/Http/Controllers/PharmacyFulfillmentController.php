@@ -414,6 +414,8 @@ class PharmacyFulfillmentController extends Controller
             'pending_from_depot' => 0,
         ];
 
+        $medicines = collect();
+
         if (! $selectedPharmacyId) {
             $stockItems = new LengthAwarePaginator([], 0, 15);
 
@@ -421,6 +423,7 @@ class PharmacyFulfillmentController extends Controller
                 'stockItems',
                 'pharmacies',
                 'userPharmacies',
+                'medicines',
                 'selectedPharmacyId',
                 'stockStats'
             ));
@@ -432,6 +435,29 @@ class PharmacyFulfillmentController extends Controller
             ?? '');
 
         $stockStats = $this->pharmacyStockStats($pharmacyId);
+
+        $medicines = Medicine::query()
+            ->whereNull('deleted_at')
+            ->whereIn('id', function ($query) use ($pharmacyId) {
+                $query->select('medicine_id')
+                    ->from('pharmacy_fulfillments')
+                    ->where('pharmacy_id', $pharmacyId)
+                    ->whereNull('deleted_at');
+            })
+            ->orderBy('name')
+            ->limit(500)
+            ->get(['id', 'name']);
+
+        $selectedMedicineId = $request->filled('medicine_id') ? (int) $request->medicine_id : null;
+        if ($selectedMedicineId && ! $medicines->contains('id', $selectedMedicineId)) {
+            $selectedMedicine = Medicine::query()
+                ->whereNull('deleted_at')
+                ->whereKey($selectedMedicineId)
+                ->first(['id', 'name']);
+            if ($selectedMedicine) {
+                $medicines = $medicines->prepend($selectedMedicine)->values();
+            }
+        }
 
         $perPage = min(50, max(10, (int) $request->get('per_page', 15)));
         $page = max(1, (int) $request->get('page', 1));
@@ -445,13 +471,15 @@ class PharmacyFulfillmentController extends Controller
             $search,
             $stockStatus,
             $perPage,
-            $page
+            $page,
+            $selectedMedicineId
         );
 
         return view('pages.pharmacy_fulfillments.stock', compact(
             'stockItems',
             'pharmacies',
             'userPharmacies',
+            'medicines',
             'selectedPharmacyId',
             'stockStats'
         ));
@@ -526,6 +554,7 @@ class PharmacyFulfillmentController extends Controller
         string $stockStatus,
         int $perPage,
         int $page,
+        ?int $medicineId = null,
     ): LengthAwarePaginator {
         // Status filters need stock before paging — two small aggregates joined in SQL.
         if (in_array($stockStatus, ['out_of_stock', 'low_stock'], true)) {
@@ -535,7 +564,8 @@ class PharmacyFulfillmentController extends Controller
                 $pharmacyName,
                 $search,
                 $stockStatus,
-                $perPage
+                $perPage,
+                $medicineId
             );
         }
 
@@ -543,7 +573,10 @@ class PharmacyFulfillmentController extends Controller
             ->join('medicines', 'medicines.id', '=', 'pharmacy_fulfillments.medicine_id')
             ->whereNull('medicines.deleted_at')
             ->where('pharmacy_fulfillments.pharmacy_id', $pharmacyId)
-            ->when($search !== '', function (Builder $query) use ($search) {
+            ->when($medicineId, function (Builder $query) use ($medicineId) {
+                $query->where('pharmacy_fulfillments.medicine_id', $medicineId);
+            })
+            ->when(! $medicineId && $search !== '', function (Builder $query) use ($search) {
                 $query->where('medicines.name', 'like', '%'.$search.'%');
             });
 
@@ -598,6 +631,7 @@ class PharmacyFulfillmentController extends Controller
         string $search,
         string $stockStatus,
         int $perPage,
+        ?int $medicineId = null,
     ): LengthAwarePaginator {
         $stockExpr = 'COALESCE(income.total, 0) - COALESCE(outcome.total, 0)';
 
@@ -620,7 +654,10 @@ class PharmacyFulfillmentController extends Controller
             ])
             ->selectRaw('? as pharmacy_name', [$pharmacyName])
             ->selectRaw("{$stockExpr} as stock")
-            ->when($search !== '', function ($q) use ($search) {
+            ->when($medicineId, function ($q) use ($medicineId) {
+                $q->where('income.medicine_id', $medicineId);
+            })
+            ->when(! $medicineId && $search !== '', function ($q) use ($search) {
                 $q->where('medicines.name', 'like', '%'.$search.'%');
             })
             ->when($stockStatus === 'out_of_stock', function ($q) use ($stockExpr) {

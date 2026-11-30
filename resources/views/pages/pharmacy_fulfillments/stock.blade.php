@@ -104,9 +104,16 @@
                 <div class="card-body border-bottom">
                     <form method="GET" action="{{ route('pharmacy_fulfillments.stock') }}" class="row g-3 align-items-end">
                         <div class="col-md-4">
-                            <label for="search" class="form-label">{{ localize('global.search') }}</label>
-                            <input type="text" class="form-control" id="search" name="search"
-                                value="{{ request('search') }}" placeholder="{{ localize('global.medicine') }}">
+                            <label for="medicine_id" class="form-label">{{ localize('global.medicine') }}</label>
+                            <select class="form-select select2" id="medicine_id" name="medicine_id"
+                                data-placeholder="{{ localize('global.all_medicines') }}">
+                                <option value="">{{ localize('global.all_medicines') }}</option>
+                                @foreach (($medicines ?? collect()) as $medicine)
+                                    <option value="{{ $medicine->id }}" @selected((string) request('medicine_id') === (string) $medicine->id)>
+                                        {{ $medicine->name }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
 
                         @if ($pharmacies && $pharmacies->isNotEmpty())

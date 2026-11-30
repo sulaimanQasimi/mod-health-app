@@ -49,8 +49,8 @@ class RoleController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-roles',
-                'edit-roles',
+                'Role.Create',
+                'Role.Edit',
             ),
             'urls' => [
                 'index' => route('roles.index'),

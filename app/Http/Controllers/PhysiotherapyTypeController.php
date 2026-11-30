@@ -47,9 +47,9 @@ class PhysiotherapyTypeController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-physiotherapy-types',
-                'edit-physiotherapy-types',
-                'delete-physiotherapy-types',
+                'PhysiotherapyType.Create',
+                'PhysiotherapyType.Edit',
+                'PhysiotherapyType.Delete',
             ),
             'urls' => [
                 'index' => route('physiotherapy-types.index'),

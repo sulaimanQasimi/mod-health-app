@@ -41,9 +41,9 @@ class BranchController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-branches',
-                'edit-branches',
-                'delete-branches',
+                'Branch.Create',
+                'Branch.Edit',
+                'Branch.Delete',
             ),
             'urls' => [
                 'index' => route('branches.index'),

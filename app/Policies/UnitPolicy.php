@@ -10,7 +10,7 @@ class UnitPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-units-menu');
+            || $user->hasPermissionTo('Unit.Show');
     }
 
     public function view(User $user, Unit $unit): bool
@@ -21,18 +21,18 @@ class UnitPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-units');
+            || $user->hasPermissionTo('Unit.Create');
     }
 
     public function update(User $user, Unit $unit): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-units');
+            || $user->hasPermissionTo('Unit.Edit');
     }
 
     public function delete(User $user, Unit $unit): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-units');
+            || $user->hasPermissionTo('Unit.Delete');
     }
 }

@@ -124,10 +124,10 @@ class OperationController extends Controller
             'nurses' => $this->nurseOptions(),
             'permissions' => [
                 'prescription' => $user->canUsePrescriptionSection() && (bool) $operation->appointment_id,
-                'blood' => $user->can('show-blood-request-menu') && (bool) $operation->appointment_id,
+                'blood' => $user->can('BloodBank.Request-show') && (bool) $operation->appointment_id,
                 'hospitalize' => (bool) $operation->appointment_id
-                    && $user->can('show-hospitalizations-menu')
-                    && $user->can('patient-hospitalization'),
+                    && $user->can('Hospitalization.Show')
+                    && $user->can('Hospitalization.Show'),
             ],
             'urls' => [
                 'update' => route('operations.update', $operation),

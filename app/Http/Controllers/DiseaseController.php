@@ -55,9 +55,9 @@ class DiseaseController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-diseases',
-                'edit-diseases',
-                'delete-diseases',
+                'Disease.Create',
+                'Disease.Edit',
+                'Disease.Delete',
             ),
             'urls' => [
                 'index' => route('diseases.index'),

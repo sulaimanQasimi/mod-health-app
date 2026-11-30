@@ -12,7 +12,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-
             ProvinceSeeder::class,
             DistrictSeeder::class,
             BranchSeeder::class,
@@ -31,7 +30,6 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             ModalHasRoleSeeder::class,
             PermissionSeeder::class,
-            RoleHasPermissionSeeder::class,
             FoodTypeSeeder::class,
             MedicineTypeSeeder::class,
             MedicineSeeder::class,
@@ -40,12 +38,8 @@ class DatabaseSeeder extends Seeder
             DiseaseSeeder::class,
             MiliteryTypeSeeder::class,
             PrescriptionStockSeeder::class,
-            PharmacyPermissionSeeder::class,
-            PhysiotherapyPermissionSeeder::class,
-            FinancePermissionSeeder::class,
             PhysiotherapyProcedureReviewSeeder::class,
             PhysiotherapyTypeSeeder::class,
-          
         ]);
     }
 }

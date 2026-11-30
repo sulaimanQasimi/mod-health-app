@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\ManagesPrescriptionReport;
 use App\Http\Controllers\Concerns\PaginatesInertiaIndex;
 use App\Models\Doctor;
+use App\Models\InvoiceItem;
 use App\Models\Medicine;
 use App\Models\MedicineType;
 use App\Models\MedicineUsageType;
@@ -15,10 +16,12 @@ use App\Models\PrescriptionAlternativeItem;
 use App\Models\PrescriptionItem;
 use App\Models\PrintedNumber;
 use App\Services\PharmacyDispenseService;
+use App\Services\StockService;
 use Hekmatinasser\Verta\Facades\Verta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -84,6 +87,11 @@ class PrescriptionController extends Controller
     public function delivered(Request $request): Response
     {
         return $this->renderIndex($request, 'delivered');
+    }
+
+    public function pendingPaid(Request $request): Response
+    {
+        return $this->renderIndex($request, 'pending_paid');
     }
 
     public function report(Request $request): Response
@@ -205,10 +213,11 @@ class PrescriptionController extends Controller
             'doctor:id,name',
             'pharmacy:id,name',
             'appointment.doctor:id,name',
-            'prescriptionItems.medicine:id,name',
+            'prescriptionItems.medicine:id,name,units_per_pack',
             'prescriptionItems.medicineType:id,type',
             'prescriptionItems.usageType:id,name',
-            'prescriptionItems.selectedAlternative.medicine:id,name',
+            'prescriptionItems.saleItems:id,prescription_item_id,batch_number,qty_units,packs,units',
+            'prescriptionItems.selectedAlternative.medicine:id,name,units_per_pack',
             'prescriptionItems.selectedAlternative.medicineType:id,type',
             'prescriptionItems.selectedAlternative.usageType:id,name',
             'prescriptionItems.alternativeItems.medicine:id,name',
@@ -218,11 +227,23 @@ class PrescriptionController extends Controller
 
         $user = $request->user();
         $canEdit = $user->can('update', $prescription) && ! $prescription->is_completed;
+        $stockService = app(StockService::class);
+        $pharmacy = $this->resolveShowPharmacy($prescription, $user);
+
+        $stockMedicines = $pharmacy
+            ? $stockService->medicinesForLocation('pharmacy', (int) $pharmacy->id)
+            : $stockService->medicinesAvailableForAllPharmacies();
 
         return Inertia::render('Prescriptions/Show', [
-            'prescription' => $this->transformPrescriptionForShow($prescription),
+            'prescription' => $this->transformPrescriptionForShow($prescription, $pharmacy, $stockService),
             'formOptions' => $canEdit ? [
-                'medicines' => Medicine::query()->orderBy('name')->get(['id', 'name']),
+                'medicines' => collect($stockMedicines)
+                    ->map(fn (array $medicine) => [
+                        'id' => $medicine['id'],
+                        'name' => $medicine['name'].' ('.$medicine['total_qty'].')',
+                    ])
+                    ->values()
+                    ->all(),
                 'medicineTypes' => MedicineType::query()->orderBy('type')->get(['id', 'type']),
                 'medicineUsageTypes' => MedicineUsageType::query()->orderBy('name')->get(['id', 'name']),
             ] : null,
@@ -273,8 +294,20 @@ class PrescriptionController extends Controller
     {
         $this->authorize('manageItems', $prescription);
 
+        $validated = $request->validate([
+            'items' => 'nullable|array',
+            'items.*.id' => 'required|integer|exists:prescription_items,id',
+            'items.*.batch_number' => 'nullable|string|max:255',
+        ]);
+
+        $batchByItemId = collect($validated['items'] ?? [])
+            ->mapWithKeys(fn (array $row) => [(int) $row['id'] => $row['batch_number'] ?? null])
+            ->all();
+
         try {
-            app(PharmacyDispenseService::class)->deliverAll($prescription);
+            app(PharmacyDispenseService::class)->deliverAll($prescription, $batchByItemId);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -292,7 +325,7 @@ class PrescriptionController extends Controller
             'is_completed' => 'required|boolean',
         ]);
 
-        if (! $request->user()->hasRole(['super_admin', 'admin']) && ! $request->user()->can('edit-prescriptions')) {
+        if (! $request->user()->hasRole(['super_admin', 'admin']) && ! $request->user()->can('Prescription.Edit')) {
             abort(403);
         }
 
@@ -314,7 +347,7 @@ class PrescriptionController extends Controller
             'prescription_ids.*' => 'integer|exists:prescriptions,id',
         ]);
 
-        if (! $request->user()->hasRole(['super_admin', 'admin']) && ! $request->user()->can('delete-prescriptions')) {
+        if (! $request->user()->hasRole(['super_admin', 'admin']) && ! $request->user()->can('Prescription.Delete')) {
             abort(403);
         }
 
@@ -340,14 +373,19 @@ class PrescriptionController extends Controller
 
         $validated = $request->validate([
             'is_delivered' => 'required|boolean',
+            'batch_number' => 'nullable|string|max:255',
         ]);
 
         try {
-            if ($validated['is_delivered']) {
-                app(PharmacyDispenseService::class)->deliverItem($prescriptionItem, true);
-            } else {
-                $prescriptionItem->update(['is_delivered' => false]);
-            }
+            app(PharmacyDispenseService::class)->deliverItem(
+                $prescriptionItem,
+                (bool) $validated['is_delivered'],
+                null,
+                null,
+                $validated['batch_number'] ?? null
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -357,9 +395,13 @@ class PrescriptionController extends Controller
 
     public function updateItemAmount(Request $request, PrescriptionItem $prescriptionItem): RedirectResponse
     {
-        $prescriptionItem->load('prescription');
+        $prescriptionItem->load(['prescription', 'saleItems']);
         $prescription = $prescriptionItem->prescription;
         $this->authorize('manageItems', $prescription);
+
+        if ($prescriptionItem->is_delivered || $prescriptionItem->saleItems->isNotEmpty()) {
+            return back()->with('error', __('global.cannot_edit_dispensed_prescription_item'));
+        }
 
         $validated = $request->validate([
             'amount' => 'required|string|max:255',
@@ -426,9 +468,43 @@ class PrescriptionController extends Controller
 
         $validated = $request->validate([
             'is_delivered' => 'required|in:0,1',
+            'batch_number' => 'nullable|string|max:255',
         ]);
 
-        $alternativeItem->update(['is_delivered' => $validated['is_delivered']]);
+        $parentItem = PrescriptionItem::query()->find($alternativeItem->prescription_item_id);
+        if (! $parentItem) {
+            return back()->with('error', localize('global.no_item_is_found'));
+        }
+
+        try {
+            if ($validated['is_delivered'] === '1') {
+                if ($alternativeItem->is_selected != '1') {
+                    PrescriptionAlternativeItem::query()
+                        ->where('prescription_item_id', $alternativeItem->prescription_item_id)
+                        ->whereKeyNot($alternativeItem->id)
+                        ->update(['is_selected' => '0']);
+                    $alternativeItem->update(['is_selected' => '1']);
+                }
+
+                $parentItem->load(['selectedAlternative.medicine', 'medicine', 'saleItems']);
+
+                app(PharmacyDispenseService::class)->deliverItem(
+                    $parentItem,
+                    true,
+                    null,
+                    null,
+                    $validated['batch_number'] ?? null
+                );
+                $alternativeItem->update(['is_delivered' => '1']);
+            } else {
+                app(PharmacyDispenseService::class)->deliverItem($parentItem, false);
+                $alternativeItem->update(['is_delivered' => '0']);
+            }
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', localize('global.alternative_status_updated_successfully'));
     }
@@ -498,7 +574,7 @@ class PrescriptionController extends Controller
             'mode' => $mode,
             'prescriptions' => [
                 'data' => collect($paginator->items())
-                    ->map(fn (Prescription $prescription) => $this->transformPrescriptionForIndex($prescription))
+                    ->map(fn (Prescription $prescription) => $this->transformPrescriptionForIndex($prescription, $mode))
                     ->values()
                     ->all(),
                 'links' => $paginator->linkCollection()->toArray(),
@@ -576,6 +652,13 @@ class PrescriptionController extends Controller
 
         if ($mode === 'delivered') {
             $query->where('is_completed', true);
+        } elseif ($mode === 'pending_paid') {
+            // Dispensed pharmacy charges still unpaid — removed from this list once paid.
+            $query->whereHas('prescriptionItems.saleItems.invoiceItem', function ($invoiceItemQuery) {
+                $invoiceItemQuery
+                    ->where('item_type', InvoiceItem::TYPE_PHARMACY_MEDICINE)
+                    ->where('payment_status', InvoiceItem::PAYMENT_UNPAID);
+            });
         } elseif ($request->filled('status')) {
             $query->where('is_completed', $request->status);
         } else {
@@ -618,9 +701,9 @@ class PrescriptionController extends Controller
         return $query;
     }
 
-    private function transformPrescriptionForIndex(Prescription $prescription): array
+    private function transformPrescriptionForIndex(Prescription $prescription, string $mode = 'undelivered'): array
     {
-        return [
+        $payload = [
             'id' => $prescription->id,
             'patient_id' => $prescription->patient_id,
             'patient_name' => trim(($prescription->patient?->name ?? '').' '.($prescription->patient?->last_name ?? '')) ?: '—',
@@ -632,56 +715,144 @@ class PrescriptionController extends Controller
             'department_name' => $prescription->appointment?->department?->name,
             'is_completed' => (bool) $prescription->is_completed,
             'created_at' => $this->formatCreatedAt($prescription->created_at),
+            'unpaid_amount' => 0,
         ];
+
+        if ($mode === 'pending_paid') {
+            $payload['unpaid_amount'] = $this->unpaidPharmacyAmountForPrescription($prescription);
+        }
+
+        return $payload;
     }
 
-    private function transformPrescriptionForShow(Prescription $prescription): array
+    private function unpaidPharmacyAmountForPrescription(Prescription $prescription): float
     {
+        $prescription->loadMissing([
+            'prescriptionItems.saleItems.invoiceItem:id,invoice_id,item_type,amount,payment_status',
+        ]);
+
+        $total = 0.0;
+
+        foreach ($prescription->prescriptionItems as $item) {
+            foreach ($item->saleItems as $sale) {
+                $invoiceItem = $sale->invoiceItem;
+                if (! $invoiceItem || $invoiceItem->item_type !== InvoiceItem::TYPE_PHARMACY_MEDICINE) {
+                    continue;
+                }
+
+                if ($invoiceItem->payment_status === InvoiceItem::PAYMENT_UNPAID) {
+                    $total += (float) $invoiceItem->amount;
+                }
+            }
+        }
+
+        return round($total, 2);
+    }
+
+    private function transformPrescriptionForShow(
+        Prescription $prescription,
+        ?Pharmacy $pharmacy,
+        StockService $stockService,
+    ): array {
         return [
             'id' => $prescription->id,
             'patient_id' => $prescription->patient_id,
             'patient_name' => trim(($prescription->patient?->name ?? '').' '.($prescription->patient?->last_name ?? '')) ?: '—',
             'doctor_name' => $prescription->doctor?->name ?? $prescription->appointment?->doctor?->name ?? '—',
-            'pharmacy_name' => $prescription->pharmacy?->name,
+            'pharmacy_id' => $pharmacy?->id,
+            'pharmacy_name' => $pharmacy?->name ?? $prescription->pharmacy?->name,
             'is_completed' => (bool) $prescription->is_completed,
             'created_at' => $this->formatCreatedAt($prescription->created_at),
-            'items' => $prescription->prescriptionItems->map(fn (PrescriptionItem $item) => [
-                'id' => $item->id,
-                'medicine_name' => $item->medicine?->name ?? '—',
-                'medicine_type' => $item->medicineType?->type,
-                'usage_type_name' => $item->usageType?->name,
-                'dosage' => $item->dosage,
-                'frequency' => $item->frequency,
-                'amount' => $item->amount,
-                'is_delivered' => (bool) $item->is_delivered,
-                'medicine_type_id' => $item->medicine_type_id,
-                'usage_type_id' => $item->usage_type_id,
-                'medicine_id' => $item->medicine_id,
-                'selected_alternative' => $item->selectedAlternative ? [
-                    'id' => $item->selectedAlternative->id,
-                    'medicine_name' => $item->selectedAlternative->medicine?->name ?? '—',
-                    'medicine_type' => $item->selectedAlternative->medicineType?->type,
-                    'usage_type_name' => $item->selectedAlternative->usageType?->name,
-                    'dosage' => $item->selectedAlternative->dosage,
-                    'frequency' => $item->selectedAlternative->frequency,
-                    'amount' => $item->selectedAlternative->amount,
-                    'notes' => $item->selectedAlternative->notes,
-                    'is_delivered' => $item->selectedAlternative->is_delivered == '1',
-                ] : null,
-                'alternatives_count' => $item->alternativeItems->count(),
-                'alternatives' => $item->alternativeItems->map(fn (PrescriptionAlternativeItem $alt) => [
-                    'id' => $alt->id,
-                    'medicine_name' => $alt->medicine?->name ?? '—',
-                    'medicine_type' => $alt->medicineType?->type,
-                    'usage_type_name' => $alt->usageType?->name,
-                    'dosage' => $alt->dosage,
-                    'frequency' => $alt->frequency,
-                    'amount' => $alt->amount,
-                    'notes' => $alt->notes,
-                    'is_delivered' => $alt->is_delivered == '1',
-                    'is_selected' => $alt->is_selected == '1',
-                ])->values()->all(),
-            ])->values()->all(),
+            'items' => $prescription->prescriptionItems->map(function (PrescriptionItem $item) use ($pharmacy, $stockService) {
+                $dispenseMedicineId = (int) ($item->selectedAlternative?->medicine_id ?: $item->medicine_id);
+                $stock = $this->stockPayloadForMedicine($pharmacy, $stockService, $dispenseMedicineId);
+
+                return [
+                    'id' => $item->id,
+                    'medicine_name' => $item->medicine?->name ?? '—',
+                    'medicine_type' => $item->medicineType?->type,
+                    'usage_type_name' => $item->usageType?->name,
+                    'dosage' => $item->dosage,
+                    'frequency' => $item->frequency,
+                    'amount' => $item->amount,
+                    'is_delivered' => (bool) $item->is_delivered,
+                    'medicine_type_id' => $item->medicine_type_id,
+                    'usage_type_id' => $item->usage_type_id,
+                    'medicine_id' => $item->medicine_id,
+                    'stock' => $stock,
+                    'dispensed_batches' => $item->saleItems
+                        ->map(fn ($sale) => [
+                            'batch_number' => $sale->batch_number,
+                            'qty_units' => (int) $sale->qty_units,
+                            'packs' => (int) $sale->packs,
+                            'units' => (int) $sale->units,
+                        ])
+                        ->values()
+                        ->all(),
+                    'selected_alternative' => $item->selectedAlternative ? [
+                        'id' => $item->selectedAlternative->id,
+                        'medicine_id' => $item->selectedAlternative->medicine_id,
+                        'medicine_name' => $item->selectedAlternative->medicine?->name ?? '—',
+                        'medicine_type' => $item->selectedAlternative->medicineType?->type,
+                        'usage_type_name' => $item->selectedAlternative->usageType?->name,
+                        'dosage' => $item->selectedAlternative->dosage,
+                        'frequency' => $item->selectedAlternative->frequency,
+                        'amount' => $item->selectedAlternative->amount,
+                        'notes' => $item->selectedAlternative->notes,
+                        'is_delivered' => $item->selectedAlternative->is_delivered == '1',
+                        'stock' => $this->stockPayloadForMedicine(
+                            $pharmacy,
+                            $stockService,
+                            (int) $item->selectedAlternative->medicine_id
+                        ),
+                    ] : null,
+                    'alternatives_count' => $item->alternativeItems->count(),
+                    'alternatives' => $item->alternativeItems->map(fn (PrescriptionAlternativeItem $alt) => [
+                        'id' => $alt->id,
+                        'medicine_name' => $alt->medicine?->name ?? '—',
+                        'medicine_type' => $alt->medicineType?->type,
+                        'usage_type_name' => $alt->usageType?->name,
+                        'dosage' => $alt->dosage,
+                        'frequency' => $alt->frequency,
+                        'amount' => $alt->amount,
+                        'notes' => $alt->notes,
+                        'is_delivered' => $alt->is_delivered == '1',
+                        'is_selected' => $alt->is_selected == '1',
+                    ])->values()->all(),
+                ];
+            })->values()->all(),
+        ];
+    }
+
+    private function resolveShowPharmacy(Prescription $prescription, $user): ?Pharmacy
+    {
+        if ($prescription->pharmacy) {
+            return $prescription->pharmacy;
+        }
+
+        return $user?->activePharmacies()->first();
+    }
+
+    /**
+     * @return array{available: int, batches: list<array{batch_number: string, qty_on_hand: int, expiry_date: ?string, units_per_pack: int}>, requires_batch_select: bool}
+     */
+    private function stockPayloadForMedicine(?Pharmacy $pharmacy, StockService $stockService, int $medicineId): array
+    {
+        if (! $pharmacy || $medicineId < 1) {
+            return [
+                'available' => 0,
+                'batches' => [],
+                'requires_batch_select' => false,
+            ];
+        }
+
+        $batches = $stockService->batchesForLocation('pharmacy', (int) $pharmacy->id, $medicineId);
+        $available = $stockService->availableForPharmacy((int) $pharmacy->id, $medicineId);
+
+        return [
+            'available' => $available,
+            'batches' => $batches,
+            'requires_batch_select' => count($batches) > 1,
         ];
     }
 
@@ -702,8 +873,8 @@ class PrescriptionController extends Controller
     {
         return [
             'view' => $user->can('viewAny', Prescription::class),
-            'edit' => $user->hasRole(['super_admin', 'admin']) || $user->can('edit-prescriptions'),
-            'delete' => $user->hasRole(['super_admin', 'admin']) || $user->can('delete-prescriptions'),
+            'edit' => $user->hasRole(['super_admin', 'admin']) || $user->can('Prescription.Edit'),
+            'delete' => $user->hasRole(['super_admin', 'admin']) || $user->can('Prescription.Delete'),
             'export' => $user->can('export', Prescription::class),
         ];
     }
@@ -712,6 +883,7 @@ class PrescriptionController extends Controller
     {
         return [
             'index' => route('prescriptions.index'),
+            'pendingPaid' => route('prescriptions.pending-paid'),
             'delivered' => route('prescriptions.delivered'),
             'show' => url('/prescriptions'),
             'bulkUpdateStatus' => route('prescriptions.bulk-update-status'),
@@ -719,9 +891,11 @@ class PrescriptionController extends Controller
             'export' => url('/prescriptions/export-prescriptions'),
             'thermalReceipt' => url('/prescriptions/thermal-receipt'),
             'scanCode' => route('prescriptions.scan-code'),
-            'current' => $mode === 'delivered'
-                ? route('prescriptions.delivered')
-                : route('prescriptions.index'),
+            'current' => match ($mode) {
+                'delivered' => route('prescriptions.delivered'),
+                'pending_paid' => route('prescriptions.pending-paid'),
+                default => route('prescriptions.index'),
+            },
         ];
     }
 

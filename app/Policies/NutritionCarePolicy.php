@@ -13,7 +13,7 @@ class NutritionCarePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('view_nutrition_care') || 
+        return $user->hasPermissionTo('NutritionCare.Show') || 
                $user->hasRole(['admin', 'super_admin', 'nurse', 'doctor']);
     }
 
@@ -22,7 +22,7 @@ class NutritionCarePolicy
      */
     public function view(User $user, NutritionCare $nutritionCare): bool
     {
-        return $user->hasPermissionTo('view_nutrition_care') || 
+        return $user->hasPermissionTo('NutritionCare.Show') || 
                $user->hasRole(['admin', 'super_admin', 'nurse', 'doctor']) ||
                $user->id === $nutritionCare->created_by;
     }
@@ -32,7 +32,7 @@ class NutritionCarePolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasPermissionTo('create_nutrition_care') || 
+        return $user->hasPermissionTo('NutritionCare.Create') || 
                $user->hasRole(['admin', 'super_admin', 'nurse']);
     }
 
@@ -41,7 +41,7 @@ class NutritionCarePolicy
      */
     public function update(User $user, NutritionCare $nutritionCare): bool
     {
-        return $user->hasPermissionTo('edit_nutrition_care') || 
+        return $user->hasPermissionTo('NutritionCare.Edit') || 
                $user->hasRole(['admin', 'super_admin']) ||
                ($user->hasRole('nurse') && $user->id === $nutritionCare->created_by);
     }
@@ -51,7 +51,7 @@ class NutritionCarePolicy
      */
     public function delete(User $user, NutritionCare $nutritionCare): bool
     {
-        return $user->hasPermissionTo('delete_nutrition_care') || 
+        return $user->hasPermissionTo('NutritionCare.Delete') || 
                $user->hasRole(['admin', 'super_admin']) ||
                ($user->hasRole('nurse') && $user->id === $nutritionCare->created_by);
     }

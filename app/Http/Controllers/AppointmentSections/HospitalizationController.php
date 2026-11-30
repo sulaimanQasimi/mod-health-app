@@ -74,9 +74,9 @@ class HospitalizationController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => ! $appointment->is_completed && $user->can('patient-hospitalization'),
-            'edit' => $user->can('edit-hospitalizations'),
-            'delete' => $user->can('delete-hospitalizations'),
+            'create' => ! $appointment->is_completed && $user->can('Hospitalization.Show'),
+            'edit' => $user->can('Hospitalization.Edit'),
+            'delete' => $user->can('Hospitalization.Delete'),
         ]);
     }
 
@@ -84,7 +84,7 @@ class HospitalizationController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         abort_unless($this->canOpenHospitalization($request->user()), 403);
-        abort_unless(! $appointment->is_completed && $request->user()->can('patient-hospitalization'), 403);
+        abort_unless(! $appointment->is_completed && $request->user()->can('Hospitalization.Show'), 403);
 
         $validated = $request->validate([
             'reason' => 'required|string',
@@ -127,7 +127,7 @@ class HospitalizationController extends Controller
     public function destroy(Appointment $appointment, Hospitalization $hospitalization): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-hospitalizations'), 403);
+        abort_unless(request()->user()->can('Hospitalization.Delete'), 403);
         abort_unless((int) $hospitalization->appointment_id === (int) $appointment->id, 404);
         $hospitalization->delete();
 
@@ -136,6 +136,6 @@ class HospitalizationController extends Controller
 
     private function canOpenHospitalization($user): bool
     {
-        return $user?->can('show-hospitalizations-menu') ?? false;
+        return $user?->can('Hospitalization.Show') ?? false;
     }
 }

@@ -225,7 +225,7 @@ trait ManagesHemodialysisSessionListing
 
     protected function canManageSessions($user): bool
     {
-        return $user->can('access-nephrology-registrations')
+        return $user->can('NephrologyRegistration.Access')
             && (bool) optional($user->doctor)->is_nephrologist;
     }
 
@@ -241,7 +241,7 @@ trait ManagesHemodialysisSessionListing
 
     protected function authorizeAccess($user): void
     {
-        abort_unless($user->can('access-nephrology-registrations'), 403);
+        abort_unless($user->can('NephrologyRegistration.Access'), 403);
         abort_unless(optional($user->doctor)->is_nephrologist, 403, localize('global.nephrology_access_nephrologist_only'));
     }
 }

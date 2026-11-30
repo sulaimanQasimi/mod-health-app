@@ -14,7 +14,7 @@ class NursePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('view-nurses');
+               $user->hasPermissionTo('Nurse.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class NursePolicy
     public function view(User $user, Nurse $nurse): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('view-nurses');
+               $user->hasPermissionTo('Nurse.Show');
     }
 
     /**
@@ -32,7 +32,7 @@ class NursePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('create-nurses');
+               $user->hasPermissionTo('Nurse.Create');
     }
 
     /**
@@ -41,7 +41,7 @@ class NursePolicy
     public function update(User $user, Nurse $nurse): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('edit-nurses');
+               $user->hasPermissionTo('Nurse.Edit');
     }
 
     /**
@@ -50,7 +50,7 @@ class NursePolicy
     public function delete(User $user, Nurse $nurse): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('delete-nurses');
+               $user->hasPermissionTo('Nurse.Delete');
     }
 
     /**
@@ -59,7 +59,7 @@ class NursePolicy
     public function restore(User $user, Nurse $nurse): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore-nurses');
+               $user->hasPermissionTo('Nurse.Restore');
     }
 
     /**
@@ -68,6 +68,6 @@ class NursePolicy
     public function forceDelete(User $user, Nurse $nurse): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('force-delete-nurses');
+               $user->hasPermissionTo('Nurse.Force-delete');
     }
 }

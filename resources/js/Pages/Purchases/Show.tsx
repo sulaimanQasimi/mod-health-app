@@ -26,10 +26,10 @@ export default function ShowPurchase({
             packs: number;
             units: number;
             qty_units: number;
-            purchase_price: number;
+            units_per_pack: number;
             unit_sale_price: number;
             pack_price: number;
-            medicine?: { id: number; name: string } | null;
+            medicine?: { id: number; name: string; label?: string } | null;
         }>;
     };
     inventoryNav: InventoryNavUrls;
@@ -54,11 +54,11 @@ export default function ShowPurchase({
                                 size="xs"
                                 color="success"
                                 onClick={() => {
-                                    if (confirm(t('global.receive_into_depot_confirm'))) router.post(urls.receive);
+                                    if (confirm(t('global.finalize_purchase_confirm'))) router.post(urls.receive);
                                 }}
                             >
-                                <i className="bx bx-log-in-circle me-1" />
-                                {t('global.receive')}
+                                <i className="bx bx-check-circle me-1" />
+                                {t('global.finalize')}
                             </Button>
                             <Button size="xs" color="failure" outline onClick={() => router.post(urls.cancel)}>
                                 <i className="bx bx-x me-1" />
@@ -66,10 +66,18 @@ export default function ShowPurchase({
                             </Button>
                         </>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => router.visit(urls.index)}
+                        className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200"
+                    >
+                        <i className="bx bx-arrow-back" />
+                        {t('global.back')}
+                    </button>
                 </div>
             }
         >
-            <div className="mb-2 grid gap-1 text-xs text-gray-600 dark:text-gray-300 sm:grid-cols-3">
+            <div className="mb-1 grid gap-0.5 text-[11px] text-gray-600 dark:text-gray-300 sm:grid-cols-3">
                 <div>
                     <i className="bx bx-store me-1 text-teal-600" />
                     {purchase.depot?.name ?? '—'}
@@ -92,8 +100,8 @@ export default function ShowPurchase({
                         <TableHeader>{t('global.expiry_date')}</TableHeader>
                         <TableHeader>{t('global.packs')}</TableHeader>
                         <TableHeader>{t('global.units')}</TableHeader>
+                        <TableHeader>U/P</TableHeader>
                         <TableHeader>{t('global.total')}</TableHeader>
-                        <TableHeader>{t('global.cost')}</TableHeader>
                         <TableHeader>{t('global.unit_sale')}</TableHeader>
                         <TableHeader>{t('global.pack_price')}</TableHeader>
                     </TableRow>
@@ -101,17 +109,21 @@ export default function ShowPurchase({
                 <TableBody>
                     {purchase.items.map((item) => (
                         <TableRow key={item.id}>
-                            <TableCell className="py-1.5 text-sm">{item.medicine?.name}</TableCell>
-                            <TableCell className="py-1.5 font-mono text-sm">{item.batch_number}</TableCell>
-                            <TableCell className="py-1.5 text-sm">
+                            <TableCell className="py-1 text-sm">
+                                {item.medicine?.label || item.medicine?.name}
+                            </TableCell>
+                            <TableCell className="py-1 font-mono text-sm">{item.batch_number}</TableCell>
+                            <TableCell className="py-1 text-sm">
                                 {item.expiry_date ? String(item.expiry_date).slice(0, 10) : '—'}
                             </TableCell>
-                            <TableCell className="py-1.5 text-sm">{item.packs}</TableCell>
-                            <TableCell className="py-1.5 text-sm">{item.units}</TableCell>
-                            <TableCell className="py-1.5 text-sm font-semibold">{item.qty_units}</TableCell>
-                            <TableCell className="py-1.5 text-sm">{item.purchase_price}</TableCell>
-                            <TableCell className="py-1.5 text-sm">{item.unit_sale_price}</TableCell>
-                            <TableCell className="py-1.5 text-sm">{item.pack_price}</TableCell>
+                            <TableCell className="py-1 text-sm">{item.packs}</TableCell>
+                            <TableCell className="py-1 text-sm">{item.units}</TableCell>
+                            <TableCell className="py-1 text-sm">{item.units_per_pack}</TableCell>
+                            <TableCell className="py-1 text-sm font-semibold">{item.qty_units}</TableCell>
+                            <TableCell className="py-1 text-sm">{item.unit_sale_price}</TableCell>
+                            <TableCell className="py-1 text-sm">
+                                {item.units_per_pack > 1 ? item.pack_price : '—'}
+                            </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>

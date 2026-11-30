@@ -105,7 +105,7 @@ class ProcedureController extends Controller
     public function update(Request $request, ICU $icu, ICUProcedure $icuProcedure): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless($request->user()->can('edit-icu-procedure'), 403);
+        abort_unless($request->user()->can('Icu.Procedure-edit'), 403);
         $this->ensureProcedureBelongsToIcu($icu, $icuProcedure);
 
         $validated = $request->validate($this->validationRules());
@@ -121,7 +121,7 @@ class ProcedureController extends Controller
     public function destroy(ICU $icu, ICUProcedure $icuProcedure): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless(request()->user()->can('delete-icu-procedure'), 403);
+        abort_unless(request()->user()->can('Icu.Procedure-delete'), 403);
         $this->ensureProcedureBelongsToIcu($icu, $icuProcedure);
 
         $icuProcedure->delete();
@@ -131,12 +131,12 @@ class ProcedureController extends Controller
 
     private function ensureAccessible(ICU $icu): void
     {
-        abort_unless(request()->user()?->can('show-icu-menu'), 403);
+        abort_unless(request()->user()?->can('Icu.Show'), 403);
     }
 
     private function canView($user): bool
     {
-        return $user?->can('show-icu-menu') ?? false;
+        return $user?->can('Icu.Show') ?? false;
     }
 
     /**
@@ -149,8 +149,8 @@ class ProcedureController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $isActive && $this->canView($user),
-            'edit' => $user->can('edit-icu-procedure'),
-            'delete' => $user->can('delete-icu-procedure'),
+            'edit' => $user->can('Icu.Procedure-edit'),
+            'delete' => $user->can('Icu.Procedure-delete'),
         ];
     }
 

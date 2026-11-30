@@ -10,7 +10,7 @@ class MedicinePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-medicine-menu');
+            || $user->hasPermissionTo('Medicine.Show');
     }
 
     public function view(User $user, Medicine $medicine): bool
@@ -21,18 +21,18 @@ class MedicinePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-medicines');
+            || $user->hasPermissionTo('Medicine.Create');
     }
 
     public function update(User $user, Medicine $medicine): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-medicines');
+            || $user->hasPermissionTo('Medicine.Edit');
     }
 
     public function delete(User $user, Medicine $medicine): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-medicines');
+            || $user->hasPermissionTo('Medicine.Delete');
     }
 }

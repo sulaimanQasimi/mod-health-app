@@ -72,7 +72,7 @@ class NurseNoteController extends Controller
         abort_unless(
             $this->canView($user) && (
                 $user->can('create', NurseNote::class)
-                || $user->hasPermissionTo('edit-nurse-notes')
+                || $user->hasPermissionTo('NurseNote.Edit')
                 || $user->hasRole(['super_admin', 'admin', 'hr', 'nurse'])
             ),
             403,
@@ -186,11 +186,11 @@ class NurseNoteController extends Controller
             'create' => ! (bool) $hospitalization->is_discharged && $user->can('create', NurseNote::class),
             'edit' => ! (bool) $hospitalization->is_discharged && (
                 $user->can('create', NurseNote::class)
-                || $user->hasPermissionTo('edit-nurse-notes')
+                || $user->hasPermissionTo('NurseNote.Edit')
                 || $user->hasRole(['super_admin', 'admin', 'hr', 'nurse'])
             ),
             'delete' => ! (bool) $hospitalization->is_discharged && (
-                $user->hasPermissionTo('delete-nurse-notes')
+                $user->hasPermissionTo('NurseNote.Delete')
                 || $user->hasRole(['super_admin', 'admin', 'hr', 'nurse'])
             ),
         ];

@@ -54,9 +54,9 @@ class OperationTypeController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-operation-types',
-                'edit-operation-types',
-                'delete-operation-types',
+                'OperationType.Create',
+                'OperationType.Edit',
+                'OperationType.Delete',
             ),
             'urls' => [
                 'index' => route('operation-types.index'),

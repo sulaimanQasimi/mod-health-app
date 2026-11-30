@@ -29,23 +29,23 @@ class DepotRolePermissions
     public const ACTION_MOVEMENT_DEPOT_TO_DEPOT = 'movement.depot_to_depot';
 
     /**
-     * Spatie permissions that grant global depot menu/access (same as legacy Blade routes).
+     * Spatie permissions that grant global depot menu/access.
      *
      * @var list<string>
      */
     public const SPATIE_PERMISSIONS = [
-        'depot.view',
-        'depot.create',
-        'depot.update',
-        'depot.delete',
-        'depot.report.export',
-        'depot.transaction.view',
-        'depot.transaction.create',
-        'depot.request.create',
-        'depot.request.approve',
-        'depot.request.fulfill',
-        'depot.movement.depot_to_pharmacy',
-        'depot.movement.depot_to_depot',
+        'Depot.Show',
+        'Depot.Create',
+        'Depot.Edit',
+        'Depot.Delete',
+        'Depot.Report-export',
+        'Depot.Transaction-show',
+        'Depot.Transaction-create',
+        'Depot.Request-create',
+        'Depot.Request-approve',
+        'Depot.Request-fulfill',
+        'Depot.Transfer-to-pharmacy',
+        'Depot.Transfer-to-depot',
     ];
 
     /**
@@ -86,40 +86,42 @@ class DepotRolePermissions
     public static function permissionToAction(string $permission): string
     {
         return match ($permission) {
-            'depot.view' => self::ACTION_VIEW,
-            'depot.create' => self::ACTION_CREATE,
-            'depot.update' => self::ACTION_UPDATE,
-            'depot.delete' => self::ACTION_DELETE,
-            'depot.report.export' => self::ACTION_REPORT_EXPORT,
-            'depot.transaction.view' => self::ACTION_TRANSACTION_VIEW,
-            'depot.transaction.create' => self::ACTION_TRANSACTION_CREATE,
-            'depot.request.create' => self::ACTION_REQUEST_CREATE,
-            'depot.request.approve' => self::ACTION_REQUEST_APPROVE,
-            'depot.request.fulfill' => self::ACTION_REQUEST_FULFILL,
-            'depot.movement.depot_to_pharmacy' => self::ACTION_MOVEMENT_DEPOT_TO_PHARMACY,
-            'depot.movement.depot_to_depot' => self::ACTION_MOVEMENT_DEPOT_TO_DEPOT,
-            default => str_starts_with($permission, 'depot.')
-                ? substr($permission, strlen('depot.'))
-                : $permission,
+            'Depot.Show', 'Depot.Show' => self::ACTION_VIEW,
+            'Depot.Create', 'Depot.Create' => self::ACTION_CREATE,
+            'Depot.Edit', 'Depot.Edit' => self::ACTION_UPDATE,
+            'Depot.Delete', 'Depot.Delete' => self::ACTION_DELETE,
+            'Depot.Report-export', 'Depot.Report-export' => self::ACTION_REPORT_EXPORT,
+            'Depot.Transaction-show', 'Depot.Transaction-show' => self::ACTION_TRANSACTION_VIEW,
+            'Depot.Transaction-create', 'Depot.Transaction-create' => self::ACTION_TRANSACTION_CREATE,
+            'Depot.Request-create', 'Depot.Request-create' => self::ACTION_REQUEST_CREATE,
+            'Depot.Request-approve', 'Depot.Request-approve' => self::ACTION_REQUEST_APPROVE,
+            'Depot.Request-fulfill', 'Depot.Request-fulfill' => self::ACTION_REQUEST_FULFILL,
+            'Depot.Transfer-to-pharmacy', 'Depot.Transfer-to-pharmacy' => self::ACTION_MOVEMENT_DEPOT_TO_PHARMACY,
+            'Depot.Transfer-to-depot', 'Depot.Transfer-to-depot' => self::ACTION_MOVEMENT_DEPOT_TO_DEPOT,
+            default => str_starts_with($permission, 'Depot.')
+                ? substr($permission, strlen('Depot.'))
+                : (str_starts_with($permission, 'depot.')
+                    ? substr($permission, strlen('depot.'))
+                    : $permission),
         };
     }
 
     public static function actionToPermission(string $action): string
     {
         return match ($action) {
-            self::ACTION_VIEW => 'depot.view',
-            self::ACTION_CREATE => 'depot.create',
-            self::ACTION_UPDATE => 'depot.update',
-            self::ACTION_DELETE => 'depot.delete',
-            self::ACTION_REPORT_EXPORT => 'depot.report.export',
-            self::ACTION_TRANSACTION_VIEW => 'depot.transaction.view',
-            self::ACTION_TRANSACTION_CREATE => 'depot.transaction.create',
-            self::ACTION_REQUEST_CREATE => 'depot.request.create',
-            self::ACTION_REQUEST_APPROVE => 'depot.request.approve',
-            self::ACTION_REQUEST_FULFILL => 'depot.request.fulfill',
-            self::ACTION_MOVEMENT_DEPOT_TO_PHARMACY => 'depot.movement.depot_to_pharmacy',
-            self::ACTION_MOVEMENT_DEPOT_TO_DEPOT => 'depot.movement.depot_to_depot',
-            default => str_starts_with($action, 'depot.') ? $action : 'depot.'.$action,
+            self::ACTION_VIEW => 'Depot.Show',
+            self::ACTION_CREATE => 'Depot.Create',
+            self::ACTION_UPDATE => 'Depot.Edit',
+            self::ACTION_DELETE => 'Depot.Delete',
+            self::ACTION_REPORT_EXPORT => 'Depot.Report-export',
+            self::ACTION_TRANSACTION_VIEW => 'Depot.Transaction-show',
+            self::ACTION_TRANSACTION_CREATE => 'Depot.Transaction-create',
+            self::ACTION_REQUEST_CREATE => 'Depot.Request-create',
+            self::ACTION_REQUEST_APPROVE => 'Depot.Request-approve',
+            self::ACTION_REQUEST_FULFILL => 'Depot.Request-fulfill',
+            self::ACTION_MOVEMENT_DEPOT_TO_PHARMACY => 'Depot.Transfer-to-pharmacy',
+            self::ACTION_MOVEMENT_DEPOT_TO_DEPOT => 'Depot.Transfer-to-depot',
+            default => str_starts_with($action, 'Depot.') ? $action : 'Depot.'.$action,
         };
     }
 

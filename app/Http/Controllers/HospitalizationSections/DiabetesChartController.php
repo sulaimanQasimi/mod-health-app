@@ -188,11 +188,11 @@ class DiabetesChartController extends Controller
             'create' => $this->canCreate($user, $hospitalization),
             'edit' => ! (bool) $hospitalization->is_discharged && (
                 $user->can('create', DiabetesChart::class)
-                || $user->can('edit-diabetes-charts')
+                || $user->can('DiabetesChart.Edit')
                 || $user->hasRole(['super_admin', 'admin', 'hr', 'nurse'])
             ),
             'delete' => ! (bool) $hospitalization->is_discharged && (
-                $user->can('delete-diabetes-charts')
+                $user->can('DiabetesChart.Delete')
                 || $user->hasRole(['super_admin', 'admin', 'hr', 'nurse'])
             ),
         ];

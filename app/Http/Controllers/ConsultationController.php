@@ -18,7 +18,7 @@ class ConsultationController extends Controller
     public function index(Request $request): Response
     {
         abort_unless(
-            $request->user()?->can('show-my-consultations-menu')
+            $request->user()?->can('Consultation.Show-own')
                 || $request->user()?->hasRole(['super_admin', 'admin']),
             403,
         );

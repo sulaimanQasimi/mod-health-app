@@ -21,7 +21,7 @@ class PhysiotherapyController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
 
-        if (! request()->user()->can('show-physiotherapy-procedures')) {
+        if (! request()->user()->can('PhysiotherapyProcedure.Show')) {
             abort(403);
         }
 
@@ -53,7 +53,7 @@ class PhysiotherapyController extends Controller
         $this->authorizeAppointmentView($appointment);
         $user = request()->user();
 
-        if (! $user->can('show-physiotherapy-procedures')) {
+        if (! $user->can('PhysiotherapyProcedure.Show')) {
             return $this->sectionIndexResponse([], $appointment, ['view' => false]);
         }
 
@@ -91,7 +91,7 @@ class PhysiotherapyController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => $this->canMutateAppointment($appointment) && $user->can('create-physiotherapy-procedures'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('PhysiotherapyProcedure.Create'),
         ]);
     }
 

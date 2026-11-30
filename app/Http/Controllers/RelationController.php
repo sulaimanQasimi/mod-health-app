@@ -36,9 +36,9 @@ class RelationController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-relations',
-                'edit-relations',
-                'delete-relations',
+                'Relation.Create',
+                'Relation.Edit',
+                'Relation.Delete',
             ),
             'urls' => [
                 'index' => route('relations.index'),

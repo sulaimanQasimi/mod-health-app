@@ -22,7 +22,7 @@ class DepotReportController extends Controller
 
     public function index(): Response
     {
-        $this->authorizeDepotPermission('depot.report.export');
+        $this->authorizeDepotPermission('Depot.Report-export');
 
         $options = $this->depotFormOptions();
         $allowedDepotIds = $this->allowedDepotIdsForAction(DepotRolePermissions::ACTION_REPORT_EXPORT);
@@ -124,7 +124,7 @@ class DepotReportController extends Controller
 
     public function export(Request $request): ?StreamedResponse
     {
-        $this->authorizeDepotPermission('depot.report.export');
+        $this->authorizeDepotPermission('Depot.Report-export');
 
         $filename = 'depot-stock-'.now()->format('Ymd_His').'.csv';
 

@@ -102,7 +102,7 @@ class VisitController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless($request->user()->can('edit-hospitalizations'), 403);
+        abort_unless($request->user()->can('Hospitalization.Edit'), 403);
         abort_unless((int) $visit->hospitalization_id === (int) $hospitalization->id, 404);
 
         $validated = $request->validate($this->validationRules());
@@ -116,7 +116,7 @@ class VisitController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless(request()->user()->can('delete-hospitalizations'), 403);
+        abort_unless(request()->user()->can('Hospitalization.Delete'), 403);
         abort_unless((int) $visit->hospitalization_id === (int) $hospitalization->id, 404);
 
         $visit->delete();
@@ -131,7 +131,7 @@ class VisitController extends Controller
 
     private function canView($user): bool
     {
-        return $user?->can('show-hospitalizations-menu') ?? false;
+        return $user?->can('Hospitalization.Show') ?? false;
     }
 
     /**
@@ -142,8 +142,8 @@ class VisitController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => ! (bool) $hospitalization->is_discharged,
-            'edit' => ! (bool) $hospitalization->is_discharged && $user->can('edit-hospitalizations'),
-            'delete' => ! (bool) $hospitalization->is_discharged && $user->can('delete-hospitalizations'),
+            'edit' => ! (bool) $hospitalization->is_discharged && $user->can('Hospitalization.Edit'),
+            'delete' => ! (bool) $hospitalization->is_discharged && $user->can('Hospitalization.Delete'),
         ];
     }
 

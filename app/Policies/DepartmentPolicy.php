@@ -10,7 +10,7 @@ class DepartmentPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-departments-menu');
+            || $user->hasPermissionTo('Department.Show');
     }
 
     public function view(User $user, Department $department): bool
@@ -21,18 +21,18 @@ class DepartmentPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-departments');
+            || $user->hasPermissionTo('Department.Create');
     }
 
     public function update(User $user, Department $department): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-departments');
+            || $user->hasPermissionTo('Department.Edit');
     }
 
     public function delete(User $user, Department $department): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-departments');
+            || $user->hasPermissionTo('Department.Delete');
     }
 }

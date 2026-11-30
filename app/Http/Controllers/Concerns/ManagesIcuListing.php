@@ -12,7 +12,7 @@ trait ManagesIcuListing
 {
     protected function authorizeIcuMenu(): void
     {
-        abort_unless(request()->user()?->can('show-icu-menu'), 403);
+        abort_unless(request()->user()?->can('Icu.Show'), 403);
     }
 
     protected function icuBranchId(): ?int

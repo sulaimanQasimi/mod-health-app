@@ -10,7 +10,7 @@ class BedPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-beds-menu');
+            || $user->hasPermissionTo('Bed.Show');
     }
 
     public function view(User $user, Bed $bed): bool
@@ -21,18 +21,18 @@ class BedPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-beds');
+            || $user->hasPermissionTo('Bed.Create');
     }
 
     public function update(User $user, Bed $bed): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-beds');
+            || $user->hasPermissionTo('Bed.Edit');
     }
 
     public function delete(User $user, Bed $bed): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-beds');
+            || $user->hasPermissionTo('Bed.Delete');
     }
 }

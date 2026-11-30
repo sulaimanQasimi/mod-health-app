@@ -11,7 +11,7 @@ trait ManagesPacuListing
 {
     protected function authorizePacuMenu(): void
     {
-        abort_unless(request()->user()?->can('show-pacu-menu'), 403);
+        abort_unless(request()->user()?->can('Pacu.Show'), 403);
     }
 
     protected function pacuBranchId(): ?int

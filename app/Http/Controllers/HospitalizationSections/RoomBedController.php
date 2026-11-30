@@ -181,7 +181,7 @@ class RoomBedController extends Controller
 
     private function ensureAccessible(Hospitalization $hospitalization): void
     {
-        abort_unless(request()->user()?->can('show-hospitalizations-menu'), 403);
+        abort_unless(request()->user()?->can('Hospitalization.Show'), 403);
         abort_unless($hospitalization->userCanView(request()->user()), 404);
     }
 

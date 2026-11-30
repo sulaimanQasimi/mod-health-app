@@ -11,7 +11,7 @@ trait ManagesOperationListing
 {
     protected function authorizeOperationsMenu(): void
     {
-        abort_unless(request()->user()?->can('show-operations-menu'), 403);
+        abort_unless(request()->user()?->can('Operation.Show'), 403);
     }
 
     protected function operationBranchId(): ?int

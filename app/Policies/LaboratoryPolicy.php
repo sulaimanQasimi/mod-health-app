@@ -10,19 +10,19 @@ class LaboratoryPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-labs-menu');
+            || $user->hasPermissionTo('Lab.Show');
     }
 
     public function viewTools(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-laboratory-menu');
+            || $user->hasPermissionTo('Laboratory.Show');
     }
 
     public function manageResults(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('manage-test-results');
+            || $user->hasPermissionTo('Lab.Manage-results');
     }
 
     public function view(User $user, PatientTestRegistration $registration): bool
@@ -55,7 +55,7 @@ class LaboratoryPolicy
             return false;
         }
 
-        if ($user->hasRole(['super_admin', 'admin']) || $user->can('view-all-sections')) {
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('Lab.View-all-sections')) {
             return true;
         }
 

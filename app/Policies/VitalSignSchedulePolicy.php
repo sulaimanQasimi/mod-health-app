@@ -14,7 +14,7 @@ class VitalSignSchedulePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-vital-sign-schedules');
+               $user->hasPermissionTo('VitalSignSchedule.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class VitalSignSchedulePolicy
     public function view(User $user, VitalSignSchedule $vitalSignSchedule): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-vital-sign-schedules');
+               $user->hasPermissionTo('VitalSignSchedule.Show');
     }
 
     /**
@@ -34,7 +34,7 @@ class VitalSignSchedulePolicy
     {
         // Check if user has nurse or doctor role
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-            $user->hasPermissionTo('create-vital-sign-schedules')) {
+            $user->hasPermissionTo('VitalSignSchedule.Create')) {
             return true;
         }
 
@@ -54,7 +54,7 @@ class VitalSignSchedulePolicy
     {
         // Check if user has nurse or doctor role
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-            $user->hasPermissionTo('update-vital-sign-schedules')) {
+            $user->hasPermissionTo('VitalSignSchedule.Edit')) {
             return true;
         }
 
@@ -73,7 +73,7 @@ class VitalSignSchedulePolicy
     public function delete(User $user, VitalSignSchedule $vitalSignSchedule): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('delete-vital-sign-schedules');
+               $user->hasPermissionTo('VitalSignSchedule.Delete');
     }
 
     /**
@@ -82,7 +82,7 @@ class VitalSignSchedulePolicy
     public function restore(User $user, VitalSignSchedule $vitalSignSchedule): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('restore-vital-sign-schedules');
+               $user->hasPermissionTo('VitalSignSchedule.Restore');
     }
 
     /**
@@ -91,6 +91,6 @@ class VitalSignSchedulePolicy
     public function forceDelete(User $user, VitalSignSchedule $vitalSignSchedule): bool
     {
         return $user->hasRole(['super_admin']) || 
-               $user->hasPermissionTo('force-delete-vital-sign-schedules');
+               $user->hasPermissionTo('VitalSignSchedule.Force-delete');
     }
 }

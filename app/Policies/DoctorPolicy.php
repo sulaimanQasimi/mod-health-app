@@ -14,7 +14,7 @@ class DoctorPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('view-doctors');
+               $user->hasPermissionTo('Doctor.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class DoctorPolicy
     public function view(User $user, Doctor $doctor): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('view-doctors');
+               $user->hasPermissionTo('Doctor.Show');
     }
 
     /**
@@ -32,7 +32,7 @@ class DoctorPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('create-doctors');
+               $user->hasPermissionTo('Doctor.Create');
     }
 
     /**
@@ -41,7 +41,7 @@ class DoctorPolicy
     public function update(User $user, Doctor $doctor): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('edit-doctors');
+               $user->hasPermissionTo('Doctor.Edit');
     }
 
     /**
@@ -50,7 +50,7 @@ class DoctorPolicy
     public function delete(User $user, Doctor $doctor): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('delete-doctors');
+               $user->hasPermissionTo('Doctor.Delete');
     }
 
     /**
@@ -59,7 +59,7 @@ class DoctorPolicy
     public function restore(User $user, Doctor $doctor): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore-doctors');
+               $user->hasPermissionTo('Doctor.Restore');
     }
 
     /**
@@ -68,7 +68,7 @@ class DoctorPolicy
     public function forceDelete(User $user, Doctor $doctor): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('force-delete-doctors');
+               $user->hasPermissionTo('Doctor.Force-delete');
     }
 
     public function toggleStatus(User $user, Doctor $doctor): bool

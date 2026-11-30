@@ -119,29 +119,37 @@ class DepotTransferService
         $this->assertStatus($request, [DepotTransferRequest::STATUS_APPROVED, DepotTransferRequest::STATUS_PENDING]);
 
         return DB::transaction(function () use ($request) {
-            $request->load(['items.medicine', 'sourceDepot', 'pharmacy', 'destinationDepot']);
+            /** @var DepotTransferRequest $locked */
+            $locked = DepotTransferRequest::query()
+                ->whereKey($request->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $toType = $request->pharmacy_id
+            $this->assertStatus($locked, [DepotTransferRequest::STATUS_APPROVED, DepotTransferRequest::STATUS_PENDING]);
+
+            $locked->load(['items.medicine', 'sourceDepot', 'pharmacy', 'destinationDepot']);
+
+            $toType = $locked->pharmacy_id
                 ? Stock::LOCATION_PHARMACY
                 : Stock::LOCATION_DEPOT;
-            $toId = $request->pharmacy_id
-                ? (int) $request->pharmacy_id
-                : (int) $request->destination_depot_id;
+            $toId = $locked->pharmacy_id
+                ? (int) $locked->pharmacy_id
+                : (int) $locked->destination_depot_id;
 
-            $movementType = $request->pharmacy_id
+            $movementType = $locked->pharmacy_id
                 ? StockMovement::TYPE_DEPOT_TO_PHARMACY
                 : StockMovement::TYPE_DEPOT_TO_DEPOT;
 
-            foreach ($request->items as $item) {
+            foreach ($locked->items as $item) {
                 $moved = $this->stocks->transfer(
                     Stock::LOCATION_DEPOT,
-                    (int) $request->source_depot_id,
+                    (int) $locked->source_depot_id,
                     $toType,
                     $toId,
                     $item->medicine,
                     (int) $item->qty_units,
                     $item->batch_number,
-                    $request,
+                    $locked,
                     $movementType
                 );
 
@@ -155,15 +163,15 @@ class DepotTransferService
                 }
             }
 
-            $request->update([
+            $locked->update([
                 'status' => DepotTransferRequest::STATUS_FULFILLED,
                 'fulfilled_by' => auth()->id(),
                 'fulfilled_at' => now(),
-                'approved_by' => $request->approved_by ?? auth()->id(),
-                'approved_at' => $request->approved_at ?? now(),
+                'approved_by' => $locked->approved_by ?? auth()->id(),
+                'approved_at' => $locked->approved_at ?? now(),
             ]);
 
-            return $request->fresh(['items.medicine', 'items.fromStock', 'items.toStock', 'sourceDepot', 'pharmacy']);
+            return $locked->fresh(['items.medicine', 'items.fromStock', 'items.toStock', 'sourceDepot', 'pharmacy']);
         });
     }
 

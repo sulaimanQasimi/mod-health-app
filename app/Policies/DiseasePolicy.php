@@ -10,7 +10,7 @@ class DiseasePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-disease-menu');
+            || $user->hasPermissionTo('Disease.Show');
     }
 
     public function view(User $user, Disease $disease): bool
@@ -21,18 +21,18 @@ class DiseasePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-diseases');
+            || $user->hasPermissionTo('Disease.Create');
     }
 
     public function update(User $user, Disease $disease): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-diseases');
+            || $user->hasPermissionTo('Disease.Edit');
     }
 
     public function delete(User $user, Disease $disease): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-diseases');
+            || $user->hasPermissionTo('Disease.Delete');
     }
 }

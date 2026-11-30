@@ -10,7 +10,8 @@ class ICUProcedureTypePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-add-icu-procedures-menu');
+            || $user->hasPermissionTo('IcuProcedureType.Show')
+            || $user->hasPermissionTo('Icu.Procedure-show');
     }
 
     public function view(User $user, ICUProcedureType $type): bool
@@ -21,18 +22,20 @@ class ICUProcedureTypePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-procedure-types');
+            || $user->hasPermissionTo('IcuProcedureType.Create');
     }
 
     public function update(User $user, ICUProcedureType $type): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-procedure-types');
+            || $user->hasPermissionTo('IcuProcedureType.Edit')
+            || $user->hasPermissionTo('Icu.Procedure-edit');
     }
 
     public function delete(User $user, ICUProcedureType $type): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-procedure-types');
+            || $user->hasPermissionTo('IcuProcedureType.Delete')
+            || $user->hasPermissionTo('Icu.Procedure-delete');
     }
 }

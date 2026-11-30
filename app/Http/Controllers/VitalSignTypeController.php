@@ -169,9 +169,9 @@ class VitalSignTypeController extends Controller
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
 
         return [
-            'create' => $isAdmin || $user->hasPermissionTo('create-vital-sign-types'),
-            'edit' => $isAdmin || $user->hasPermissionTo('update-vital-sign-types'),
-            'delete' => $isAdmin || $user->hasPermissionTo('delete-vital-sign-types'),
+            'create' => $isAdmin || $user->hasPermissionTo('VitalSignType.Create'),
+            'edit' => $isAdmin || $user->hasPermissionTo('VitalSignType.Edit'),
+            'delete' => $isAdmin || $user->hasPermissionTo('VitalSignType.Delete'),
         ];
     }
 }

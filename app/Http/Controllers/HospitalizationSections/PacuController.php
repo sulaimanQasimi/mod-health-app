@@ -121,7 +121,7 @@ class PacuController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless(request()->user()->can('show-pacu-menu'), 403);
+        abort_unless(request()->user()->can('Pacu.Show'), 403);
         abort_unless((int) $pacu->hospitalization_id === (int) $hospitalization->id, 404);
 
         $pacu->delete();
@@ -136,13 +136,13 @@ class PacuController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('refer-to-pacu') ?? false)
-            || ($user?->can('show-pacu-menu') ?? false);
+        return ($user?->can('Appointment.Refer-to-pacu') ?? false)
+            || ($user?->can('Pacu.Show') ?? false);
     }
 
     private function canCreate($user, Hospitalization $hospitalization): bool
     {
-        return ! (bool) $hospitalization->is_discharged && ($user?->can('refer-to-pacu') ?? false);
+        return ! (bool) $hospitalization->is_discharged && ($user?->can('Appointment.Refer-to-pacu') ?? false);
     }
 
     /**
@@ -153,8 +153,8 @@ class PacuController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $this->canCreate($user, $hospitalization),
-            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('show-pacu-menu') ?? false),
-            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('show-pacu-menu') ?? false),
+            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('Pacu.Show') ?? false),
+            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('Pacu.Show') ?? false),
         ];
     }
 

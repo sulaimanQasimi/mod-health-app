@@ -20,7 +20,7 @@ class EyeGlassesController extends Controller
     public function meta(Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('create-ophthalmology-registrations'), 403);
+        abort_unless(request()->user()->can('OphthalmologyRegistration.Create'), 403);
 
         $latestExam = $appointment->ophthalmologyRegistrations()
             ->latest('registration_date')
@@ -47,7 +47,7 @@ class EyeGlassesController extends Controller
         $this->authorizeAppointmentView($appointment);
         $user = request()->user();
 
-        if (! $user->can('access-ophthalmology-registrations')) {
+        if (! $user->can('OphthalmologyRegistration.Access')) {
             return $this->sectionIndexResponse([], $appointment, ['view' => false, 'create' => false]);
         }
 
@@ -77,7 +77,7 @@ class EyeGlassesController extends Controller
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
             'create' => $this->canMutateAppointment($appointment)
-                && $user->can('create-ophthalmology-registrations'),
+                && $user->can('OphthalmologyRegistration.Create'),
         ]);
     }
 
@@ -85,7 +85,7 @@ class EyeGlassesController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
-        abort_unless($request->user()->can('create-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Create'), 403);
 
         $doctorIds = $this->doctors($appointment)->pluck('id')->all();
         $examIds = $appointment->ophthalmologyRegistrations()->pluck('id')->all();

@@ -24,7 +24,7 @@ class UnderReviewController extends Controller
 
     protected function authorizeMenu(): void
     {
-        abort_unless(request()->user()?->can('show-under-review-menu'), 403);
+        abort_unless(request()->user()?->can('UnderReview.Show'), 403);
     }
 
     protected function branchId(): int
@@ -252,15 +252,15 @@ class UnderReviewController extends Controller
                 'accept' => $user->can('accept', $underReview),
                 'discharge' => $user->can('complete', $underReview),
                 'store_visit' => ! (bool) $underReview->is_discharged && $accepted,
-                'edit_visit' => $user->can('edit-under-review-visit'),
-                'delete_visit' => $user->can('delete-under-review-visit'),
+                'edit_visit' => $user->can('UnderReview.Visit-edit'),
+                'delete_visit' => $user->can('UnderReview.Visit-delete'),
             ],
             'sectionPermissions' => [
                 'prescription' => $accepted && $user->canUsePrescriptionSection() && (bool) $underReview->appointment_id,
-                'lab' => $accepted && $user->can('show-labs-menu') && (bool) $underReview->appointment_id,
-                'blood' => $accepted && $user->can('show-blood-request-menu') && (bool) $underReview->appointment_id,
-                'physiotherapy' => $accepted && $user->can('show-physiotherapy-procedures') && (bool) $underReview->appointment_id,
-                'hospitalization' => $accepted && $user->can('show-hospitalizations-menu') && (bool) $underReview->appointment_id,
+                'lab' => $accepted && $user->can('Lab.Show') && (bool) $underReview->appointment_id,
+                'blood' => $accepted && $user->can('BloodBank.Request-show') && (bool) $underReview->appointment_id,
+                'physiotherapy' => $accepted && $user->can('PhysiotherapyProcedure.Show') && (bool) $underReview->appointment_id,
+                'hospitalization' => $accepted && $user->can('Hospitalization.Show') && (bool) $underReview->appointment_id,
             ],
             'urls' => [
                 'index' => route('under-reviews.index'),
@@ -279,7 +279,7 @@ class UnderReviewController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($underReview);
-        abort_unless(request()->user()->can('edit-under-reviews'), 403);
+        abort_unless(request()->user()->can('UnderReview.Edit'), 403);
 
         $underReview->load(['appointment:id,patient_id', 'room:id,name,department_id', 'bed:id,number']);
 
@@ -323,7 +323,7 @@ class UnderReviewController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($underReview);
-        abort_unless($request->user()->can('edit-under-reviews'), 403);
+        abort_unless($request->user()->can('UnderReview.Edit'), 403);
 
         $validated = $request->validate([
             'reason' => 'required|string',
@@ -419,7 +419,7 @@ class UnderReviewController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($underReview);
-        abort_unless($request->user()->can('edit-under-review-visit'), 403);
+        abort_unless($request->user()->can('UnderReview.Visit-edit'), 403);
         abort_unless((int) $visit->under_review_id === (int) $underReview->id, 404);
 
         $validated = $request->validate([
@@ -437,7 +437,7 @@ class UnderReviewController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($underReview);
-        abort_unless(request()->user()->can('delete-under-review-visit'), 403);
+        abort_unless(request()->user()->can('UnderReview.Visit-delete'), 403);
         abort_unless((int) $visit->under_review_id === (int) $underReview->id, 404);
 
         $visit->delete();

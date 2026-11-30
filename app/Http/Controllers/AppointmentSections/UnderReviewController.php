@@ -75,9 +75,9 @@ class UnderReviewController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => $this->canMutateAppointment($appointment) && $user->can('patient-under-review'),
-            'edit' => $this->canMutateAppointment($appointment) && $user->can('edit-under-reviews'),
-            'delete' => $this->canMutateAppointment($appointment) && $user->can('delete-under-reviews'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('UnderReview.Show'),
+            'edit' => $this->canMutateAppointment($appointment) && $user->can('UnderReview.Edit'),
+            'delete' => $this->canMutateAppointment($appointment) && $user->can('UnderReview.Delete'),
         ]);
     }
 
@@ -85,7 +85,7 @@ class UnderReviewController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         abort_unless($this->canOpenUnderReview($request->user()), 403);
-        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('patient-under-review'), 403);
+        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('UnderReview.Show'), 403);
 
         $validated = $request->validate([
             'reason' => 'required|string',
@@ -126,7 +126,7 @@ class UnderReviewController extends Controller
     public function destroy(Appointment $appointment, UnderReview $underReview): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-under-reviews'), 403);
+        abort_unless(request()->user()->can('UnderReview.Delete'), 403);
         abort_unless((int) $underReview->appointment_id === (int) $appointment->id, 404);
         abort_unless($underReview->userCanView(request()->user()), 404);
         $underReview->delete();
@@ -136,7 +136,7 @@ class UnderReviewController extends Controller
 
     private function canOpenUnderReview($user): bool
     {
-        return ($user?->can('show-under-review-menu') ?? false)
-            || ($user?->can('patient-under-review') ?? false);
+        return ($user?->can('UnderReview.Show') ?? false)
+            || ($user?->can('UnderReview.Show') ?? false);
     }
 }

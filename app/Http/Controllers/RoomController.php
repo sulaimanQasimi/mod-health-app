@@ -64,14 +64,14 @@ class RoomController extends Controller
             'permissions' => array_merge(
                 $this->settingsPermissions(
                     $request->user(),
-                    'create-rooms',
-                    'edit-rooms',
-                    'delete-rooms',
+                    'Room.Create',
+                    'Room.Edit',
+                    'Room.Delete',
                 ),
                 [
                     'view' => $request->user()->hasRole(['super_admin', 'admin'])
-                        || $request->user()->hasPermissionTo('show-rooms-menu')
-                        || $request->user()->hasPermissionTo('show-rooms'),
+                        || $request->user()->hasPermissionTo('Room.Show')
+                        || $request->user()->hasPermissionTo('Room.Show'),
                 ],
             ),
             'urls' => [

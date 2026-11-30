@@ -12,7 +12,7 @@ trait ManagesBloodBankListing
 {
     protected function authorizeBloodBankMenu(): void
     {
-        abort_unless(request()->user()?->can('show-blood-bank-menu'), 403);
+        abort_unless(request()->user()?->can('BloodBank.Show'), 403);
     }
 
     protected function bloodBankBranchId(): ?int

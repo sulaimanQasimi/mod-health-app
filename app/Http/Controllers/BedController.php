@@ -71,9 +71,9 @@ class BedController extends Controller
             'permissions' => array_merge(
                 $this->settingsPermissions(
                     $request->user(),
-                    'create-beds',
-                    'edit-beds',
-                    'delete-beds',
+                    'Bed.Create',
+                    'Bed.Edit',
+                    'Bed.Delete',
                 ),
                 ['view' => true],
             ),

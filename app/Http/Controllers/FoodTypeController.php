@@ -36,9 +36,9 @@ class FoodTypeController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-hospitalization-foods',
-                'edit-hospitalization-foods',
-                'delete-hospitalization-foods',
+                'FoodType.Create',
+                'FoodType.Edit',
+                'FoodType.Delete',
             ),
             'urls' => [
                 'index' => route('food-types.index'),

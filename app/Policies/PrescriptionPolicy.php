@@ -10,9 +10,8 @@ class PrescriptionPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->can('view-prescriptions')
-            || $user->can('show-prescriptions-menu')
-            || $user->can('add-prescription')
+            || $user->can('Prescription.Show')
+            || $user->can('Prescription.Create')
             || $user->hasActivePharmacyRole(['manager', 'staff']);
     }
 
@@ -25,7 +24,7 @@ class PrescriptionPolicy
     {
         return (
             $user->hasRole(['super_admin', 'admin'])
-            || $user->can('edit-prescriptions')
+            || $user->can('Prescription.Edit')
             || $user->hasRole('prescription_issue')
             || $user->hasActivePharmacyRole(['manager', 'staff'])
         ) && $this->canAccess($user, $prescription);
@@ -33,7 +32,7 @@ class PrescriptionPolicy
 
     public function delete(User $user, Prescription $prescription): bool
     {
-        return ($user->hasRole(['super_admin', 'admin']) || $user->can('delete-prescriptions'))
+        return ($user->hasRole(['super_admin', 'admin']) || $user->can('Prescription.Delete'))
             && $this->canAccess($user, $prescription);
     }
 

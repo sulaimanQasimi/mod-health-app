@@ -14,7 +14,7 @@ class DiabetesChartPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-diabetes-charts');
+               $user->hasPermissionTo('DiabetesChart.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class DiabetesChartPolicy
     public function view(User $user, DiabetesChart $diabetesChart): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-diabetes-charts');
+               $user->hasPermissionTo('DiabetesChart.Show');
     }
 
     /**
@@ -34,7 +34,7 @@ class DiabetesChartPolicy
     {
         // Check if user has nurse role or is a nurse
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse']) || 
-            $user->hasPermissionTo('create-diabetes-charts')) {
+            $user->hasPermissionTo('DiabetesChart.Create')) {
             return true;
         }
 
@@ -57,17 +57,17 @@ class DiabetesChartPolicy
         }
 
         // HR can update
-        if ($user->hasRole('hr') || $user->hasPermissionTo('edit-diabetes-charts')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('DiabetesChart.Edit')) {
             return true;
         }
 
         // Nurse can update if they are the one who created it or if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('edit-diabetes-charts')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('DiabetesChart.Edit')) {
             return true;
         }
 
         // Check if user has a nurse profile and can update
-        if ($user->nurse && $user->hasPermissionTo('edit-diabetes-charts')) {
+        if ($user->nurse && $user->hasPermissionTo('DiabetesChart.Edit')) {
             return true;
         }
 
@@ -85,17 +85,17 @@ class DiabetesChartPolicy
         }
 
         // HR can delete
-        if ($user->hasRole('hr') || $user->hasPermissionTo('delete-diabetes-charts')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('DiabetesChart.Delete')) {
             return true;
         }
 
         // Nurse can delete if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('delete-diabetes-charts')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('DiabetesChart.Delete')) {
             return true;
         }
 
         // Check if user has a nurse profile and can delete
-        if ($user->nurse && $user->hasPermissionTo('delete-diabetes-charts')) {
+        if ($user->nurse && $user->hasPermissionTo('DiabetesChart.Delete')) {
             return true;
         }
 
@@ -108,7 +108,7 @@ class DiabetesChartPolicy
     public function restore(User $user, DiabetesChart $diabetesChart): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore-diabetes-charts');
+               $user->hasPermissionTo('DiabetesChart.Restore');
     }
 
     /**
@@ -117,6 +117,6 @@ class DiabetesChartPolicy
     public function forceDelete(User $user, DiabetesChart $diabetesChart): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('force-delete-diabetes-charts');
+               $user->hasPermissionTo('DiabetesChart.Force-delete');
     }
 }

@@ -23,7 +23,7 @@ class TestResultController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('permission:manage-test-results');
+        $this->middleware('permission:Lab.Manage-results');
     }
 
     /**
@@ -44,7 +44,7 @@ class TestResultController extends Controller
      */
     private function applyAccessControl($query, $user, $routeName)
     {
-        if ($user->hasRole('admin') || $user->can('view-all-sections')) {
+        if ($user->hasRole('admin') || $user->can('Lab.View-all-sections')) {
             return $query;
         }
 
@@ -338,7 +338,7 @@ class TestResultController extends Controller
         ])->findOrFail($registration_id);
 
         // Check assignment access
-        if (!$user->hasRole('admin') && !$user->can('view-all-sections')) {
+        if (!$user->hasRole('admin') && !$user->can('Lab.View-all-sections')) {
             // If test is assigned to someone else, deny access
             if ($registration->assigned_to && $registration->assigned_to != $user->id) {
                 abort(403, 'This test is assigned to another user.');

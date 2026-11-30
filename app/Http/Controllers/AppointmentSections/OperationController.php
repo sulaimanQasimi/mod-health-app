@@ -30,7 +30,7 @@ class OperationController extends Controller
         $this->authorizeAppointmentView($appointment);
         $user = request()->user();
 
-        if (! $user?->can('show-operations-menu')) {
+        if (! $user?->can('Operation.Show')) {
             return $this->sectionIndexResponse([], $appointment, ['view' => false, 'create' => false]);
         }
 
@@ -108,7 +108,7 @@ class OperationController extends Controller
     private function canCreate($user, Appointment $appointment): bool
     {
         return ! $this->appointmentMutationsLocked($appointment)
-            && ($user?->can('show-operations-menu') ?? false);
+            && ($user?->can('Operation.Show') ?? false);
     }
 
     private function activeHospitalization(Appointment $appointment): ?Hospitalization

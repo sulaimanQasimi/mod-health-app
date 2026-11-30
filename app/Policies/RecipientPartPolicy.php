@@ -10,7 +10,7 @@ class RecipientPartPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-recipient-parts-menu');
+            || $user->hasPermissionTo('RecipientPart.Show');
     }
 
     public function view(User $user, RecipientPart $recipientPart): bool
@@ -21,18 +21,18 @@ class RecipientPartPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-recipient-parts');
+            || $user->hasPermissionTo('RecipientPart.Create');
     }
 
     public function update(User $user, RecipientPart $recipientPart): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-recipient-parts');
+            || $user->hasPermissionTo('RecipientPart.Edit');
     }
 
     public function delete(User $user, RecipientPart $recipientPart): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-recipient-parts');
+            || $user->hasPermissionTo('RecipientPart.Delete');
     }
 }

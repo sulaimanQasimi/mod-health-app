@@ -2,21 +2,26 @@
 
 namespace App\Http\Controllers\AppointmentSections;
 
-use App\Http\Controllers\Controller;
 use App\Http\Controllers\AppointmentSections\Concerns\AuthorizesAppointmentAccess;
+use App\Http\Controllers\Controller;
 use App\Jobs\SendNewPrescriptionNotification;
 use App\Models\Appointment;
-use App\Models\Medicine;
 use App\Models\MedicineUsageType;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
+use App\Services\StockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PrescriptionController extends Controller
 {
     use AuthorizesAppointmentAccess;
+
+    public function __construct(
+        private readonly StockService $stockService,
+    ) {}
 
     public function meta(Appointment $appointment): JsonResponse
     {
@@ -41,10 +46,15 @@ class PrescriptionController extends Controller
             ->values()
             ->all();
 
+        $userPharmacy = request()->user()?->activePharmacies()->first();
+        $medicines = $userPharmacy
+            ? $this->stockService->medicinesAvailableForPharmacy((int) $userPharmacy->id)
+            : $this->stockService->medicinesAvailableForAllPharmacies();
+
         return response()->json([
             'success' => true,
             'data' => [
-                'medicines' => Medicine::query()->orderBy('name')->get(['id', 'name']),
+                'medicines' => $medicines,
                 'usage_types' => MedicineUsageType::query()->orderBy('name')->get(['id', 'name']),
                 'doctor_appointments' => $doctorAppointments,
             ],
@@ -72,11 +82,11 @@ class PrescriptionController extends Controller
             ->all();
 
         return $this->sectionIndexResponse($items, $appointment, [
-            'create' => $this->canMutateAppointment($appointment) && $user->can('add-prescription'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('Prescription.Create'),
             'edit' => $this->canMutateAppointment($appointment)
-                && ($user->can('edit-prescription') || $user->can('edit-prescriptions')),
+                && ($user->can('Prescription.Edit') || $user->can('Prescription.Edit')),
             'delete' => $this->canMutateAppointment($appointment)
-                && ($user->can('delete-prescription') || $user->can('delete-prescriptions')),
+                && ($user->can('Prescription.Delete') || $user->can('Prescription.Delete')),
         ]);
     }
 
@@ -118,7 +128,7 @@ class PrescriptionController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
-        abort_unless($request->user()->can('add-prescription'), 403);
+        abort_unless($request->user()->can('Prescription.Create'), 403);
 
         $validated = $request->validate([
             'target_appointment_id' => 'nullable|exists:appointments,id',
@@ -134,8 +144,10 @@ class PrescriptionController extends Controller
         $targetAppointment = $appointment;
         if (! empty($validated['target_appointment_id'])) {
             $targetAppointment = Appointment::query()->findOrFail($validated['target_appointment_id']);
-            abort_unless($this->belongsToAppointmentBranch($request->user(), $targetAppointment), 403);
         }
+
+        $userPharmacy = $request->user()->activePharmacies()->first();
+        $this->assertPharmacyStock($validated['prescription_items'], $userPharmacy?->id);
 
         DB::beginTransaction();
 
@@ -145,6 +157,7 @@ class PrescriptionController extends Controller
                 'appointment_id' => $targetAppointment->id,
                 'patient_id' => $targetAppointment->patient_id,
                 'doctor_id' => $targetAppointment->doctor_id,
+                'pharmacy_id' => $userPharmacy?->id,
                 'under_review_id' => $validated['under_review_id'] ?? null,
                 'is_completed' => false,
                 'created_by' => $request->user()->id,
@@ -182,21 +195,14 @@ class PrescriptionController extends Controller
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
         abort_unless(
-            $request->user()->can('edit-prescription') || $request->user()->can('edit-prescriptions'),
+            $request->user()->can('Prescription.Edit') || $request->user()->can('Prescription.Edit'),
             403
         );
         $prescriptionItem->loadMissing('prescription');
         abort_unless((int) $prescriptionItem->prescription?->appointment_id === (int) $appointment->id, 404);
 
-        $validated = $request->validate([
-            'is_delivered' => 'required|boolean',
-        ]);
-
-        $prescriptionItem->update(['is_delivered' => $validated['is_delivered']]);
-
-        return response()->json([
-            'success' => true,
-            'message' => localize('global.prescription_item_status_updated_successfully'),
+        throw ValidationException::withMessages([
+            'is_delivered' => __('global.dispense_only_from_pharmacy_prescription'),
         ]);
     }
 
@@ -205,7 +211,7 @@ class PrescriptionController extends Controller
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
         abort_unless(
-            request()->user()->can('edit-prescription') || request()->user()->can('edit-prescriptions'),
+            request()->user()->can('Prescription.Edit') || request()->user()->can('Prescription.Edit'),
             403
         );
         $prescriptionItem->loadMissing('prescription');
@@ -225,12 +231,62 @@ class PrescriptionController extends Controller
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
         abort_unless(
-            request()->user()->can('delete-prescription') || request()->user()->can('delete-prescriptions'),
+            request()->user()->can('Prescription.Delete') || request()->user()->can('Prescription.Delete'),
             403
         );
         abort_unless((int) $prescription->appointment_id === (int) $appointment->id, 404);
         $prescription->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * @param  list<array{medicine_id: mixed, amount: mixed}>  $items
+     */
+    private function assertPharmacyStock(array $items, ?int $pharmacyId = null): void
+    {
+        $requestedByMedicine = [];
+        $firstIndexByMedicine = [];
+
+        foreach ($items as $index => $item) {
+            $medicineId = (int) $item['medicine_id'];
+            $qty = $this->parseAmountQty($item['amount'] ?? '');
+
+            if ($qty <= 0) {
+                throw ValidationException::withMessages([
+                    "prescription_items.{$index}.amount" => __('global.prescription_amount_invalid'),
+                ]);
+            }
+
+            $requestedByMedicine[$medicineId] = ($requestedByMedicine[$medicineId] ?? 0) + $qty;
+            $firstIndexByMedicine[$medicineId] ??= $index;
+        }
+
+        foreach ($requestedByMedicine as $medicineId => $requestedQty) {
+            $available = $pharmacyId
+                ? $this->stockService->availableForPharmacy($pharmacyId, $medicineId)
+                : $this->stockService->availableForAllPharmacies($medicineId);
+            if ($requestedQty <= $available) {
+                continue;
+            }
+
+            $index = $firstIndexByMedicine[$medicineId];
+            throw ValidationException::withMessages([
+                "prescription_items.{$index}.amount" => __('global.prescription_insufficient_pharmacy_stock', [
+                    'available' => $available,
+                    'requested' => $requestedQty,
+                ]),
+                "prescription_items.{$index}.medicine_id" => __('global.prescription_medicine_not_in_branch_stock'),
+            ]);
+        }
+    }
+
+    private function parseAmountQty(mixed $amount): int
+    {
+        if (preg_match('/\d+/', (string) $amount, $matches) !== 1) {
+            return 0;
+        }
+
+        return max(0, (int) $matches[0]);
     }
 }

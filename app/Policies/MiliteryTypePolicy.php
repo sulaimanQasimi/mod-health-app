@@ -9,7 +9,7 @@ class MiliteryTypePolicy
 {
     public function viewAny(User $user)
     {
-        return $user->can('show-militery-types');
+        return $user->can('MiliteryType.Show');
     }
 
     /**
@@ -21,7 +21,7 @@ class MiliteryTypePolicy
      */
     public function view(User $user, MiliteryType $militeryType)
     {
-        return $user->can('show-militery-types');
+        return $user->can('MiliteryType.Show');
     }
 
     /**
@@ -32,7 +32,7 @@ class MiliteryTypePolicy
      */
     public function create(User $user)
     {
-        return $user->can('create-militery-types');
+        return $user->can('MiliteryType.Create');
     }
 
     /**
@@ -44,7 +44,7 @@ class MiliteryTypePolicy
      */
     public function update(User $user, MiliteryType $militeryType)
     {
-        return $user->can('edit-militery-types');
+        return $user->can('MiliteryType.Edit');
     }
 
     /**
@@ -56,6 +56,6 @@ class MiliteryTypePolicy
      */
     public function delete(User $user, MiliteryType $militeryType)
     {
-        return $user->can('delete-militery-types');
+        return $user->can('MiliteryType.Delete');
     }
 }

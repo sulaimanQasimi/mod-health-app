@@ -69,7 +69,7 @@ class Patient extends Model
         }
 
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->can('access-to-vip');
+            || $user->can('Patient.Access-vip');
     }
 
     protected function shouldMaskVipIdentity(): bool

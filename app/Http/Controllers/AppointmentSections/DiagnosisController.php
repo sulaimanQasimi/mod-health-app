@@ -57,7 +57,7 @@ class DiagnosisController extends Controller
     public function store(Request $request, Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($request->user()->can('add-diagnose'), 403);
+        abort_unless($request->user()->can('Diagnosis.Create'), 403);
         abort_if($appointment->is_completed, 403);
 
         $validated = $request->validate([
@@ -88,7 +88,7 @@ class DiagnosisController extends Controller
     public function update(Request $request, Appointment $appointment, Diagnose $diagnose): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($request->user()->can('edit-diagnoses'), 403);
+        abort_unless($request->user()->can('Diagnosis.Edit'), 403);
         abort_unless($diagnose->appointment_id === $appointment->id, 404);
 
         $validated = $request->validate([
@@ -114,7 +114,7 @@ class DiagnosisController extends Controller
     public function destroy(Appointment $appointment, Diagnose $diagnose): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-diagnoses'), 403);
+        abort_unless(request()->user()->can('Diagnosis.Delete'), 403);
         abort_unless($diagnose->appointment_id === $appointment->id, 404);
 
         $diagnose->delete();
@@ -131,9 +131,9 @@ class DiagnosisController extends Controller
     private function permissions($user, Appointment $appointment): array
     {
         return [
-            'create' => ! $appointment->is_completed && $user->can('add-diagnose'),
-            'edit' => $user->can('edit-diagnoses'),
-            'delete' => $user->can('delete-diagnoses'),
+            'create' => ! $appointment->is_completed && $user->can('Diagnosis.Create'),
+            'edit' => $user->can('Diagnosis.Edit'),
+            'delete' => $user->can('Diagnosis.Delete'),
         ];
     }
 }

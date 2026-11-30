@@ -120,13 +120,13 @@ class AnesthesiaController extends Controller
             'anesthesia' => $this->transformDetail($anesthesia),
             'hospitalDoctors' => $this->hospitalDoctorOptions(),
             'permissions' => [
-                'edit' => $user->can('edit-anesthesias'),
-                'delete' => $user->can('delete-anesthesias'),
-                'approve' => $anesthesia->status === 'new' && $user->can('edit-anesthesias'),
-                'reject' => $anesthesia->status === 'new' && $user->can('edit-anesthesias'),
+                'edit' => $user->can('Anesthesia.Edit'),
+                'delete' => $user->can('Anesthesia.Delete'),
+                'approve' => $anesthesia->status === 'new' && $user->can('Anesthesia.Edit'),
+                'reject' => $anesthesia->status === 'new' && $user->can('Anesthesia.Edit'),
                 'referToOperation' => $anesthesia->status === 'approved'
                     && ! $anesthesia->is_referred_to_operation
-                    && $user->can('edit-anesthesias'),
+                    && $user->can('Anesthesia.Edit'),
             ],
             'sectionPermissions' => [
                 'prescription' => $user->canUsePrescriptionSection() && (bool) $anesthesia->appointment_id,
@@ -149,7 +149,7 @@ class AnesthesiaController extends Controller
     {
         $this->authorizeAnesthesiaMenu();
         $this->ensureBranch($anesthesia);
-        abort_unless(request()->user()->can('edit-anesthesias'), 403);
+        abort_unless(request()->user()->can('Anesthesia.Edit'), 403);
 
         $anesthesia->load(['appointment:id,patient_id,doctor_id', 'patient:id,name']);
 
@@ -199,7 +199,7 @@ class AnesthesiaController extends Controller
     {
         $this->authorizeAnesthesiaMenu();
         $this->ensureBranch($anesthesia);
-        abort_unless($request->user()->can('edit-anesthesias'), 403);
+        abort_unless($request->user()->can('Anesthesia.Edit'), 403);
 
         $data = $request->validate([
             'anesthesia_log_reply' => 'required',
@@ -229,7 +229,7 @@ class AnesthesiaController extends Controller
     {
         $this->authorizeAnesthesiaMenu();
         $this->ensureBranch($anesthesia);
-        abort_unless($request->user()->can('edit-anesthesias'), 403);
+        abort_unless($request->user()->can('Anesthesia.Edit'), 403);
         abort_unless($anesthesia->status === 'approved', 422);
         abort_if($anesthesia->is_referred_to_operation, 422);
 
@@ -244,7 +244,7 @@ class AnesthesiaController extends Controller
     {
         $this->authorizeAnesthesiaMenu();
         $this->ensureBranch($anesthesia);
-        abort_unless($request->user()->can('edit-anesthesias'), 403);
+        abort_unless($request->user()->can('Anesthesia.Edit'), 403);
 
         $data = $request->validate([
             'patient_id' => 'required',
@@ -284,7 +284,7 @@ class AnesthesiaController extends Controller
     {
         $this->authorizeAnesthesiaMenu();
         $this->ensureBranch($anesthesia);
-        abort_unless(request()->user()->can('delete-anesthesias'), 403);
+        abort_unless(request()->user()->can('Anesthesia.Delete'), 403);
 
         $status = $anesthesia->status;
         $anesthesia->delete();

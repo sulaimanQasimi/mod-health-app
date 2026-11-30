@@ -45,9 +45,9 @@ class SectionController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-sections',
-                'edit-sections',
-                'delete-sections',
+                'Section.Create',
+                'Section.Edit',
+                'Section.Delete',
             ),
             'urls' => [
                 'index' => route('sections.index'),

@@ -82,7 +82,7 @@ class EyeGlassesOrderController extends Controller
             ], $filters),
             'doctors' => $this->eyeDoctors($request->user()->branch_id)->get(['id', 'name']),
             'permissions' => [
-                'delete' => $request->user()->can('delete-ophthalmology-registrations'),
+                'delete' => $request->user()->can('OphthalmologyRegistration.Delete'),
             ],
             'urls' => [
                 'current' => route('eye-glasses-orders.index'),
@@ -145,7 +145,7 @@ class EyeGlassesOrderController extends Controller
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
         $this->authorize('view', $eyeGlassesOrder->appointment);
         abort_if($eyeGlassesOrder->isLocked(), 403);
-        abort_unless($request->user()->can('edit-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Edit'), 403);
         abort_unless(in_array($eyeGlassesOrder->status, ['requested', 'processing'], true), 403);
 
         $doctorIds = $this->eyeDoctors($eyeGlassesOrder->branch_id)->pluck('id')->all();
@@ -176,7 +176,7 @@ class EyeGlassesOrderController extends Controller
     {
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
         abort_if($eyeGlassesOrder->isLocked(), 403);
-        abort_unless($request->user()->can('edit-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Edit'), 403);
         if ($eyeGlassesOrder->status !== 'requested') {
             return redirect()
                 ->back()
@@ -203,7 +203,7 @@ class EyeGlassesOrderController extends Controller
     {
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
         abort_if($eyeGlassesOrder->isLocked(), 403);
-        abort_unless($request->user()->can('change-ophthalmology-status'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Change-status'), 403);
         if ($eyeGlassesOrder->status !== 'processing') {
             return redirect()
                 ->back()
@@ -236,7 +236,7 @@ class EyeGlassesOrderController extends Controller
     {
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
         abort_if($eyeGlassesOrder->isLocked(), 403);
-        abort_unless($request->user()->can('change-ophthalmology-status'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Change-status'), 403);
         if ($eyeGlassesOrder->status !== 'paid') {
             return redirect()
                 ->back()
@@ -265,7 +265,7 @@ class EyeGlassesOrderController extends Controller
     {
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
         abort_if($eyeGlassesOrder->isLocked(), 403);
-        abort_unless($request->user()->can('change-ophthalmology-status'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Change-status'), 403);
         if (! in_array($eyeGlassesOrder->status, ['requested', 'processing'], true)) {
             return redirect()
                 ->back()
@@ -291,7 +291,7 @@ class EyeGlassesOrderController extends Controller
     public function destroy(Request $request, EyeGlassesOrder $eyeGlassesOrder): RedirectResponse
     {
         $this->authorizeOrderAccess($request, $eyeGlassesOrder);
-        abort_unless($request->user()->can('delete-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Delete'), 403);
 
         $eyeGlassesOrder->delete();
 
@@ -391,20 +391,20 @@ class EyeGlassesOrderController extends Controller
         return [
             'edit' => ! $locked
                 && in_array($order->status, ['requested', 'processing'], true)
-                && $user->can('edit-ophthalmology-registrations'),
+                && $user->can('OphthalmologyRegistration.Edit'),
             'process' => ! $locked
                 && $order->status === 'requested'
-                && $user->can('edit-ophthalmology-registrations'),
+                && $user->can('OphthalmologyRegistration.Edit'),
             'pay' => ! $locked
                 && $order->status === 'processing'
-                && $user->can('change-ophthalmology-status'),
+                && $user->can('OphthalmologyRegistration.Change-status'),
             'deliver' => ! $locked
                 && $order->status === 'paid'
-                && $user->can('change-ophthalmology-status'),
+                && $user->can('OphthalmologyRegistration.Change-status'),
             'cancel' => ! $locked
                 && in_array($order->status, ['requested', 'processing'], true)
-                && $user->can('change-ophthalmology-status'),
-            'delete' => $user->can('delete-ophthalmology-registrations'),
+                && $user->can('OphthalmologyRegistration.Change-status'),
+            'delete' => $user->can('OphthalmologyRegistration.Delete'),
         ];
     }
 
@@ -419,7 +419,7 @@ class EyeGlassesOrderController extends Controller
 
     private function authorizeAccess(Request $request): void
     {
-        abort_unless($request->user()->can('access-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Access'), 403);
     }
 
     private function authorizeOrderAccess(Request $request, EyeGlassesOrder $order): void

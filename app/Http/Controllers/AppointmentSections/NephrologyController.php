@@ -132,7 +132,7 @@ class NephrologyController extends Controller
 
     private function canOpenNephrology($user): bool
     {
-        return $user->can('access-nephrology-registrations')
+        return $user->can('NephrologyRegistration.Access')
             && optional($user->doctor)->is_nephrologist;
     }
 }

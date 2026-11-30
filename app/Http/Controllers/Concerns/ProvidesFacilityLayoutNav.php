@@ -28,12 +28,12 @@ trait ProvidesFacilityLayoutNav
 
         return [
             'dashboard' => $isAdmin
-                || $user->can('show-floors-menu')
-                || $user->can('show-rooms-menu')
-                || $user->can('show-beds-menu'),
-            'floors' => $isAdmin || $user->can('show-floors-menu') || $user->can('viewAny', \App\Models\Floor::class),
-            'rooms' => $isAdmin || $user->can('show-rooms-menu') || $user->can('viewAny', \App\Models\Room::class),
-            'beds' => $isAdmin || $user->can('show-beds-menu') || $user->can('viewAny', \App\Models\Bed::class),
+                || $user->can('Floor.Show')
+                || $user->can('Room.Show')
+                || $user->can('Bed.Show'),
+            'floors' => $isAdmin || $user->can('Floor.Show') || $user->can('viewAny', \App\Models\Floor::class),
+            'rooms' => $isAdmin || $user->can('Room.Show') || $user->can('viewAny', \App\Models\Room::class),
+            'beds' => $isAdmin || $user->can('Bed.Show') || $user->can('viewAny', \App\Models\Bed::class),
         ];
     }
 }

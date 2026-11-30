@@ -33,6 +33,129 @@ class StockService
         return $this->availableForLocation(Stock::LOCATION_PHARMACY, $pharmacyId, $medicineId);
     }
 
+    /**
+     * Pharmacy IDs linked to a branch via depots.
+     *
+     * @return list<int>
+     */
+    public function pharmacyIdsForBranch(int $branchId): array
+    {
+        return Depot::query()
+            ->where('branch_id', $branchId)
+            ->whereNotNull('pharmacy_id')
+            ->distinct()
+            ->pluck('pharmacy_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Total on-hand qty for a medicine across pharmacies of a branch.
+     */
+    public function availableForBranchPharmacies(int $branchId, int $medicineId): int
+    {
+        $pharmacyIds = $this->pharmacyIdsForBranch($branchId);
+        if ($pharmacyIds === []) {
+            return 0;
+        }
+
+        return (int) Stock::query()
+            ->where('location_type', Stock::LOCATION_PHARMACY)
+            ->whereIn('location_id', $pharmacyIds)
+            ->where('medicine_id', $medicineId)
+            ->sum('qty_on_hand');
+    }
+
+    /**
+     * Medicines with on-hand stock in any pharmacy of the branch.
+     *
+     * @return list<array{id: int, name: string, units_per_pack: int, total_qty: int}>
+     */
+    public function medicinesAvailableForBranchPharmacies(int $branchId): array
+    {
+        $pharmacyIds = $this->pharmacyIdsForBranch($branchId);
+        if ($pharmacyIds === []) {
+            return [];
+        }
+
+        return $this->medicinesAvailableForPharmacyIds($pharmacyIds);
+    }
+
+    /**
+     * Total on-hand qty for a medicine across all pharmacies.
+     */
+    public function availableForAllPharmacies(int $medicineId): int
+    {
+        return (int) Stock::query()
+            ->where('location_type', Stock::LOCATION_PHARMACY)
+            ->where('medicine_id', $medicineId)
+            ->sum('qty_on_hand');
+    }
+
+    /**
+     * Medicines with on-hand stock in any pharmacy (all branches).
+     *
+     * @return list<array{id: int, name: string, units_per_pack: int, total_qty: int}>
+     */
+    public function medicinesAvailableForAllPharmacies(): array
+    {
+        return $this->medicinesAvailableForPharmacyIds(null);
+    }
+
+    /**
+     * Medicines with on-hand stock in a single pharmacy.
+     *
+     * @return list<array{id: int, name: string, units_per_pack: int, total_qty: int}>
+     */
+    public function medicinesAvailableForPharmacy(int $pharmacyId): array
+    {
+        return $this->medicinesAvailableForPharmacyIds([(int) $pharmacyId]);
+    }
+
+    /**
+     * @param  list<int>|null  $pharmacyIds  null = all pharmacies
+     * @return list<array{id: int, name: string, units_per_pack: int, total_qty: int}>
+     */
+    private function medicinesAvailableForPharmacyIds(?array $pharmacyIds): array
+    {
+        $query = Stock::query()
+            ->where('location_type', Stock::LOCATION_PHARMACY)
+            ->where('qty_on_hand', '>', 0)
+            ->with('medicine:id,name,units_per_pack');
+
+        if ($pharmacyIds !== null) {
+            if ($pharmacyIds === []) {
+                return [];
+            }
+            $query->whereIn('location_id', $pharmacyIds);
+        }
+
+        return $query
+            ->get()
+            ->groupBy('medicine_id')
+            ->map(function ($rows) {
+                /** @var Stock $first */
+                $first = $rows->first();
+                $medicine = $first->medicine;
+                if (! $medicine) {
+                    return null;
+                }
+
+                return [
+                    'id' => (int) $medicine->id,
+                    'name' => (string) $medicine->name,
+                    'units_per_pack' => (int) ($first->units_per_pack ?: $medicine->unitsPerPack()),
+                    'total_qty' => (int) $rows->sum('qty_on_hand'),
+                ];
+            })
+            ->filter()
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
+    }
+
     public function availableForBatch(
         string $locationType,
         int $locationId,

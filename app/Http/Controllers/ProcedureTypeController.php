@@ -37,9 +37,9 @@ class ProcedureTypeController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-procedure-types',
-                'edit-procedure-types',
-                'delete-procedure-types',
+                'ProcedureType.Create',
+                'ProcedureType.Edit',
+                'ProcedureType.Delete',
             ),
             'urls' => [
                 'index' => route('procedure-types.index'),

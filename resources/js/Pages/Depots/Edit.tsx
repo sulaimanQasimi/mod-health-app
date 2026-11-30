@@ -29,7 +29,7 @@ export default function EditDepot({
                         title={t('global.depot.edit')}
                         subtitle={depot.name}
                         icon="bx-store"
-                        accent="from-amber-500 to-orange-600"
+                        accent="from-teal-500 to-teal-700"
                         backHref={urls.show}
                         backLabel={t('global.back')}
                     />

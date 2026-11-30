@@ -299,8 +299,8 @@ class IcuReferralService
             'bed_number' => $placement?->bed?->number,
             'created_at' => $icu->created_at ? verta($icu->created_at)->format('Y/m/d H:i') : null,
             'permissions' => [
-                'edit' => request()->user()?->can('edit-icus') ?? false,
-                'delete' => request()->user()?->can('delete-icus') ?? false,
+                'edit' => request()->user()?->can('Icu.Edit') ?? false,
+                'delete' => request()->user()?->can('Icu.Delete') ?? false,
             ],
             'urls' => [
                 'show' => route('icus.show', $icu),

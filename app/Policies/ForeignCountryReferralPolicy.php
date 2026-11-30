@@ -10,7 +10,7 @@ class ForeignCountryReferralPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->can('view-refer-to-foreign-country');
+            || $user->can('ForeignCountryReferral.Show');
     }
 
     public function view(User $user, ForeignCountryReferral $referral): bool
@@ -21,18 +21,18 @@ class ForeignCountryReferralPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->can('add-refer-to-foreign-country');
+            || $user->can('ForeignCountryReferral.Create');
     }
 
     public function update(User $user, ForeignCountryReferral $referral): bool
     {
-        return ($user->hasRole(['super_admin', 'admin']) || $user->can('edit-refer-to-foreign-country'))
+        return ($user->hasRole(['super_admin', 'admin']) || $user->can('ForeignCountryReferral.Edit'))
             && $this->canAccess($user, $referral);
     }
 
     public function delete(User $user, ForeignCountryReferral $referral): bool
     {
-        return ($user->hasRole(['super_admin', 'admin']) || $user->can('delete-refer-to-foreign-country'))
+        return ($user->hasRole(['super_admin', 'admin']) || $user->can('ForeignCountryReferral.Delete'))
             && $this->canAccess($user, $referral);
     }
 

@@ -232,8 +232,8 @@ class InvoiceController extends Controller
         $user = $request->user();
         abort_unless(
             $user->hasRole(['admin', 'super_admin'])
-            || $user->can('access-finance')
-            || $user->can('manage-finance'),
+            || $user->can('Finance.Show')
+            || $user->can('Finance.Manage'),
             403
         );
     }
@@ -241,8 +241,8 @@ class InvoiceController extends Controller
     private function canPay($user): bool
     {
         return $user->hasRole(['admin', 'super_admin'])
-            || $user->can('manage-finance')
-            || $user->can('pay-invoices');
+            || $user->can('Finance.Manage')
+            || $user->can('Invoice.Pay');
     }
 
     private function ensureBranch(Request $request, Invoice $invoice): void

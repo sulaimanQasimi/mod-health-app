@@ -10,7 +10,7 @@ class RelationPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-relations-menu');
+            || $user->hasPermissionTo('Relation.Show');
     }
 
     public function view(User $user, Relation $relation): bool
@@ -21,18 +21,18 @@ class RelationPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-relations');
+            || $user->hasPermissionTo('Relation.Create');
     }
 
     public function update(User $user, Relation $relation): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-relations');
+            || $user->hasPermissionTo('Relation.Edit');
     }
 
     public function delete(User $user, Relation $relation): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-relations');
+            || $user->hasPermissionTo('Relation.Delete');
     }
 }

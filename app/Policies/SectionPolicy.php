@@ -10,7 +10,7 @@ class SectionPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-sections-menu');
+            || $user->hasPermissionTo('Section.Show');
     }
 
     public function view(User $user, Section $section): bool
@@ -21,18 +21,18 @@ class SectionPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-sections');
+            || $user->hasPermissionTo('Section.Create');
     }
 
     public function update(User $user, Section $section): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-sections');
+            || $user->hasPermissionTo('Section.Edit');
     }
 
     public function delete(User $user, Section $section): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-sections');
+            || $user->hasPermissionTo('Section.Delete');
     }
 }

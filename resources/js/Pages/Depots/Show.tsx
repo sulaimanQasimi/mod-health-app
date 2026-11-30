@@ -1,40 +1,42 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Badge, Button, Card } from 'flowbite-react';
+import { Link, router } from '@inertiajs/react';
+import { Badge } from 'flowbite-react';
 import { useState } from 'react';
-import DepotNavTabs from '../../Components/Depots/DepotNavTabs';
-import { DEPOT_CARD_CLASS, depotStatusBadgeColor, depotTypeLabel } from '../../Components/Depots/depotUi';
-import SettingsPageHeader, { SettingsPageActions } from '../../Components/Settings/SettingsPageHeader';
-import DashboardLayout from '../../Components/Layout/DashboardLayout';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../Components/ui/Table';
+import InventoryShell from '../../Components/Inventory/InventoryShell';
+import { InventoryNavUrls } from '../../Components/Inventory/InventoryModuleNav';
+import {
+    depotRequestStatusLabel,
+    depotStatusBadgeColor,
+    depotStockLevelBadgeColor,
+    depotStockLevelLabel,
+    depotTypeLabel,
+    type DepotStockLevel,
+} from '../../Components/Depots/depotUi';
 import { useTranslation } from '../../hooks/useTranslation';
-import { DepotCrudPermissions, DepotDetail, DepotNavPermissions, DepotNavUrls } from '../../types/depot';
-import { SETTINGS_INDEX_WIDTH, settingsHeaderButtonClass } from '../../utils/settingsUi';
+import { DepotCrudPermissions, DepotDetail } from '../../types/depot';
 
 interface StockPreviewItem {
-    item_type: string;
-    name: string;
-    available: number;
-}
-
-interface TransactionPreview {
     id: number;
-    transaction_number: string | null;
-    type: string;
-    status: string;
-    quantity: number;
-    item_name: string | null;
-    transaction_date: string | null;
-    show_url: string;
+    name: string | null;
+    batch_number: string | null;
+    available: number;
+    packs: number;
+    units: number;
+    stock_status: DepotStockLevel | string;
 }
 
-interface RequestPreview {
+interface MovementPreview {
+    id: number;
+    type: string;
+    medicine_name: string | null;
+    qty_units: number;
+    created_at: string | null;
+}
+
+interface TransferPreview {
     id: number;
     request_number: string | null;
     status: string;
-    quantity: number;
-    item_name: string | null;
-    counterparty_name: string | null;
-    show_url: string;
+    destination: string | null;
 }
 
 interface DepotShowPermissions extends DepotCrudPermissions {
@@ -43,16 +45,44 @@ interface DepotShowPermissions extends DepotCrudPermissions {
     movement_pharmacy: boolean;
 }
 
+function ActionChip({
+    href,
+    icon,
+    label,
+    tone = 'default',
+}: {
+    href: string;
+    icon: string;
+    label: string;
+    tone?: 'default' | 'success' | 'warning' | 'danger';
+}) {
+    const tones = {
+        default:
+            'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
+        success: 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-200',
+        warning: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
+        danger: 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200',
+    };
+
+    return (
+        <Link
+            href={href}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${tones[tone]}`}
+        >
+            <i className={`bx ${icon} text-sm`} />
+            {label}
+        </Link>
+    );
+}
+
 export default function ShowDepot({
     depot,
     metrics,
     stockPreview,
     recentTransactions,
     pendingOutgoingRequests,
-    pendingIncomingRequests,
     permissions,
-    navUrls,
-    navPermissions,
+    inventoryNav,
     urls,
 }: {
     depot: DepotDetail;
@@ -63,12 +93,11 @@ export default function ShowDepot({
         pending_requests: number;
     };
     stockPreview: StockPreviewItem[];
-    recentTransactions: TransactionPreview[];
-    pendingOutgoingRequests: RequestPreview[];
-    pendingIncomingRequests: RequestPreview[];
+    recentTransactions: MovementPreview[];
+    pendingOutgoingRequests: TransferPreview[];
+    pendingIncomingRequests?: TransferPreview[];
     permissions: DepotShowPermissions;
-    navUrls: DepotNavUrls;
-    navPermissions?: DepotNavPermissions;
+    inventoryNav: InventoryNavUrls;
     urls: {
         index: string;
         edit: string;
@@ -83,126 +112,120 @@ export default function ShowDepot({
     const [deleting, setDeleting] = useState(false);
 
     const metricCards = [
-        { label: t('global.depot.stock_summary'), value: metrics.stock_items, icon: 'bx-capsule' },
-        { label: t('global.quantity'), value: metrics.total_quantity, icon: 'bx-layer' },
-        { label: t('global.depot.recent_transactions'), value: metrics.recent_transactions, icon: 'bx-transfer' },
-        { label: t('global.depot.requests'), value: metrics.pending_requests, icon: 'bx-time-five' },
+        {
+            label: t('global.depot.stock_summary'),
+            value: metrics.stock_items,
+            icon: 'bx-package',
+            hint: t('global.item'),
+        },
+        {
+            label: t('global.quantity'),
+            value: metrics.total_quantity,
+            icon: 'bx-cube',
+            hint: t('global.units'),
+        },
+        {
+            label: t('global.depot.recent_transactions'),
+            value: metrics.recent_transactions,
+            icon: 'bx-transfer-alt',
+            hint: t('global.movement'),
+        },
+        {
+            label: t('global.depot.requests'),
+            value: metrics.pending_requests,
+            icon: 'bx-git-pull-request',
+            hint: t('global.pending'),
+        },
     ];
 
     return (
-        <DashboardLayout>
-            <Head title={depot.name} />
-            <div className={`mx-auto ${SETTINGS_INDEX_WIDTH.wide} space-y-4`}>
-                <DepotNavTabs active="index" urls={navUrls} permissions={navPermissions} />
-                <Card className="overflow-hidden shadow-sm">
-                    <SettingsPageHeader
-                        title={depot.name}
-                        subtitle={depot.address || t('global.depot.address')}
-                        icon="bx-store"
-                        accent="from-amber-500 to-orange-600"
-                        backHref={urls.index}
-                        backLabel={t('global.back')}
-                        action={
-                            <SettingsPageActions>
-                                {permissions.request_create && (
-                                    <Button
-                                        as={Link}
-                                        href={urls.requestCreate}
-                                        size="sm"
-                                        className={settingsHeaderButtonClass.success}
-                                    >
-                                        <i className="bx bx-plus-circle me-2" />
-                                        {t('global.depot.new_request')}
-                                    </Button>
-                                )}
-                                {permissions.transaction_create && (
-                                    <Button
-                                        as={Link}
-                                        href={urls.transactionCreate}
-                                        size="sm"
-                                        className={settingsHeaderButtonClass.secondary}
-                                    >
-                                        <i className="bx bx-slider-alt me-2" />
-                                        {t('global.depot.stock_adjustment')}
-                                    </Button>
-                                )}
-                                {permissions.movement_pharmacy && (
-                                    <Button
-                                        as={Link}
-                                        href={urls.depotToPharmacy}
-                                        size="sm"
-                                        className={settingsHeaderButtonClass.secondary}
-                                    >
-                                        <i className="bx bx-clinic me-2" />
-                                        {t('global.depot.depot_to_pharmacy')}
-                                    </Button>
-                                )}
-                                <Button
-                                    as={Link}
-                                    href={urls.stock}
-                                    size="sm"
-                                    className={settingsHeaderButtonClass.secondary}
-                                >
-                                    <i className="bx bx-list-check me-2" />
-                                    {t('global.depot.full_stock')}
-                                </Button>
-                                {permissions.edit && (
-                                    <Button
-                                        as={Link}
-                                        href={urls.edit}
-                                        size="sm"
-                                        className={settingsHeaderButtonClass.warning}
-                                    >
-                                        <i className="bx bx-edit me-2" />
-                                        {t('global.edit')}
-                                    </Button>
-                                )}
-                                {permissions.delete && (
-                                    <Button
-                                        size="sm"
-                                        disabled={deleting}
-                                        className={settingsHeaderButtonClass.danger}
-                                        onClick={() => {
-                                            if (window.confirm(t('global.are_you_sure'))) {
-                                                setDeleting(true);
-                                                router.delete(urls.destroy, {
-                                                    onFinish: () => setDeleting(false),
-                                                });
-                                            }
-                                        }}
-                                    >
-                                        <i className="bx bx-trash me-2" />
-                                        {t('global.delete')}
-                                    </Button>
-                                )}
-                            </SettingsPageActions>
-                        }
-                    />
-                    <div className="mt-4 flex flex-wrap gap-2">
-                        <Badge color={depot.is_active ? 'success' : 'gray'}>
-                            {depot.is_active ? t('global.active') : t('global.inactive')}
+        <InventoryShell
+            title={depot.name}
+            active="depots"
+            urls={inventoryNav}
+            action={
+                <div className="flex flex-wrap items-center gap-1">
+                    {permissions.request_create && (
+                        <ActionChip
+                            href={urls.requestCreate}
+                            icon="bx-plus"
+                            label={t('global.depot.new_request')}
+                            tone="success"
+                        />
+                    )}
+                    {permissions.transaction_create && (
+                        <ActionChip
+                            href={urls.transactionCreate}
+                            icon="bx-cart-add"
+                            label={t('global.new_purchase')}
+                            tone="default"
+                        />
+                    )}
+                    <ActionChip href={urls.stock} icon="bx-list-ul" label={t('global.depot.full_stock')} />
+                    {permissions.edit && (
+                        <ActionChip href={urls.edit} icon="bx-edit-alt" label={t('global.edit')} tone="warning" />
+                    )}
+                    {permissions.delete && (
+                        <button
+                            type="button"
+                            disabled={deleting}
+                            className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200"
+                            onClick={() => {
+                                if (window.confirm(t('global.are_you_sure'))) {
+                                    setDeleting(true);
+                                    router.delete(urls.destroy, {
+                                        onFinish: () => setDeleting(false),
+                                    });
+                                }
+                            }}
+                        >
+                            <i className="bx bx-trash text-sm" />
+                            {t('global.delete')}
+                        </button>
+                    )}
+                    <ActionChip href={urls.index} icon="bx-arrow-back" label={t('global.back')} />
+                </div>
+            }
+        >
+            <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 rounded border border-gray-100 bg-gray-50/80 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900/30">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-800 dark:text-gray-100">
+                        <i className="bx bx-store text-teal-600" />
+                        {depot.name}
+                    </span>
+                    {depot.address ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                            <i className="bx bx-map" />
+                            {depot.address}
+                        </span>
+                    ) : null}
+                    <Badge color={depot.is_active ? 'success' : 'gray'} size="xs">
+                        {depot.is_active ? t('global.active') : t('global.inactive')}
+                    </Badge>
+                    <Badge color={depot.is_base ? 'info' : 'gray'} size="xs">
+                        <i className={`bx ${depot.is_base ? 'bx-home' : 'bx-git-branch'} me-0.5`} />
+                        {depot.is_base ? t('global.depot.base') : t('global.depot.child')}
+                    </Badge>
+                    {depot.parent_depot_name ? (
+                        <Badge color="gray" size="xs">
+                            <i className="bx bx-upvote me-0.5" />
+                            {depot.parent_depot_name}
                         </Badge>
-                        <Badge color={depot.is_base ? 'info' : 'gray'}>
-                            {depot.is_base ? t('global.depot.base') : t('global.depot.child')}
-                        </Badge>
-                        {depot.branch_name && (
-                            <Badge color="gray">
-                                <i className="bx bx-buildings me-1" />
-                                {depot.branch_name}
-                            </Badge>
-                        )}
-                    </div>
-                </Card>
+                    ) : null}
+                </div>
 
-                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-1 lg:grid-cols-4">
                     {metricCards.map((metric) => (
-                        <div key={metric.label} className={`${DEPOT_CARD_CLASS} flex items-center gap-3 p-4`}>
-                            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">
-                                <i className={`bx ${metric.icon} text-xl`} />
+                        <div
+                            key={metric.label}
+                            className="flex items-center gap-2 rounded border border-gray-100 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800"
+                        >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-teal-600 text-white">
+                                <i className={`bx ${metric.icon} text-sm`} />
                             </span>
-                            <div>
-                                <dt className="text-xs font-semibold uppercase text-gray-500">{metric.label}</dt>
-                                <dd className="text-2xl font-bold text-gray-900 dark:text-white">
+                            <div className="min-w-0">
+                                <dt className="truncate text-[10px] font-medium text-gray-500">{metric.label}</dt>
+                                <dd className="text-base font-bold leading-tight text-gray-900 dark:text-white">
                                     {metric.value.toLocaleString()}
                                 </dd>
                             </div>
@@ -210,191 +233,197 @@ export default function ShowDepot({
                     ))}
                 </dl>
 
-                <Card className="shadow-sm">
-                    <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                        {t('global.details')}
-                    </h2>
-                    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {[
-                            [t('global.depot.branch'), depot.branch_name ?? '—'],
-                            [t('global.depot.department'), depot.department_name ?? '—'],
-                            [t('global.depot.pharmacy'), depot.pharmacy_name ?? '—'],
-                            [t('global.depot.parent_depot'), depot.parent_depot_name ?? '—'],
-                            [t('global.depot.is_active'), depot.is_active ? t('global.active') : t('global.inactive')],
-                            [t('global.depot.is_base'), depot.is_base ? t('global.depot.base') : t('global.depot.child')],
-                        ].map(([label, value]) => (
-                            <div
-                                key={String(label)}
-                                className="rounded-xl border border-gray-100 bg-gray-50/80 p-3 dark:border-gray-700/60 dark:bg-gray-800/40"
-                            >
-                                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                    {label}
-                                </dt>
-                                <dd className="mt-1.5 text-sm font-medium text-gray-900 dark:text-white">{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </Card>
-
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <Card className="shadow-sm">
-                        <div className="mb-4 flex items-center justify-between">
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                <div className="grid gap-2 lg:grid-cols-2">
+                    <section className="rounded border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800">
+                        <div className="flex items-center justify-between border-b border-gray-100 px-2 py-1.5 dark:border-gray-700">
+                            <h2 className="inline-flex items-center gap-1 text-xs font-semibold text-gray-900 dark:text-white">
+                                <i className="bx bx-package text-teal-600" />
                                 {t('global.depot.stock_summary')}
                             </h2>
-                            <Link href={urls.stock} className="text-sm font-semibold text-amber-600 hover:underline">
+                            <Link href={urls.stock} className="text-[11px] font-semibold text-teal-600 hover:underline">
                                 {t('global.view')}
                             </Link>
                         </div>
                         {stockPreview.length > 0 ? (
-                            <Table>
-                                <TableHead>
-                                    <TableRow variant="header">
-                                        <TableHeader>{t('global.type')}</TableHeader>
-                                        <TableHeader>{t('global.item')}</TableHeader>
-                                        <TableHeader align="center">{t('global.quantity')}</TableHeader>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {stockPreview.map((item, index) => (
-                                        <TableRow key={`${item.item_type}-${item.name}-${index}`}>
-                                            <TableCell>
-                                                <Badge color="info">{item.item_type}</Badge>
-                                            </TableCell>
-                                            <TableCell className="font-medium">{item.name}</TableCell>
-                                            <TableCell align="center">{item.available.toLocaleString()}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-[11px]">
+                                    <thead className="bg-gray-50 text-[10px] uppercase text-gray-500 dark:bg-gray-900/40">
+                                        <tr>
+                                            <th className="px-2 py-1 font-medium">{t('global.medicine')}</th>
+                                            <th className="px-2 py-1 text-center font-medium">{t('global.quantity')}</th>
+                                            <th className="px-2 py-1 font-medium">{t('global.status')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {stockPreview.map((item) => {
+                                            const level = (item.stock_status || 'healthy') as DepotStockLevel;
+                                            return (
+                                                <tr
+                                                    key={item.id}
+                                                    className="border-t border-gray-100 dark:border-gray-700"
+                                                >
+                                                    <td className="px-2 py-1">
+                                                        <p className="font-medium text-gray-900 dark:text-white">
+                                                            {item.name ?? '—'}
+                                                        </p>
+                                                        {item.batch_number ? (
+                                                            <p className="font-mono text-[10px] text-gray-500">
+                                                                {item.batch_number}
+                                                            </p>
+                                                        ) : null}
+                                                    </td>
+                                                    <td className="px-2 py-1 text-center font-semibold">
+                                                        {item.available.toLocaleString()}
+                                                    </td>
+                                                    <td className="px-2 py-1">
+                                                        <Badge color={depotStockLevelBadgeColor(level)} size="xs">
+                                                            {depotStockLevelLabel(level, t)}
+                                                        </Badge>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
                         ) : (
-                            <p className="text-sm text-gray-500">{t('global.no_data_found')}</p>
+                            <p className="px-2 py-3 text-xs text-gray-500">{t('global.no_data_found')}</p>
                         )}
-                    </Card>
+                    </section>
 
-                    <Card className="shadow-sm">
-                        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                            {t('global.depot.recent_transactions')}
-                        </h2>
+                    <section className="rounded border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800">
+                        <div className="border-b border-gray-100 px-2 py-1.5 dark:border-gray-700">
+                            <h2 className="inline-flex items-center gap-1 text-xs font-semibold text-gray-900 dark:text-white">
+                                <i className="bx bx-transfer-alt text-teal-600" />
+                                {t('global.depot.recent_transactions')}
+                            </h2>
+                        </div>
                         {recentTransactions.length > 0 ? (
-                            <Table>
-                                <TableHead>
-                                    <TableRow variant="header">
-                                        <TableHeader>{t('global.type')}</TableHeader>
-                                        <TableHeader>{t('global.item')}</TableHeader>
-                                        <TableHeader align="center">{t('global.quantity')}</TableHeader>
-                                        <TableHeader>{t('global.date')}</TableHeader>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {recentTransactions.map((tx) => (
-                                        <TableRow key={tx.id}>
-                                            <TableCell>
-                                                <Link href={tx.show_url} className="font-medium text-amber-600 hover:underline">
-                                                    {depotTypeLabel(tx.type, t)}
-                                                </Link>
-                                            </TableCell>
-                                            <TableCell muted>{tx.item_name ?? '—'}</TableCell>
-                                            <TableCell align="center">{tx.quantity.toLocaleString()}</TableCell>
-                                            <TableCell muted>{tx.transaction_date ?? '—'}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-[11px]">
+                                    <thead className="bg-gray-50 text-[10px] uppercase text-gray-500 dark:bg-gray-900/40">
+                                        <tr>
+                                            <th className="px-2 py-1 font-medium">{t('global.type')}</th>
+                                            <th className="px-2 py-1 font-medium">{t('global.medicine')}</th>
+                                            <th className="px-2 py-1 text-center font-medium">{t('global.quantity')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {recentTransactions.map((tx) => (
+                                            <tr
+                                                key={tx.id}
+                                                className="border-t border-gray-100 dark:border-gray-700"
+                                            >
+                                                <td className="px-2 py-1">
+                                                    <span className="inline-flex items-center gap-1">
+                                                        <i className="bx bx-shuffle text-teal-600" />
+                                                        {depotTypeLabel(tx.type, t)}
+                                                    </span>
+                                                </td>
+                                                <td className="px-2 py-1 text-gray-600 dark:text-gray-300">
+                                                    {tx.medicine_name ?? '—'}
+                                                </td>
+                                                <td className="px-2 py-1 text-center font-semibold">
+                                                    {tx.qty_units.toLocaleString()}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         ) : (
-                            <p className="text-sm text-gray-500">{t('global.no_data_found')}</p>
+                            <p className="px-2 py-3 text-xs text-gray-500">{t('global.no_data_found')}</p>
                         )}
-                    </Card>
+                    </section>
 
-                    <Card className="shadow-sm">
-                        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                            {t('global.depot.my_requests')}
-                        </h2>
+                    <section className="rounded border border-gray-100 bg-white lg:col-span-2 dark:border-gray-700 dark:bg-gray-800">
+                        <div className="flex items-center justify-between border-b border-gray-100 px-2 py-1.5 dark:border-gray-700">
+                            <h2 className="inline-flex items-center gap-1 text-xs font-semibold text-gray-900 dark:text-white">
+                                <i className="bx bx-git-pull-request text-teal-600" />
+                                {t('global.depot.requests')}
+                            </h2>
+                            {permissions.request_create && (
+                                <Link
+                                    href={urls.requestCreate}
+                                    className="text-[11px] font-semibold text-teal-600 hover:underline"
+                                >
+                                    {t('global.depot.new_request')}
+                                </Link>
+                            )}
+                        </div>
                         {pendingOutgoingRequests.length > 0 ? (
-                            <div className="space-y-3">
-                                {pendingOutgoingRequests.map((req) => (
-                                    <div
-                                        key={req.id}
-                                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3 dark:border-gray-700"
-                                    >
-                                        <div>
-                                            <p className="font-medium text-gray-900 dark:text-white">
-                                                {req.item_name ?? '—'}
-                                            </p>
-                                            <p className="text-sm text-gray-500">
-                                                {t('global.quantity')}: {req.quantity.toLocaleString()}
-                                            </p>
-                                        </div>
-                                        <Link href={req.show_url}>
-                                            <Badge color={depotStatusBadgeColor(req.status)}>{req.status}</Badge>
-                                        </Link>
-                                    </div>
-                                ))}
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-[11px]">
+                                    <thead className="bg-gray-50 text-[10px] uppercase text-gray-500 dark:bg-gray-900/40">
+                                        <tr>
+                                            <th className="px-2 py-1 font-medium">#</th>
+                                            <th className="px-2 py-1 font-medium">{t('global.depot.pharmacy')}</th>
+                                            <th className="px-2 py-1 font-medium">{t('global.status')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {pendingOutgoingRequests.map((req) => (
+                                            <tr
+                                                key={req.id}
+                                                className="border-t border-gray-100 dark:border-gray-700"
+                                            >
+                                                <td className="px-2 py-1 font-medium">
+                                                    {req.request_number ?? `#${req.id}`}
+                                                </td>
+                                                <td className="px-2 py-1 text-gray-600 dark:text-gray-300">
+                                                    <span className="inline-flex items-center gap-1">
+                                                        <i className="bx bx-map-pin text-teal-600" />
+                                                        {req.destination ?? '—'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-2 py-1">
+                                                    <Badge color={depotStatusBadgeColor(req.status)} size="xs">
+                                                        {depotRequestStatusLabel(req.status, t)}
+                                                    </Badge>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
                             </div>
                         ) : (
-                            <p className="text-sm text-gray-500">{t('global.no_data_found')}</p>
+                            <p className="px-2 py-3 text-xs text-gray-500">{t('global.no_data_found')}</p>
                         )}
-                    </Card>
-
-                    <Card className="shadow-sm">
-                        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                            {t('global.depot.incoming_requests')}
-                        </h2>
-                        {pendingIncomingRequests.length > 0 ? (
-                            <div className="space-y-3">
-                                {pendingIncomingRequests.map((req) => (
-                                    <div
-                                        key={req.id}
-                                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3 dark:border-gray-700"
-                                    >
-                                        <div>
-                                            <p className="font-medium text-gray-900 dark:text-white">
-                                                {req.counterparty_name ?? '—'}
-                                            </p>
-                                            <p className="text-sm text-gray-500">
-                                                {req.item_name ?? '—'} — {t('global.quantity')}:{' '}
-                                                {req.quantity.toLocaleString()}
-                                            </p>
-                                        </div>
-                                        <Link href={req.show_url}>
-                                            <Badge color={depotStatusBadgeColor(req.status)}>{req.status}</Badge>
-                                        </Link>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="text-sm text-gray-500">{t('global.no_data_found')}</p>
-                        )}
-                    </Card>
+                    </section>
                 </div>
 
                 {depot.users.length > 0 && (
-                    <Card className="shadow-sm">
-                        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                            {t('global.users')}
-                        </h2>
-                        <div className="grid gap-3 md:grid-cols-2">
+                    <section className="rounded border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800">
+                        <div className="border-b border-gray-100 px-2 py-1.5 dark:border-gray-700">
+                            <h2 className="inline-flex items-center gap-1 text-xs font-semibold text-gray-900 dark:text-white">
+                                <i className="bx bx-group text-teal-600" />
+                                {t('global.users')}
+                            </h2>
+                        </div>
+                        <div className="grid gap-1 p-1.5 sm:grid-cols-2 lg:grid-cols-3">
                             {depot.users.map((user) => (
                                 <div
                                     key={user.id}
-                                    className="flex items-start gap-3 rounded-xl border border-gray-100 p-3 dark:border-gray-700"
+                                    className="flex items-center gap-2 rounded border border-gray-100 px-2 py-1.5 dark:border-gray-700"
                                 >
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-semibold text-teal-700 dark:bg-teal-900/40 dark:text-teal-300">
                                         {user.full_name.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-medium text-gray-900 dark:text-white">{user.full_name}</p>
-                                        <p className="text-sm text-gray-500">{user.email}</p>
-                                        <Badge color="info" className="mt-2">
-                                            {user.role}
-                                        </Badge>
+                                        <p className="truncate text-xs font-medium text-gray-900 dark:text-white">
+                                            {user.full_name}
+                                        </p>
+                                        <p className="truncate text-[10px] text-gray-500">{user.email}</p>
                                     </div>
+                                    <Badge color="info" size="xs">
+                                        {user.role}
+                                    </Badge>
                                 </div>
                             ))}
                         </div>
-                    </Card>
+                    </section>
                 )}
             </div>
-        </DashboardLayout>
+        </InventoryShell>
     );
 }

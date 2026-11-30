@@ -51,16 +51,16 @@ class AnesthesiaController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => $this->canMutateAppointment($appointment) && $user->can('refer-to-anesthesia'),
-            'edit' => $this->canMutateAppointment($appointment) && $user->can('edit-anesthesias'),
-            'delete' => $this->canMutateAppointment($appointment) && $user->can('delete-anesthesias'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('Appointment.Refer-to-anesthesia'),
+            'edit' => $this->canMutateAppointment($appointment) && $user->can('Anesthesia.Edit'),
+            'delete' => $this->canMutateAppointment($appointment) && $user->can('Anesthesia.Delete'),
         ]);
     }
 
     public function meta(Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($this->canMutateAppointment($appointment) && request()->user()->can('refer-to-anesthesia'), 403);
+        abort_unless($this->canMutateAppointment($appointment) && request()->user()->can('Appointment.Refer-to-anesthesia'), 403);
 
         $appointment->loadMissing('patient:id,name');
         $branchId = $appointment->branch_id ?? request()->user()->branch_id;
@@ -90,7 +90,7 @@ class AnesthesiaController extends Controller
     public function store(Request $request, Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('refer-to-anesthesia'), 403);
+        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('Appointment.Refer-to-anesthesia'), 403);
 
         $this->anesthesiaReferralService->normalizeReferralInput($request);
 
@@ -132,7 +132,7 @@ class AnesthesiaController extends Controller
     public function destroy(Appointment $appointment, Anesthesia $anesthesia): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-anesthesias'), 403);
+        abort_unless(request()->user()->can('Anesthesia.Delete'), 403);
         $this->assertAppointmentMutable($appointment);
         abort_unless((int) $anesthesia->appointment_id === (int) $appointment->id, 404);
         $anesthesia->delete();
@@ -142,10 +142,10 @@ class AnesthesiaController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('refer-to-anesthesia') ?? false)
-            || ($user?->can('edit-anesthesias') ?? false)
-            || ($user?->can('delete-anesthesias') ?? false)
-            || ($user?->can('show-anesthesias-menu') ?? false);
+        return ($user?->can('Appointment.Refer-to-anesthesia') ?? false)
+            || ($user?->can('Anesthesia.Edit') ?? false)
+            || ($user?->can('Anesthesia.Delete') ?? false)
+            || ($user?->can('Anesthesia.Show') ?? false);
     }
 
     /**

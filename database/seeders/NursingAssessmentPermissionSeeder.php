@@ -2,15 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\Permission;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/** @deprecated Folded into PermissionSeeder / PermissionCatalog */
 class NursingAssessmentPermissionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
-    { }
+    {
+        // no-op — see PermissionSeeder
+    }
 }

@@ -138,13 +138,13 @@ class OperationController extends Controller
 
     private function canView($user): bool
     {
-        return $user?->can('show-operations-menu') ?? false;
+        return $user?->can('Operation.Show') ?? false;
     }
 
     private function canCreate($user, Hospitalization $hospitalization): bool
     {
         return ! (bool) $hospitalization->is_discharged
             && (bool) $hospitalization->appointment_id
-            && ($user?->can('show-operations-menu') ?? false);
+            && ($user?->can('Operation.Show') ?? false);
     }
 }

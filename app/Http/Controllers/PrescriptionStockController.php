@@ -83,7 +83,7 @@ class PrescriptionStockController extends Controller
                 ],
             ],
             'permissions' => [
-                'create' => $request->user()->can('create-prescription-stocks')
+                'create' => $request->user()->can('PrescriptionStock.Create')
                     || $this->isPharmacyAdmin($request->user()),
             ],
             'urls' => [

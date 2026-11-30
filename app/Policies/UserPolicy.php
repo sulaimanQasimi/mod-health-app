@@ -9,7 +9,7 @@ class UserPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-users-menu');
+            || $user->hasPermissionTo('User.Show');
     }
 
     public function view(User $user, User $model): bool
@@ -20,13 +20,13 @@ class UserPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-users');
+            || $user->hasPermissionTo('User.Create');
     }
 
     public function update(User $user, User $model): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-users');
+            || $user->hasPermissionTo('User.Edit');
     }
 
     public function toggleStatus(User $user, User $model): bool
@@ -36,7 +36,7 @@ class UserPolicy
         }
 
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('deactivate-users');
+            || $user->hasPermissionTo('User.Deactivate');
     }
 
     public function resetPassword(User $user, User $model): bool

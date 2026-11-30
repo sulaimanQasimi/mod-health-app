@@ -49,9 +49,9 @@ class FloorController extends Controller
             'permissions' => array_merge(
                 $this->settingsPermissions(
                     $request->user(),
-                    'create-floors',
-                    'edit-floors',
-                    'delete-floors',
+                    'Floor.Create',
+                    'Floor.Edit',
+                    'Floor.Delete',
                 ),
                 ['view' => true],
             ),

@@ -10,7 +10,7 @@ class FloorPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-floors-menu');
+            || $user->hasPermissionTo('Floor.Show');
     }
 
     public function view(User $user, Floor $floor): bool
@@ -21,18 +21,18 @@ class FloorPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-floors');
+            || $user->hasPermissionTo('Floor.Create');
     }
 
     public function update(User $user, Floor $floor): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-floors');
+            || $user->hasPermissionTo('Floor.Edit');
     }
 
     public function delete(User $user, Floor $floor): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-floors');
+            || $user->hasPermissionTo('Floor.Delete');
     }
 }

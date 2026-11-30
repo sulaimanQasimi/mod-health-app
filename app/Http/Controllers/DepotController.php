@@ -35,7 +35,7 @@ class DepotController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorizeDepotPermission('depot.view');
+        $this->authorizeDepotPermission('Depot.Show');
 
         $query = Depot::query()->with(['parentDepot:id,name', 'activeUsers:id']);
 
@@ -79,7 +79,7 @@ class DepotController extends Controller
 
     public function create(): Response
     {
-        $this->authorizeDepotPermission('depot.create');
+        $this->authorizeDepotPermission('Depot.Create');
 
         return Inertia::render('Depots/Create', [
             'formData' => $this->depotFormOptions(),
@@ -94,7 +94,7 @@ class DepotController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.create');
+        $this->authorizeDepotPermission('Depot.Create');
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -259,7 +259,7 @@ class DepotController extends Controller
 
     public function edit(Depot $depot): Response
     {
-        $this->authorizeDepotPermission('depot.update');
+        $this->authorizeDepotPermission('Depot.Edit');
 
         $depot->load('activeUsers:id,name,last_name,email');
 
@@ -278,7 +278,7 @@ class DepotController extends Controller
 
     public function update(Request $request, Depot $depot): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.update');
+        $this->authorizeDepotPermission('Depot.Edit');
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -310,7 +310,7 @@ class DepotController extends Controller
 
     public function destroy(Depot $depot): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.delete');
+        $this->authorizeDepotPermission('Depot.Delete');
 
         $depot->delete();
 

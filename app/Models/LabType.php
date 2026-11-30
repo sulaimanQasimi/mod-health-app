@@ -90,7 +90,7 @@ class LabType extends Model
             $query->where('branch_id', $user->branch_id);
         }
 
-        if ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests')) {
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('Lab.Manage-tests')) {
             return $query;
         }
 

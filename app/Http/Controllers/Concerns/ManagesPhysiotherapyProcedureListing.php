@@ -220,14 +220,14 @@ trait ManagesPhysiotherapyProcedureListing
         $isOwn = $mode === 'own';
 
         return [
-            'view' => $isOwn ? $user->can('show-own-physiotherapy-procedures') : $user->can('show-physiotherapy-procedures'),
-            'create' => $user->can('create-physiotherapy-procedures'),
-            'edit' => $user->can('edit-physiotherapy-procedures'),
-            'delete' => $user->can('delete-physiotherapy-procedures'),
-            'updateProgress' => $user->can('edit-physiotherapy-procedures') || $user->can('show-own-physiotherapy-procedures'),
-            'viewMyProcedures' => $user->can('show-own-physiotherapy-procedures'),
-            'viewAllProcedures' => $user->can('show-physiotherapy-procedures'),
-            'viewReports' => $user->can('show-physiotherapy-reports'),
+            'view' => $isOwn ? $user->can('PhysiotherapyProcedure.Show-own') : $user->can('PhysiotherapyProcedure.Show'),
+            'create' => $user->can('PhysiotherapyProcedure.Create'),
+            'edit' => $user->can('PhysiotherapyProcedure.Edit'),
+            'delete' => $user->can('PhysiotherapyProcedure.Delete'),
+            'updateProgress' => $user->can('PhysiotherapyProcedure.Edit') || $user->can('PhysiotherapyProcedure.Show-own'),
+            'viewMyProcedures' => $user->can('PhysiotherapyProcedure.Show-own'),
+            'viewAllProcedures' => $user->can('PhysiotherapyProcedure.Show'),
+            'viewReports' => $user->can('Physiotherapy.Show-reports'),
         ];
     }
 
@@ -236,26 +236,26 @@ trait ManagesPhysiotherapyProcedureListing
         $isAssigned = (int) ($procedure->doctor?->user_id ?? 0) === (int) $user->id;
 
         return [
-            'edit' => $user->can('edit-physiotherapy-procedures'),
-            'delete' => $user->can('delete-physiotherapy-procedures'),
-            'updateProgress' => $user->can('edit-physiotherapy-procedures')
-                || ($user->can('show-own-physiotherapy-procedures') && $isAssigned),
-            'addReview' => $user->can('edit-physiotherapy-procedures')
-                || ($user->can('show-own-physiotherapy-procedures') && $isAssigned),
-            'editReview' => $user->can('edit-physiotherapy-procedures'),
-            'deleteReview' => $user->can('delete-physiotherapy-procedures'),
+            'edit' => $user->can('PhysiotherapyProcedure.Edit'),
+            'delete' => $user->can('PhysiotherapyProcedure.Delete'),
+            'updateProgress' => $user->can('PhysiotherapyProcedure.Edit')
+                || ($user->can('PhysiotherapyProcedure.Show-own') && $isAssigned),
+            'addReview' => $user->can('PhysiotherapyProcedure.Edit')
+                || ($user->can('PhysiotherapyProcedure.Show-own') && $isAssigned),
+            'editReview' => $user->can('PhysiotherapyProcedure.Edit'),
+            'deleteReview' => $user->can('PhysiotherapyProcedure.Delete'),
         ];
     }
 
     protected function authorizeProcedureAccess(User $user, PhysiotherapyProcedure $procedure): void
     {
-        if ($user->can('show-physiotherapy-procedures')) {
+        if ($user->can('PhysiotherapyProcedure.Show')) {
             $this->authorize('view', $procedure);
 
             return;
         }
 
-        if ($user->can('show-own-physiotherapy-procedures')) {
+        if ($user->can('PhysiotherapyProcedure.Show-own')) {
             abort_unless((int) ($procedure->doctor?->user_id ?? 0) === (int) $user->id, 403);
             abort_unless(
                 ! $user->branch_id
@@ -271,11 +271,11 @@ trait ManagesPhysiotherapyProcedureListing
 
     protected function canUpdateProgress(User $user, PhysiotherapyProcedure $procedure): bool
     {
-        if ($user->can('edit-physiotherapy-procedures')) {
+        if ($user->can('PhysiotherapyProcedure.Edit')) {
             return true;
         }
 
-        return $user->can('show-own-physiotherapy-procedures')
+        return $user->can('PhysiotherapyProcedure.Show-own')
             && (int) ($procedure->doctor?->user_id ?? 0) === (int) $user->id;
     }
 

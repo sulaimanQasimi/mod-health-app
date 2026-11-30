@@ -393,7 +393,7 @@ trait ManagesDepotAccess
         }
 
         $depotId = (int) $request->query('depot_id');
-        $this->authorizeDepotPermission('depot.transaction.create', $depotId);
+        $this->authorizeDepotPermission('Depot.Transaction-create', $depotId);
         session(['depot_transaction_depot_hint' => $depotId]);
 
         return $depotId;

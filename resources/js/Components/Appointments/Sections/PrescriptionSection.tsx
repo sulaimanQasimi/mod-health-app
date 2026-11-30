@@ -79,6 +79,11 @@ interface LookupOption {
     name: string;
 }
 
+interface MedicineStockOption extends LookupOption {
+    total_qty: number;
+    units_per_pack?: number;
+}
+
 interface DoctorAppointmentOption {
     id: number;
     patient_id: number;
@@ -121,7 +126,7 @@ export default function PrescriptionSection({
     const [submitting, setSubmitting] = useState(false);
     const [data, setData] = useState<PrescriptionSectionData | null>(null);
     const [metaLoading, setMetaLoading] = useState(false);
-    const [medicines, setMedicines] = useState<LookupOption[]>([]);
+    const [medicines, setMedicines] = useState<MedicineStockOption[]>([]);
     const [usageTypes, setUsageTypes] = useState<LookupOption[]>([]);
     const [doctorAppointments, setDoctorAppointments] = useState<DoctorAppointmentOption[]>([]);
 
@@ -156,18 +161,36 @@ export default function PrescriptionSection({
             });
             const payload = await response.json();
             if (payload.success) {
-                setMedicines(payload.data.medicines ?? []);
+                const stockMedicines: MedicineStockOption[] = (payload.data.medicines ?? []).map(
+                    (medicine: MedicineStockOption) => ({
+                        id: Number(medicine.id),
+                        name: String(medicine.name ?? ''),
+                        total_qty: Number(medicine.total_qty ?? 0),
+                        units_per_pack: medicine.units_per_pack
+                            ? Number(medicine.units_per_pack)
+                            : undefined,
+                    }),
+                );
+                setMedicines(stockMedicines);
                 setUsageTypes(payload.data.usage_types ?? []);
                 setDoctorAppointments(payload.data.doctor_appointments ?? []);
+                return stockMedicines;
             }
         } finally {
             setMetaLoading(false);
         }
+        return [] as MedicineStockOption[];
     }, [baseUrl]);
 
     useEffect(() => {
         loadData();
     }, [loadData]);
+
+    const medicineById = useCallback(
+        (medicineId: string | number) =>
+            medicines.find((medicine) => String(medicine.id) === String(medicineId)),
+        [medicines],
+    );
 
     const resetCreateForm = () => {
         setFormItems([{ ...EMPTY_ITEM }]);
@@ -178,9 +201,7 @@ export default function PrescriptionSection({
     const openCreate = async () => {
         resetCreateForm();
         setCreateOpen(true);
-        if (medicines.length === 0) {
-            await loadMeta();
-        }
+        await loadMeta();
     };
 
     const closeCreate = () => {
@@ -206,12 +227,23 @@ export default function PrescriptionSection({
         );
     };
 
-    const validateForm = () => {
+    const validateForm = (stockList: MedicineStockOption[] = medicines) => {
         const errors: Record<string, string> = {};
+        const requestedByMedicine: Record<string, number> = {};
+
         formItems.forEach((item, index) => {
+            const stock = stockList.find((medicine) => String(medicine.id) === item.medicine_id);
+            const amountMatch = String(item.amount).match(/\d+/);
+            const amountQty = amountMatch ? Number(amountMatch[0]) : 0;
+
             if (!item.medicine_id) {
                 errors[`prescription_items.${index}.medicine_id`] = t('global.medicine_name');
+            } else if (!stock || stock.total_qty <= 0) {
+                errors[`prescription_items.${index}.medicine_id`] = t(
+                    'global.prescription_medicine_not_in_branch_stock',
+                );
             }
+
             if (!item.usage_type_id) {
                 errors[`prescription_items.${index}.usage_type_id`] = t('global.usage_type');
             }
@@ -221,10 +253,42 @@ export default function PrescriptionSection({
             if (!item.frequency.trim()) {
                 errors[`prescription_items.${index}.frequency`] = t('global.frequency');
             }
-            if (!item.amount || Number(item.amount) <= 0) {
-                errors[`prescription_items.${index}.amount`] = t('global.amount');
+            if (!item.amount || amountQty <= 0) {
+                errors[`prescription_items.${index}.amount`] = t('global.prescription_amount_invalid');
+            } else if (stock && amountQty > stock.total_qty) {
+                errors[`prescription_items.${index}.amount`] = t(
+                    'global.prescription_insufficient_pharmacy_stock',
+                    {
+                        available: stock.total_qty,
+                        requested: amountQty,
+                    },
+                );
+            }
+
+            if (item.medicine_id && amountQty > 0) {
+                requestedByMedicine[item.medicine_id] =
+                    (requestedByMedicine[item.medicine_id] ?? 0) + amountQty;
             }
         });
+
+        Object.entries(requestedByMedicine).forEach(([medicineId, requestedQty]) => {
+            const stock = stockList.find((medicine) => String(medicine.id) === medicineId);
+            if (!stock || requestedQty <= stock.total_qty) {
+                return;
+            }
+            const firstIndex = formItems.findIndex((item) => item.medicine_id === medicineId);
+            if (firstIndex < 0) {
+                return;
+            }
+            errors[`prescription_items.${firstIndex}.amount`] = t(
+                'global.prescription_insufficient_pharmacy_stock',
+                {
+                    available: stock.total_qty,
+                    requested: requestedQty,
+                },
+            );
+        });
+
         setItemErrors(errors);
         return Object.keys(errors).length === 0;
     };
@@ -251,8 +315,16 @@ export default function PrescriptionSection({
                     prescription_items: formItems,
                 }),
             });
-            const payload = await response.json();
+            const payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload.success) {
+                const serverErrors = payload?.errors ?? {};
+                const nextErrors: Record<string, string> = {};
+                Object.entries(serverErrors).forEach(([key, value]) => {
+                    nextErrors[key] = Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '');
+                });
+                if (Object.keys(nextErrors).length > 0) {
+                    setItemErrors(nextErrors);
+                }
                 return;
             }
             closeCreate();
@@ -273,16 +345,31 @@ export default function PrescriptionSection({
         }
     };
 
-    const copyItemsToForm = (items: PrescriptionItemDetail[]) => {
-        setFormItems(
-            items.map((item) => ({
+    const copyItemsToForm = (
+        items: PrescriptionItemDetail[],
+        stockList: MedicineStockOption[],
+    ) => {
+        const availableIds = new Set(stockList.map((medicine) => String(medicine.id)));
+        const nextItems = items
+            .filter((item) => availableIds.has(String(item.medicine_id)))
+            .map((item) => ({
                 medicine_id: String(item.medicine_id),
                 usage_type_id: String(item.usage_type_id),
                 dosage: String(item.dosage),
                 frequency: String(item.frequency),
                 amount: String(item.amount),
-            })),
-        );
+            }));
+
+        setFormItems(nextItems.length > 0 ? nextItems : [{ ...EMPTY_ITEM }]);
+
+        const dropped = items.length - nextItems.length;
+        if (dropped > 0) {
+            setItemErrors({
+                'prescription_items.0.medicine_id': t('global.prescription_medicine_not_in_branch_stock'),
+            });
+        } else {
+            setItemErrors({});
+        }
     };
 
     const copyForSamePatient = async (prescriptionId: number) => {
@@ -293,12 +380,10 @@ export default function PrescriptionSection({
         if (!payload.success || !payload.data.items?.length) {
             return;
         }
-        copyItemsToForm(payload.data.items);
+        const stockList = await loadMeta();
+        copyItemsToForm(payload.data.items, stockList);
         setTargetAppointmentId('');
         setCreateOpen(true);
-        if (medicines.length === 0) {
-            await loadMeta();
-        }
     };
 
     const startCopyToOtherPatient = async (prescriptionId: number) => {
@@ -309,11 +394,9 @@ export default function PrescriptionSection({
         if (!payload.success || !payload.data.items?.length) {
             return;
         }
-        copyItemsToForm(payload.data.items);
+        const stockList = await loadMeta();
+        copyItemsToForm(payload.data.items, stockList);
         setCopyOpen(true);
-        if (doctorAppointments.length === 0) {
-            await loadMeta();
-        }
     };
 
     const confirmCopyToOtherPatient = () => {
@@ -322,23 +405,6 @@ export default function PrescriptionSection({
         }
         setCopyOpen(false);
         setCreateOpen(true);
-    };
-
-    const updateItemStatus = async (itemId: number, isDelivered: boolean) => {
-        await fetch(`${baseUrl}/items/${itemId}/status`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            body: JSON.stringify({ is_delivered: isDelivered }),
-        });
-        if (selectedPrescription) {
-            await viewPrescription(selectedPrescription.id);
-        }
-        await loadData();
     };
 
     const deleteItem = async (itemId: number) => {
@@ -466,6 +532,10 @@ export default function PrescriptionSection({
                     <ModalBody className="space-y-4">
                         {metaLoading ? (
                             <SectionLoadingState />
+                        ) : medicines.length === 0 ? (
+                            <SectionEmptyState
+                                message={t('global.prescription_medicine_not_in_branch_stock')}
+                            />
                         ) : (
                             formItems.map((item, index) => (
                                 <div
@@ -479,11 +549,22 @@ export default function PrescriptionSection({
                                             onChange={(value) => updateFormItem(index, 'medicine_id', value)}
                                             options={medicines.map((medicine) => ({
                                                 value: String(medicine.id),
-                                                label: medicine.name,
+                                                label: `${medicine.name} (${medicine.total_qty})`,
                                             }))}
                                             placeholder={t('global.select_medicine')}
                                             required
                                         />
+                                        {itemErrors[`prescription_items.${index}.medicine_id`] && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {itemErrors[`prescription_items.${index}.medicine_id`]}
+                                            </p>
+                                        )}
+                                        {item.medicine_id && medicineById(item.medicine_id) && (
+                                            <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
+                                                {t('global.available_stock')}:{' '}
+                                                {medicineById(item.medicine_id)?.total_qty}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="sm:col-span-2 lg:col-span-2">
                                         <Label>{t('global.usage_type')}</Label>
@@ -497,6 +578,11 @@ export default function PrescriptionSection({
                                             placeholder={t('global.select_usage_type')}
                                             required
                                         />
+                                        {itemErrors[`prescription_items.${index}.usage_type_id`] && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {itemErrors[`prescription_items.${index}.usage_type_id`]}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="lg:col-span-2">
                                         <Label>{t('global.dosage')}</Label>
@@ -524,18 +610,29 @@ export default function PrescriptionSection({
                                                 updateFormItem(index, 'frequency', event.target.value)
                                             }
                                         />
+                                        {itemErrors[`prescription_items.${index}.frequency`] && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {itemErrors[`prescription_items.${index}.frequency`]}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="lg:col-span-1">
                                         <Label>{t('global.amount')}</Label>
                                         <TextInput
                                             type="number"
                                             min={1}
+                                            max={medicineById(item.medicine_id)?.total_qty || undefined}
                                             required
                                             value={item.amount}
                                             onChange={(event) =>
                                                 updateFormItem(index, 'amount', event.target.value)
                                             }
                                         />
+                                        {itemErrors[`prescription_items.${index}.amount`] && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {itemErrors[`prescription_items.${index}.amount`]}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 lg:col-span-2">
                                         {index === formItems.length - 1 && (
@@ -563,7 +660,11 @@ export default function PrescriptionSection({
                         <Button color="gray" type="button" onClick={closeCreate} disabled={submitting}>
                             {t('global.cancel')}
                         </Button>
-                        <Button type="submit" color="blue" disabled={submitting || metaLoading}>
+                        <Button
+                            type="submit"
+                            color="blue"
+                            disabled={submitting || metaLoading || medicines.length === 0}
+                        >
                             {submitting ? <Spinner size="sm" /> : t('global.save')}
                         </Button>
                     </ModalFooter>
@@ -617,22 +718,6 @@ export default function PrescriptionSection({
                                             {data?.permissions.edit && !isDischarged && (
                                                 <TableCell align="center">
                                                     <div className="flex justify-center gap-1">
-                                                        <SectionActionButton
-                                                            icon={item.is_delivered ? 'bx-x' : 'bx-check'}
-                                                            title={
-                                                                item.is_delivered
-                                                                    ? t('global.not_delivered')
-                                                                    : t('global.delivered')
-                                                            }
-                                                            onClick={() =>
-                                                                updateItemStatus(item.id, !item.is_delivered)
-                                                            }
-                                                            colorClass={
-                                                                item.is_delivered
-                                                                    ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/30'
-                                                                    : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30'
-                                                            }
-                                                        />
                                                         {!item.is_delivered && (
                                                             <SectionActionButton
                                                                 icon="bx-trash"

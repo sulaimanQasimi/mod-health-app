@@ -36,9 +36,9 @@ class MiliteryTypeController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-militery-types',
-                'edit-militery-types',
-                'delete-militery-types',
+                'MiliteryType.Create',
+                'MiliteryType.Edit',
+                'MiliteryType.Delete',
             ),
             'urls' => [
                 'index' => route('militery-types.index'),

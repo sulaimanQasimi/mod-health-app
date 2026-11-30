@@ -159,7 +159,7 @@ class PatientController extends Controller
         ]);
 
         $wantsVip = $request->boolean('is_vip') || (string) ($data['type'] ?? '') === '4';
-        if ($wantsVip && ! auth()->user()->can('access-to-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
+        if ($wantsVip && ! auth()->user()->can('Patient.Access-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
             if ($request->ajax() || $request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -317,7 +317,7 @@ class PatientController extends Controller
 
     public function edit(Patient $patient)
     {
-        $this->authorize('edit-patients');
+        $this->authorize('Patient.Edit');
 
         $relations = Relation::query()->orderBy('name', 'asc')->get();
         $provinces = Province::query()->orderBy('name_dr', 'asc')->get();
@@ -361,7 +361,7 @@ class PatientController extends Controller
 
     public function update(Request $request, Patient $patient)
     {
-        $this->authorize('edit-patients');
+        $this->authorize('Patient.Edit');
 
         $data = $request->validate([
             'militery_type_id' => 'nullable|exists:militery_types,id',
@@ -400,7 +400,7 @@ class PatientController extends Controller
 
         unset($data['id_card'], $data['job']);
 
-        if ($patient->isVipRecord() && ! auth()->user()->can('access-to-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
+        if ($patient->isVipRecord() && ! auth()->user()->can('Patient.Access-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
             if ($request->ajax() || $request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -412,7 +412,7 @@ class PatientController extends Controller
         }
 
         $wantsVip = $request->boolean('is_vip') || (string) ($data['type'] ?? '') === '4';
-        if ($wantsVip && ! auth()->user()->can('access-to-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
+        if ($wantsVip && ! auth()->user()->can('Patient.Access-vip') && ! auth()->user()->hasRole(['super_admin', 'admin'])) {
             if ($request->ajax() || $request->expectsJson()) {
                 return response()->json([
                     'success' => false,

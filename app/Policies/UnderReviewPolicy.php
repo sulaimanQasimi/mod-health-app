@@ -9,19 +9,19 @@ class UnderReviewPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('show-under-review-menu');
+        return $user->can('UnderReview.Show');
     }
 
     public function view(User $user, UnderReview $underReview): bool
     {
         return $underReview->userCanView($user)
-            && $user->can('show-under-review-menu');
+            && $user->can('UnderReview.Show');
     }
 
     public function accept(User $user, UnderReview $underReview): bool
     {
         return $underReview->userCanView($user)
-            && $user->can('show-under-review-menu')
+            && $user->can('UnderReview.Show')
             && ! (bool) $underReview->is_discharged
             && ! $underReview->processed_by;
     }
@@ -32,11 +32,11 @@ class UnderReviewPolicy
             return false;
         }
 
-        if ($user->can('edit-under-reviews')) {
+        if ($user->can('UnderReview.Edit')) {
             return true;
         }
 
-        return $user->can('show-under-review-menu')
+        return $user->can('UnderReview.Show')
             && (int) $underReview->processed_by === (int) $user->id;
     }
 }

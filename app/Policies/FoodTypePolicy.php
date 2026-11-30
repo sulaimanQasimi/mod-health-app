@@ -10,7 +10,7 @@ class FoodTypePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-food-types-menu');
+            || $user->hasPermissionTo('FoodType.Show');
     }
 
     public function view(User $user, FoodType $foodType): bool
@@ -21,18 +21,18 @@ class FoodTypePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-hospitalization-foods');
+            || $user->hasPermissionTo('FoodType.Create');
     }
 
     public function update(User $user, FoodType $foodType): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-hospitalization-foods');
+            || $user->hasPermissionTo('FoodType.Edit');
     }
 
     public function delete(User $user, FoodType $foodType): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-hospitalization-foods');
+            || $user->hasPermissionTo('FoodType.Delete');
     }
 }

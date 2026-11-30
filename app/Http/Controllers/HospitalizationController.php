@@ -29,7 +29,7 @@ class HospitalizationController extends Controller
 
     protected function authorizeMenu(): void
     {
-        abort_unless(request()->user()?->can('show-hospitalizations-menu'), 403);
+        abort_unless(request()->user()?->can('Hospitalization.Show'), 403);
     }
 
     protected function branchId(): int
@@ -47,7 +47,7 @@ class HospitalizationController extends Controller
         $user = $user ?? request()->user();
 
         return $user?->hasRole(['super_admin', 'admin'])
-            || $user?->can('edit-hospitalizations');
+            || $user?->can('Hospitalization.Edit');
     }
 
     public function index(Request $request): Response
@@ -196,29 +196,29 @@ class HospitalizationController extends Controller
         return Inertia::render('Hospitalizations/Show', [
             'hospitalization' => $this->transformDetail($hospitalization, $medicationRecords),
             'permissions' => [
-                'edit' => ! (bool) $hospitalization->is_discharged && $user->can('edit-hospitalizations'),
-                'discharge' => ! (bool) $hospitalization->is_discharged && $user->can('edit-hospitalizations'),
+                'edit' => ! (bool) $hospitalization->is_discharged && $user->can('Hospitalization.Edit'),
+                'discharge' => ! (bool) $hospitalization->is_discharged && $user->can('Hospitalization.Edit'),
                 'change_room_bed' => ! (bool) $hospitalization->is_discharged,
             ],
             'sectionPermissions' => [
                 'prescription' => $user->canUsePrescriptionSection(),
-                'lab' => $user->can('show-labs-menu'),
-                'blood' => $user->can('show-blood-request-menu'),
-                'physiotherapy' => $user->can('show-physiotherapy-procedures'),
+                'lab' => $user->can('Lab.Show'),
+                'blood' => $user->can('BloodBank.Request-show'),
+                'physiotherapy' => $user->can('PhysiotherapyProcedure.Show'),
                 'vital_signs' => $user->can('viewAny', VitalSign::class),
-                'visits' => $user->can('show-hospitalizations-menu'),
+                'visits' => $user->can('Hospitalization.Show'),
                 'diabetes_charts' => $user->can('viewAny', DiabetesChart::class),
                 'nurse_notes' => $user->can('viewAny', NurseNote::class),
                 'nutrition_cares' => $user->can('viewAny', NutritionCare::class),
-                'icu' => $user->can('refer-to-icu') || $user->can('edit-icus') || $user->can('delete-icus'),
-                'pacu' => $user->can('refer-to-pacu') || $user->can('show-pacu-menu'),
-                'underReview' => ($user->can('patient-under-review') || $user->can('show-under-review-menu'))
+                'icu' => $user->can('Appointment.Refer-to-icu') || $user->can('Icu.Edit') || $user->can('Icu.Delete'),
+                'pacu' => $user->can('Appointment.Refer-to-pacu') || $user->can('Pacu.Show'),
+                'underReview' => ($user->can('UnderReview.Show') || $user->can('UnderReview.Show'))
                     && (bool) $hospitalization->appointment_id,
-                'anesthesia' => $user->can('refer-to-anesthesia')
-                    || $user->can('edit-anesthesias')
-                    || $user->can('delete-anesthesias')
-                    || $user->can('show-anesthesias-menu'),
-                'operations' => $user->can('show-operations-menu'),
+                'anesthesia' => $user->can('Appointment.Refer-to-anesthesia')
+                    || $user->can('Anesthesia.Edit')
+                    || $user->can('Anesthesia.Delete')
+                    || $user->can('Anesthesia.Show'),
+                'operations' => $user->can('Operation.Show'),
             ],
             'urls' => [
                 'index' => route('hospitalizations.index'),
@@ -235,7 +235,7 @@ class HospitalizationController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($hospitalization);
-        abort_unless(request()->user()->can('edit-hospitalizations'), 403);
+        abort_unless(request()->user()->can('Hospitalization.Edit'), 403);
         abort_if((bool) $hospitalization->is_discharged, 403);
 
         $hospitalization->load(['appointment:id,patient_id']);
@@ -271,7 +271,7 @@ class HospitalizationController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($hospitalization);
-        abort_unless($request->user()->can('edit-hospitalizations'), 403);
+        abort_unless($request->user()->can('Hospitalization.Edit'), 403);
         abort_if((bool) $hospitalization->is_discharged, 403);
 
         $validated = $request->validate([
@@ -327,7 +327,7 @@ class HospitalizationController extends Controller
     {
         $this->authorizeMenu();
         $this->ensureAccessible($hospitalization);
-        abort_unless($request->user()->can('edit-hospitalizations'), 403);
+        abort_unless($request->user()->can('Hospitalization.Edit'), 403);
         abort_if((bool) $hospitalization->is_discharged, 403);
 
         $validated = $request->validate([

@@ -51,9 +51,9 @@ class RecipientPartController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-recipient-parts',
-                'edit-recipient-parts',
-                'delete-recipient-parts',
+                'RecipientPart.Create',
+                'RecipientPart.Edit',
+                'RecipientPart.Delete',
             ),
             'urls' => [
                 'index' => route('recipient-parts.index'),

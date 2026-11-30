@@ -20,7 +20,7 @@ class DentistController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
 
-        if (! request()->user()->can('access-dentist-registrations')) {
+        if (! request()->user()->can('DentistRegistration.Access')) {
             abort(403);
         }
 
@@ -43,7 +43,7 @@ class DentistController extends Controller
         $this->authorizeAppointmentView($appointment);
         $user = request()->user();
 
-        if (! $user->can('access-dentist-registrations')) {
+        if (! $user->can('DentistRegistration.Access')) {
             return $this->sectionIndexResponse([], $appointment, ['view' => false]);
         }
 
@@ -77,7 +77,7 @@ class DentistController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => ! $appointment->is_completed && $user->can('access-dentist-registrations'),
+            'create' => ! $appointment->is_completed && $user->can('DentistRegistration.Access'),
         ]);
     }
 
@@ -89,7 +89,7 @@ class DentistController extends Controller
             404,
         );
 
-        if (! request()->user()->can('access-dentist-registrations')) {
+        if (! request()->user()->can('DentistRegistration.Access')) {
             abort(403);
         }
 
@@ -132,7 +132,7 @@ class DentistController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         abort_if($appointment->is_completed, 403);
-        abort_unless($request->user()->can('access-dentist-registrations'), 403);
+        abort_unless($request->user()->can('DentistRegistration.Access'), 403);
 
         $dentistIds = $this->dentistDoctors($appointment)->pluck('id')->all();
 

@@ -293,26 +293,26 @@ trait ManagesDentistRegistrationListing
     protected function listPermissions($user): array
     {
         return [
-            'edit' => $user->can('edit-dentist-registrations') || $user->can('access-dentist-registrations'),
-            'delete' => $user->can('delete-dentist-registrations'),
+            'edit' => $user->can('DentistRegistration.Edit') || $user->can('DentistRegistration.Access'),
+            'delete' => $user->can('DentistRegistration.Delete'),
         ];
     }
 
     protected function showPermissions($user): array
     {
         return [
-            'edit' => $user->can('edit-dentist-registrations') || $user->can('access-dentist-registrations'),
-            'delete' => $user->can('delete-dentist-registrations'),
-            'manageTreatments' => $user->can('access-dentist-registrations'),
-            'manageXrays' => $user->can('access-dentist-registrations'),
-            'manageNotes' => $user->can('access-dentist-registrations'),
-            'markStatus' => $user->can('access-dentist-registrations'),
+            'edit' => $user->can('DentistRegistration.Edit') || $user->can('DentistRegistration.Access'),
+            'delete' => $user->can('DentistRegistration.Delete'),
+            'manageTreatments' => $user->can('DentistRegistration.Access'),
+            'manageXrays' => $user->can('DentistRegistration.Access'),
+            'manageNotes' => $user->can('DentistRegistration.Access'),
+            'markStatus' => $user->can('DentistRegistration.Access'),
         ];
     }
 
     protected function authorizeAccess($user): void
     {
-        abort_unless($user->can('access-dentist-registrations'), 403);
+        abort_unless($user->can('DentistRegistration.Access'), 403);
     }
 
     protected function authorizeRegistrationAccess(DentistRegistration $registration, $user): void

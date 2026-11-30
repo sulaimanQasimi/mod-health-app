@@ -25,7 +25,7 @@ import { SETTINGS_INDEX_WIDTH } from '../../utils/settingsUi';
 import { OptionItem } from '../../types/settings';
 
 interface IndexPrescriptionsProps {
-    mode: 'undelivered' | 'delivered';
+    mode: 'undelivered' | 'delivered' | 'pending_paid';
     prescriptions: PaginatedPrescriptions;
     filters: PrescriptionIndexFilters;
     filterOptions: { doctors: OptionItem[] };
@@ -71,6 +71,17 @@ export default function IndexPrescriptions({
     useEffect(() => setSelectedIds([]), [prescriptions.meta.current_page, mode]);
 
     const isDelivered = mode === 'delivered';
+    const isPendingPaid = mode === 'pending_paid';
+    const pageTitle = isPendingPaid
+        ? t('global.pending_paid_prescriptions')
+        : isDelivered
+          ? t('global.delivered_prescriptions')
+          : t('global.undelivered_prescriptions');
+    const headerTitle = isPendingPaid
+        ? t('global.pending_paid_prescriptions')
+        : isDelivered
+          ? t('global.delivered_prescriptions')
+          : t('global.new_prescriptions');
     const summaryLabel = buildPaginationSummary(prescriptions.meta, t);
 
     const applyFilters = useCallback(
@@ -177,14 +188,18 @@ export default function IndexPrescriptions({
 
     return (
         <DashboardLayout>
-            <Head title={isDelivered ? t('global.delivered_prescriptions') : t('global.undelivered_prescriptions')} />
+            <Head title={pageTitle} />
             <div className={`mx-auto ${SETTINGS_INDEX_WIDTH.wide}`}>
                 <Card className="shadow-sm">
                     <SettingsPageHeader
-                        title={isDelivered ? t('global.delivered_prescriptions') : t('global.new_prescriptions')}
+                        title={headerTitle}
                         subtitle={summaryLabel}
-                        icon="bx-receipt"
-                        accent="from-emerald-500 to-teal-600"
+                        icon={isPendingPaid ? 'bx-money' : 'bx-receipt'}
+                        accent={
+                            isPendingPaid
+                                ? 'from-amber-500 to-orange-600'
+                                : 'from-emerald-500 to-teal-600'
+                        }
                         backLabel={t('global.back')}
                         action={
                             <div className="flex flex-wrap gap-2">
@@ -192,16 +207,23 @@ export default function IndexPrescriptions({
                                     <i className="bx bx-qr-scan me-2 text-lg" />
                                     {t('global.scan_prescription')}
                                 </Button>
-                                {!isDelivered && (
-                                    <Button color="light" as={Link} href={urls.delivered}>
-                                        {t('global.delivered_prescriptions')}
-                                    </Button>
-                                )}
-                                {isDelivered && (
-                                    <Button color="light" as={Link} href={urls.index}>
-                                        {t('global.undelivered_prescriptions')}
-                                    </Button>
-                                )}
+                                <Button color={mode === 'undelivered' ? 'blue' : 'light'} as={Link} href={urls.index}>
+                                    {t('global.undelivered_prescriptions')}
+                                </Button>
+                                <Button
+                                    color={isPendingPaid ? 'warning' : 'light'}
+                                    as={Link}
+                                    href={urls.pendingPaid}
+                                >
+                                    {t('global.pending_paid_prescriptions')}
+                                </Button>
+                                <Button
+                                    color={isDelivered ? 'success' : 'light'}
+                                    as={Link}
+                                    href={urls.delivered}
+                                >
+                                    {t('global.delivered_prescriptions')}
+                                </Button>
                             </div>
                         }
                     />
@@ -283,7 +305,7 @@ export default function IndexPrescriptions({
                                 placeholder={t('global.date_to')}
                             />
                         </div>
-                        {!isDelivered && (
+                        {!isDelivered && !isPendingPaid && (
                             <div>
                                 <Label>{t('global.status')}</Label>
                                 <SearchableSelect
@@ -386,6 +408,7 @@ export default function IndexPrescriptions({
                                         </button>
                                     </TableHeader>
                                     <TableHeader>{t('global.created_at')}</TableHeader>
+                                    {isPendingPaid && <TableHeader>{t('global.unpaid')}</TableHeader>}
                                     <TableHeader>
                                         <button type="button" className="inline-flex items-center gap-1" onClick={() => toggleSort('is_completed')}>
                                             {t('global.status')}
@@ -430,12 +453,23 @@ export default function IndexPrescriptions({
                                         </TableCell>
                                         <TableCell muted>{item.doctor_name}</TableCell>
                                         <TableCell muted>{item.created_at ?? '—'}</TableCell>
+                                        {isPendingPaid && (
+                                            <TableCell className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                                                {Number(item.unpaid_amount ?? 0).toLocaleString(undefined, {
+                                                    maximumFractionDigits: 2,
+                                                })}
+                                            </TableCell>
+                                        )}
                                         <TableCell>
-                                            <TableBadge color={item.is_completed ? 'success' : 'failure'}>
-                                                {item.is_completed
-                                                    ? t('global.delivered')
-                                                    : t('global.not_delivered')}
-                                            </TableBadge>
+                                            {isPendingPaid ? (
+                                                <TableBadge color="warning">{t('global.awaiting_payment')}</TableBadge>
+                                            ) : (
+                                                <TableBadge color={item.is_completed ? 'success' : 'failure'}>
+                                                    {item.is_completed
+                                                        ? t('global.delivered')
+                                                        : t('global.not_delivered')}
+                                                </TableBadge>
+                                            )}
                                         </TableCell>
                                         <TableActionsCell>
                                             <TableActionButton

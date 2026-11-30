@@ -43,9 +43,9 @@ class UnitController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-units',
-                'edit-units',
-                'delete-units',
+                'Unit.Create',
+                'Unit.Edit',
+                'Unit.Delete',
             ),
             'urls' => [
                 'index' => route('units.index'),

@@ -167,11 +167,11 @@ class User extends Authenticatable implements WirechatUser
      */
     public function canUsePrescriptionSection(): bool
     {
-        return $this->can('show-prescriptions-menu')
-            || $this->can('add-prescription')
-            || $this->can('edit-prescription')
-            || $this->can('edit-prescriptions')
-            || $this->can('view-prescriptions');
+        return $this->can('Prescription.Show')
+            || $this->can('Prescription.Create')
+            || $this->can('Prescription.Edit')
+            || $this->can('Prescription.Edit')
+            || $this->can('Prescription.Show');
     }
 
     public function canPerformDepotAction(int $depotId, string $action): bool

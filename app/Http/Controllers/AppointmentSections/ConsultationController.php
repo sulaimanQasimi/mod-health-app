@@ -31,16 +31,16 @@ class ConsultationController extends Controller
             ->all();
 
         return $this->sectionIndexResponse($items, $appointment, [
-            'create' => ! $appointment->is_completed && $user->can('add-consultations'),
-            'edit' => $user->can('edit-consultations'),
-            'delete' => $user->can('delete-consultations'),
+            'create' => ! $appointment->is_completed && $user->can('Consultation.Create'),
+            'edit' => $user->can('Consultation.Edit'),
+            'delete' => $user->can('Consultation.Delete'),
         ]);
     }
 
     public function destroy(Appointment $appointment, Consultation $consultation): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-consultations'), 403);
+        abort_unless(request()->user()->can('Consultation.Delete'), 403);
         abort_unless((int) $consultation->appointment_id === (int) $appointment->id, 404);
         $consultation->delete();
 

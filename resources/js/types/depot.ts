@@ -13,9 +13,6 @@ export interface DepotListItem {
     id: number;
     name: string;
     address: string | null;
-    branch_name: string | null;
-    department_name: string | null;
-    pharmacy_name: string | null;
     parent_depot_name: string | null;
     is_active: boolean;
     is_base: boolean;
@@ -24,9 +21,6 @@ export interface DepotListItem {
 
 export interface DepotListFilters {
     search: string;
-    branch_id: string;
-    department_id: string;
-    pharmacy_id: string;
     parent_depot_id: string;
     is_active: string;
     is_base: string;
@@ -42,13 +36,7 @@ export interface DepotDetail {
     id: number;
     name: string;
     address: string | null;
-    branch_id: number | null;
-    department_id: number | null;
-    pharmacy_id: number | null;
     parent_depot_id: number | null;
-    branch_name: string | null;
-    department_name: string | null;
-    pharmacy_name: string | null;
     parent_depot_name: string | null;
     is_active: boolean;
     is_base: boolean;
@@ -57,13 +45,7 @@ export interface DepotDetail {
 }
 
 export interface DepotActiveOption extends OptionItem {
-    pharmacy_id?: number | null;
     parent_depot_id?: number | null;
-    branch_id?: number | null;
-    department_id?: number | null;
-    branch_name?: string | null;
-    department_name?: string | null;
-    pharmacy_name?: string | null;
 }
 
 export interface DepotSourceOption {
@@ -72,9 +54,7 @@ export interface DepotSourceOption {
 }
 
 export interface DepotFormData {
-    branches: OptionItem[];
-    departments: OptionItem[];
-    pharmacies: OptionItem[];
+    pharmacies?: OptionItem[];
     depots: OptionItem[];
     activeDepots: DepotActiveOption[];
     medicines: OptionItem[];
@@ -126,9 +106,6 @@ export interface DepotRequestListItem {
     destination_name: string | null;
     source_depot_name: string | null;
     requested_by_name: string | null;
-    branch_name: string | null;
-    department_name: string | null;
-    pharmacy_depot_label: string | null;
     request_user_name: string | null;
     created_at: string | null;
 }

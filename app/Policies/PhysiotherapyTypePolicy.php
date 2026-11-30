@@ -9,7 +9,7 @@ class PhysiotherapyTypePolicy
 {
     public function viewAny(User $user)
     {
-        return $user->can('show-physiotherapy-types');
+        return $user->can('PhysiotherapyType.Show');
     }
 
     /**
@@ -21,7 +21,7 @@ class PhysiotherapyTypePolicy
      */
     public function view(User $user, PhysiotherapyType $physiotherapyType)
     {
-        return $user->can('show-physiotherapy-types');
+        return $user->can('PhysiotherapyType.Show');
     }
 
     /**
@@ -32,7 +32,7 @@ class PhysiotherapyTypePolicy
      */
     public function create(User $user)
     {
-        return $user->can('create-physiotherapy-types');
+        return $user->can('PhysiotherapyType.Create');
     }
 
     /**
@@ -44,7 +44,7 @@ class PhysiotherapyTypePolicy
      */
     public function update(User $user, PhysiotherapyType $physiotherapyType)
     {
-        return $user->can('edit-physiotherapy-types');
+        return $user->can('PhysiotherapyType.Edit');
     }
 
     /**
@@ -56,6 +56,6 @@ class PhysiotherapyTypePolicy
      */
     public function delete(User $user, PhysiotherapyType $physiotherapyType)
     {
-        return $user->can('delete-physiotherapy-types');
+        return $user->can('PhysiotherapyType.Delete');
     }
 }

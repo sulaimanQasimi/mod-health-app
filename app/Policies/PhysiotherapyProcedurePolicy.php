@@ -9,7 +9,7 @@ class PhysiotherapyProcedurePolicy
 {
     public function viewAny(User $user)
     {
-        return $user->can('show-physiotherapy-procedures');
+        return $user->can('PhysiotherapyProcedure.Show');
     }
 
     /**
@@ -20,7 +20,7 @@ class PhysiotherapyProcedurePolicy
      */
     public function viewOwn(User $user)
     {
-        return $user->can('show-own-physiotherapy-procedures');
+        return $user->can('PhysiotherapyProcedure.Show-own');
     }
 
     /**
@@ -32,7 +32,7 @@ class PhysiotherapyProcedurePolicy
      */
     public function view(User $user, PhysiotherapyProcedure $physiotherapyProcedure)
     {
-        return $user->can('show-physiotherapy-procedures')
+        return $user->can('PhysiotherapyProcedure.Show')
             && $this->belongsToUserBranch($user, $physiotherapyProcedure);
     }
 
@@ -44,7 +44,7 @@ class PhysiotherapyProcedurePolicy
      */
     public function create(User $user)
     {
-        return $user->can('create-physiotherapy-procedures');
+        return $user->can('PhysiotherapyProcedure.Create');
     }
 
     /**
@@ -56,7 +56,7 @@ class PhysiotherapyProcedurePolicy
      */
     public function update(User $user, PhysiotherapyProcedure $physiotherapyProcedure)
     {
-        return $user->can('edit-physiotherapy-procedures')
+        return $user->can('PhysiotherapyProcedure.Edit')
             && $this->belongsToUserBranch($user, $physiotherapyProcedure);
     }
 
@@ -69,7 +69,7 @@ class PhysiotherapyProcedurePolicy
      */
     public function delete(User $user, PhysiotherapyProcedure $physiotherapyProcedure)
     {
-        return $user->can('delete-physiotherapy-procedures')
+        return $user->can('PhysiotherapyProcedure.Delete')
             && $this->belongsToUserBranch($user, $physiotherapyProcedure);
     }
 

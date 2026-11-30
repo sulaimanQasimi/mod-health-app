@@ -10,7 +10,7 @@ class RecipientPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-recipients-menu');
+            || $user->hasPermissionTo('Recipient.Show');
     }
 
     public function view(User $user, Recipient $recipient): bool
@@ -21,13 +21,13 @@ class RecipientPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-recipients');
+            || $user->hasPermissionTo('Recipient.Create');
     }
 
     public function update(User $user, Recipient $recipient): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-recipients');
+            || $user->hasPermissionTo('Recipient.Edit');
     }
 
     public function delete(User $user, Recipient $recipient): bool

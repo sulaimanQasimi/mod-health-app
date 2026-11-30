@@ -14,7 +14,7 @@ class MedicationAdministrationRecordPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-medication-administration-records');
+               $user->hasPermissionTo('MedicationAdministrationRecord.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class MedicationAdministrationRecordPolicy
     public function view(User $user, MedicationAdministrationRecord $medicationAdministrationRecord): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-medication-administration-records');
+               $user->hasPermissionTo('MedicationAdministrationRecord.Show');
     }
 
     /**
@@ -34,7 +34,7 @@ class MedicationAdministrationRecordPolicy
     {
         // Check if user has nurse role or is a nurse
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse']) || 
-            $user->hasPermissionTo('create-medication-administration-records')) {
+            $user->hasPermissionTo('MedicationAdministrationRecord.Create')) {
             return true;
         }
 
@@ -57,17 +57,17 @@ class MedicationAdministrationRecordPolicy
         }
 
         // HR can update
-        if ($user->hasRole('hr') || $user->hasPermissionTo('edit-medication-administration-records')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('MedicationAdministrationRecord.Edit')) {
             return true;
         }
 
         // Nurse can update if they are the one who created it or if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('edit-medication-administration-records')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('MedicationAdministrationRecord.Edit')) {
             return true;
         }
 
         // Check if user has a nurse profile and can update
-        if ($user->nurse && $user->hasPermissionTo('edit-medication-administration-records')) {
+        if ($user->nurse && $user->hasPermissionTo('MedicationAdministrationRecord.Edit')) {
             return true;
         }
 
@@ -85,17 +85,17 @@ class MedicationAdministrationRecordPolicy
         }
 
         // HR can delete
-        if ($user->hasRole('hr') || $user->hasPermissionTo('delete-medication-administration-records')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('MedicationAdministrationRecord.Delete')) {
             return true;
         }
 
         // Nurse can delete if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('delete-medication-administration-records')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('MedicationAdministrationRecord.Delete')) {
             return true;
         }
 
         // Check if user has a nurse profile and can delete
-        if ($user->nurse && $user->hasPermissionTo('delete-medication-administration-records')) {
+        if ($user->nurse && $user->hasPermissionTo('MedicationAdministrationRecord.Delete')) {
             return true;
         }
 
@@ -108,7 +108,7 @@ class MedicationAdministrationRecordPolicy
     public function restore(User $user, MedicationAdministrationRecord $medicationAdministrationRecord): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore-medication-administration-records');
+               $user->hasPermissionTo('MedicationAdministrationRecord.Restore');
     }
 
     /**
@@ -117,6 +117,6 @@ class MedicationAdministrationRecordPolicy
     public function forceDelete(User $user, MedicationAdministrationRecord $medicationAdministrationRecord): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('force-delete-medication-administration-records');
+               $user->hasPermissionTo('MedicationAdministrationRecord.Force-delete');
     }
 }

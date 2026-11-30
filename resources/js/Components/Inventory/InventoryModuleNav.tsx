@@ -34,8 +34,8 @@ export default function InventoryModuleNav({
     const { t } = useTranslation();
 
     return (
-        <nav className="mb-3 overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-            <div className="flex min-w-max items-stretch gap-0.5 p-1">
+        <nav className="overflow-x-auto">
+            <div className="flex min-w-max items-stretch gap-0.5">
                 {TABS.map((tab) => {
                     const isActive = active === tab.key;
                     return (
@@ -43,13 +43,13 @@ export default function InventoryModuleNav({
                             key={tab.key}
                             href={urls[tab.key]}
                             preserveScroll
-                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition sm:text-xs ${
                                 isActive
-                                    ? 'bg-teal-600 text-white shadow-sm'
+                                    ? 'bg-teal-600 text-white'
                                     : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/70'
                             }`}
                         >
-                            <i className={`bx ${tab.icon} text-base ${isActive ? 'text-white' : 'text-teal-600'}`} />
+                            <i className={`bx ${tab.icon} text-sm ${isActive ? 'text-white' : 'text-teal-600'}`} />
                             <span>{t(tab.labelKey)}</span>
                         </Link>
                     );

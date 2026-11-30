@@ -11,7 +11,7 @@ trait ManagesAnesthesiaListing
 {
     protected function authorizeAnesthesiaMenu(): void
     {
-        abort_unless(request()->user()?->can('show-anesthesias-menu'), 403);
+        abort_unless(request()->user()?->can('Anesthesia.Show'), 403);
     }
 
     protected function anesthesiaBranchId(): ?int

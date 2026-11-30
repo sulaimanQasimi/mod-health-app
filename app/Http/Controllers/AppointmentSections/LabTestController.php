@@ -47,9 +47,9 @@ class LabTestController extends Controller
 
         $patientName = trim(($appointment->patient?->name ?? '').' '.($appointment->patient?->last_name ?? ''));
         $canSeeUnpaid = $user->hasRole(['admin', 'super_admin'])
-            || $user->can('access-finance')
-            || $user->can('manage-finance')
-            || $user->can('register-patient-tests');
+            || $user->can('Finance.Show')
+            || $user->can('Finance.Manage')
+            || $user->can('Lab.Register-tests');
 
         $query = $appointment->patientTestRegistrations()
             ->with([
@@ -94,7 +94,7 @@ class LabTestController extends Controller
             ->all();
 
         return $this->sectionIndexResponse($items, $appointment, [
-            'create' => $this->canMutateAppointment($appointment) && $user->can('register-patient-tests'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('Lab.Register-tests'),
         ]);
     }
 
@@ -171,7 +171,7 @@ class LabTestController extends Controller
     {
         $this->authorizeAppointmentView($appointment);
         $this->assertAppointmentMutable($appointment);
-        abort_unless($request->user()->can('register-patient-tests'), 403);
+        abort_unless($request->user()->can('Lab.Register-tests'), 403);
 
         $validated = $request->validate([
             'lab_type_ids' => 'required|array|min:1',

@@ -78,8 +78,8 @@ class ForeignCountryReferralController extends Controller
 
         return $this->sectionIndexResponse($items, $patient, [
             'create' => $user->can('create', ForeignCountryReferral::class),
-            'edit' => $user->hasRole(['super_admin', 'admin']) || $user->can('edit-refer-to-foreign-country'),
-            'delete' => $user->hasRole(['super_admin', 'admin']) || $user->can('delete-refer-to-foreign-country'),
+            'edit' => $user->hasRole(['super_admin', 'admin']) || $user->can('ForeignCountryReferral.Edit'),
+            'delete' => $user->hasRole(['super_admin', 'admin']) || $user->can('ForeignCountryReferral.Delete'),
         ]);
     }
 

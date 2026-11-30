@@ -10,7 +10,7 @@ class PatientPolicy
     public function viewAny(User $user): bool
     {
         return $this->hasReceptionAccess($user)
-            || $user->hasPermissionTo('view-patients');
+            || $user->hasPermissionTo('Patient.Show');
     }
 
     public function view(User $user, Patient $patient): bool
@@ -18,7 +18,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $this->hasReceptionAccess($user)
-                || $user->hasPermissionTo('view-patients')
+                || $user->hasPermissionTo('Patient.Show')
             );
     }
 
@@ -27,14 +27,14 @@ class PatientPolicy
         return $user->branch_id
             && (
                 $this->hasReceptionAccess($user)
-                || $user->hasPermissionTo('create-patients')
+                || $user->hasPermissionTo('Patient.Create')
             );
     }
 
     public function accessVip(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->can('access-to-vip');
+            || $user->can('Patient.Access-vip');
     }
 
     public function update(User $user, Patient $patient): bool
@@ -46,7 +46,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-patients')
+                || $user->hasPermissionTo('Patient.Edit')
             );
     }
 
@@ -59,7 +59,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('delete-patients')
+                || $user->hasPermissionTo('Patient.Delete')
             );
     }
 
@@ -68,7 +68,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('restore-patients')
+                || $user->hasPermissionTo('Patient.Restore')
             );
     }
 
@@ -77,7 +77,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin'])
-                || $user->hasPermissionTo('force-delete-patients')
+                || $user->hasPermissionTo('Patient.Force-delete')
             );
     }
 
@@ -86,7 +86,7 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('print-patient-card')
+                || $user->hasPermissionTo('Patient.Print-card')
             );
     }
 
@@ -95,14 +95,14 @@ class PatientPolicy
         return $this->belongsToUserBranch($user, $patient)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('upload-patient-image')
+                || $user->hasPermissionTo('Patient.Upload-image')
             );
     }
 
     private function hasReceptionAccess(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-information-menu');
+            || $user->hasPermissionTo('Reception.Show');
     }
 
     private function belongsToUserBranch(User $user, Patient $patient): bool

@@ -10,8 +10,8 @@ class AppointmentPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-information-menu')
-            || $user->hasPermissionTo('show-my-visits-menu');
+            || $user->hasPermissionTo('Reception.Show')
+            || $user->hasPermissionTo('Appointment.Show-own');
     }
 
     /**
@@ -20,13 +20,13 @@ class AppointmentPolicy
     public function viewReceptionList(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-information-menu');
+            || $user->hasPermissionTo('Reception.Show');
     }
 
     public function viewMyVisits(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-my-visits-menu');
+            || $user->hasPermissionTo('Appointment.Show-own');
     }
 
     public function accept(User $user, Appointment $appointment): bool
@@ -54,15 +54,15 @@ class AppointmentPolicy
 
         // Clinical staff opening appointment-linked sections from hospitalization / ICU / etc.
         return $user->canUsePrescriptionSection()
-            || $user->can('show-hospitalizations-menu')
-            || $user->can('show-icu-menu')
-            || $user->can('show-under-review-menu')
-            || $user->can('show-operations-menu')
-            || $user->can('show-anesthesias-menu')
-            || $user->can('show-labs-menu')
-            || $user->can('show-blood-request-menu')
-            || $user->can('register-patient-tests')
-            || $user->can('add-blood-request');
+            || $user->can('Hospitalization.Show')
+            || $user->can('Icu.Show')
+            || $user->can('UnderReview.Show')
+            || $user->can('Operation.Show')
+            || $user->can('Anesthesia.Show')
+            || $user->can('Lab.Show')
+            || $user->can('BloodBank.Request-show')
+            || $user->can('Lab.Register-tests')
+            || $user->can('BloodBank.Request-create');
     }
 
     public function create(User $user): bool
@@ -70,7 +70,7 @@ class AppointmentPolicy
         return $user->branch_id
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('create-appointment')
+                || $user->hasPermissionTo('Appointment.Create')
             );
     }
 
@@ -79,7 +79,7 @@ class AppointmentPolicy
         return $this->belongsToUserBranch($user, $appointment)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('update-appointment-status')
+                || $user->hasPermissionTo('Appointment.Update-status')
             );
     }
 
@@ -90,7 +90,7 @@ class AppointmentPolicy
             && (int) $appointment->processed_by === (int) $user->id
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('update-appointment-status')
+                || $user->hasPermissionTo('Appointment.Update-status')
             );
     }
 
@@ -99,7 +99,7 @@ class AppointmentPolicy
         return $this->belongsToUserBranch($user, $appointment)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-appointments')
+                || $user->hasPermissionTo('Appointment.Edit')
             );
     }
 
@@ -108,7 +108,7 @@ class AppointmentPolicy
         return $this->belongsToUserBranch($user, $appointment)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('delete-appointments')
+                || $user->hasPermissionTo('Appointment.Delete')
             );
     }
 
@@ -117,7 +117,7 @@ class AppointmentPolicy
         return $this->belongsToUserBranch($user, $appointment)
             && (
                 $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('restore-appointments')
+                || $user->hasPermissionTo('Appointment.Restore')
             );
     }
 

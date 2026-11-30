@@ -14,7 +14,7 @@ class VitalSignPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-vital-signs');
+               $user->hasPermissionTo('VitalSign.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class VitalSignPolicy
     public function view(User $user, VitalSign $vitalSign): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-vital-signs');
+               $user->hasPermissionTo('VitalSign.Show');
     }
 
     /**
@@ -34,7 +34,7 @@ class VitalSignPolicy
     {
         // Check if user has nurse or doctor role
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-            $user->hasPermissionTo('create-vital-signs')) {
+            $user->hasPermissionTo('VitalSign.Create')) {
             return true;
         }
 
@@ -54,7 +54,7 @@ class VitalSignPolicy
     {
         // Check if user has nurse or doctor role
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-            $user->hasPermissionTo('update-vital-signs')) {
+            $user->hasPermissionTo('VitalSign.Edit')) {
             return true;
         }
 
@@ -73,7 +73,7 @@ class VitalSignPolicy
     public function delete(User $user, VitalSign $vitalSign): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('delete-vital-signs');
+               $user->hasPermissionTo('VitalSign.Delete');
     }
 
     /**
@@ -82,7 +82,7 @@ class VitalSignPolicy
     public function restore(User $user, VitalSign $vitalSign): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('restore-vital-signs');
+               $user->hasPermissionTo('VitalSign.Restore');
     }
 
     /**
@@ -91,6 +91,6 @@ class VitalSignPolicy
     public function forceDelete(User $user, VitalSign $vitalSign): bool
     {
         return $user->hasRole(['super_admin']) || 
-               $user->hasPermissionTo('force-delete-vital-signs');
+               $user->hasPermissionTo('VitalSign.Force-delete');
     }
 }

@@ -120,9 +120,9 @@ class AppointmentController extends Controller
         }
 
         $canUpdate = $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-appointments');
+            || $user->hasPermissionTo('Appointment.Edit');
         $canDelete = $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-appointments');
+            || $user->hasPermissionTo('Appointment.Delete');
 
         return Inertia::render('Appointments/Index', [
             'appointments' => [
@@ -363,20 +363,20 @@ class AppointmentController extends Controller
                 'printToken' => !$appointment->is_completed,
             ],
             'sectionPermissions' => [
-                'underReview' => $request->user()->can('patient-under-review')
-                    || $request->user()->can('show-under-review-menu'),
-                'hospitalization' => $request->user()->can('show-hospitalizations-menu'),
-                'blood' => $request->user()->can('show-blood-request-menu'),
-                'icu' => $request->user()->can('refer-to-icu')
-                    || $request->user()->can('edit-icus')
-                    || $request->user()->can('delete-icus'),
-                'pacu' => $request->user()->can('refer-to-pacu')
-                    || $request->user()->can('show-pacu-menu'),
-                'anesthesia' => $request->user()->can('refer-to-anesthesia')
-                    || $request->user()->can('edit-anesthesias')
-                    || $request->user()->can('delete-anesthesias')
-                    || $request->user()->can('show-anesthesias-menu'),
-                'operations' => $request->user()->can('show-operations-menu'),
+                'underReview' => $request->user()->can('UnderReview.Show')
+                    || $request->user()->can('UnderReview.Show'),
+                'hospitalization' => $request->user()->can('Hospitalization.Show'),
+                'blood' => $request->user()->can('BloodBank.Request-show'),
+                'icu' => $request->user()->can('Appointment.Refer-to-icu')
+                    || $request->user()->can('Icu.Edit')
+                    || $request->user()->can('Icu.Delete'),
+                'pacu' => $request->user()->can('Appointment.Refer-to-pacu')
+                    || $request->user()->can('Pacu.Show'),
+                'anesthesia' => $request->user()->can('Appointment.Refer-to-anesthesia')
+                    || $request->user()->can('Anesthesia.Edit')
+                    || $request->user()->can('Anesthesia.Delete')
+                    || $request->user()->can('Anesthesia.Show'),
+                'operations' => $request->user()->can('Operation.Show'),
             ],
             'formData' => [
                 'doctorsByDepartment' => url('/patients/doctors-by-department'),
@@ -554,7 +554,7 @@ class AppointmentController extends Controller
 
         if (
             !$user->hasRole(['super_admin', 'admin'])
-            && !$user->hasPermissionTo('restore-appointments')
+            && !$user->hasPermissionTo('Appointment.Restore')
         ) {
             abort(403);
         }
@@ -636,12 +636,12 @@ class AppointmentController extends Controller
             'create' => $user->can('create', Appointment::class),
             'view' => $user->can('viewAny', Appointment::class),
             'edit' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-appointments'),
+                || $user->hasPermissionTo('Appointment.Edit'),
             'delete' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('delete-appointments'),
+                || $user->hasPermissionTo('Appointment.Delete'),
             'restore' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('restore-appointments'),
-            'updateStatus' => $user->hasPermissionTo('update-appointment-status')
+                || $user->hasPermissionTo('Appointment.Restore'),
+            'updateStatus' => $user->hasPermissionTo('Appointment.Update-status')
                 || $user->hasRole(['super_admin', 'admin']),
         ];
     }
@@ -1155,13 +1155,13 @@ class AppointmentController extends Controller
     private function myVisitActionFlags($user): array
     {
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
-        $canMyVisits = $isAdmin || $user->can('show-my-visits-menu');
+        $canMyVisits = $isAdmin || $user->can('Appointment.Show-own');
 
         return [
             'isAdmin' => $isAdmin,
             'canAccept' => $canMyVisits,
             'canChangeDepartment' => $canMyVisits,
-            'canView' => $canMyVisits || $user->can('show-information-menu'),
+            'canView' => $canMyVisits || $user->can('Reception.Show'),
             'canViewHistory' => $user->can('viewAny', Patient::class),
         ];
     }

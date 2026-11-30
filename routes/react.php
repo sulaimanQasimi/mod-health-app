@@ -84,13 +84,16 @@ use App\Http\Controllers\OperationController;
 use App\Http\Controllers\OperationTypeController;
 use App\Http\Controllers\OphthalmologyRegistrationController;
 use App\Http\Controllers\EyeGlassesOrderController;
+use App\Http\Controllers\IncomeController;
 use App\Http\Controllers\OutcomeController;
 use App\Http\Controllers\PACUController;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\PatientSections\ForeignCountryReferralController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\PharmacyController;
+use App\Http\Controllers\PharmacyFulfillmentController;
 use App\Http\Controllers\PhysiotherapyProcedureController;
+use App\Http\Controllers\PrescriptionStockController;
 use App\Http\Controllers\PhysiotherapyReportController;
 use App\Http\Controllers\PhysiotherapyTypeController;
 use App\Http\Controllers\ProfileController;
@@ -373,6 +376,7 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('throttle:scans')
             ->name('scan');
         Route::get('/', [PrescriptionController::class, 'index'])->name('index');
+        Route::get('/pending-paid', [PrescriptionController::class, 'pendingPaid'])->name('pending-paid');
         Route::get('/delivered', [PrescriptionController::class, 'delivered'])->name('delivered');
         Route::get('/report', [PrescriptionController::class, 'report'])->name('report');
         Route::get('/report/pharmacies/{pharmacy}/users', [PrescriptionController::class, 'reportPharmacyUsers'])->name('report.pharmacy-users');
@@ -408,6 +412,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [PurchaseController::class, 'index'])->name('index');
         Route::get('/create', [PurchaseController::class, 'create'])->name('create');
         Route::post('/', [PurchaseController::class, 'store'])->name('store');
+        Route::post('/quick-supplier', [PurchaseController::class, 'quickSupplier'])->name('quick-supplier');
+        Route::post('/quick-medicine', [PurchaseController::class, 'quickMedicine'])->name('quick-medicine');
         Route::get('/{purchase}', [PurchaseController::class, 'show'])->name('show');
         Route::post('/{purchase}/receive', [PurchaseController::class, 'receive'])->name('receive');
         Route::post('/{purchase}/cancel', [PurchaseController::class, 'cancel'])->name('cancel');
@@ -423,6 +429,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('stocks')->name('stocks.')->group(function () {
         Route::get('/', [StockController::class, 'index'])->name('index');
         Route::get('/available', [StockController::class, 'available'])->name('available');
+        Route::get('/medicines', [StockController::class, 'medicines'])->name('medicines');
         Route::get('/batch/{batchNumber}', [StockController::class, 'batch'])->name('batch');
     });
 
@@ -440,13 +447,30 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{depotTransfer}/cancel', [DepotTransferController::class, 'cancel'])->name('cancel');
     });
 
-    // Compatibility aliases for old menu/deep links
-    Route::redirect('/pharmacy-stock', '/stocks?location_type=pharmacy')->name('pharmacy-stock.index');
+    // Pharmacy stock / fulfillment / income / outcome menus
     Route::redirect('/pharmacy/transfer-requests', '/depot-transfers')->name('pharmacy.transfer-requests.index');
-    Route::redirect('/prescription-stocks', '/stocks')->name('prescription-stocks.index');
-    Route::redirect('/incomes', '/purchases')->name('incomes.index');
-    Route::redirect('/outcomes', '/stocks?location_type=pharmacy')->name('outcomes.index');
-    Route::get('/outcomes/report', fn () => redirect()->route('stocks.index', ['location_type' => 'pharmacy']))->name('outcomes.report');
+
+    Route::get('/prescription-stocks', [PrescriptionStockController::class, 'index'])->name('prescription-stocks.index');
+    Route::redirect('/prescription_stocks', '/prescription-stocks');
+
+    Route::prefix('pharmacy-fulfillments')->name('pharmacy-fulfillments.')->group(function () {
+        Route::redirect('/', '/depot-transfers')->name('index');
+        Route::get('/stock', [PharmacyFulfillmentController::class, 'stock'])->name('stock');
+    });
+    Route::redirect('/pharmacy_fulfillments', '/pharmacy-fulfillments');
+    Route::redirect('/pharmacy_fulfillments/stock', '/pharmacy-fulfillments/stock');
+    Route::get('/pharmacy-stock', [PharmacyFulfillmentController::class, 'stock'])->name('pharmacy-stock.index');
+
+    Route::prefix('incomes')->name('incomes.')->group(function () {
+        Route::get('/', [IncomeController::class, 'index'])->name('index');
+        Route::get('/create', [IncomeController::class, 'create'])->name('create');
+        Route::post('/', [IncomeController::class, 'store'])->name('store');
+    });
+
+    Route::prefix('outcomes')->name('outcomes.')->group(function () {
+        Route::get('/', [OutcomeController::class, 'index'])->name('index');
+        Route::get('/report', [OutcomeController::class, 'report'])->name('report');
+    });
 
     Route::prefix('depots')->name('depots.')->group(function () {
         Route::get('/', [DepotController::class, 'index'])->name('index');
@@ -491,13 +515,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/delivered', [BloodBankController::class, 'delivered'])->name('delivered');
         Route::get('/rejected', [BloodBankController::class, 'rejected'])->name('rejected');
         Route::get('/inventory/create', [BloodUnitController::class, 'create'])
-            ->middleware('permission:receive-blood-units|manage-blood-inventory')
+            ->middleware('permission:BloodBank.Receive|BloodBank.Manage-inventory')
             ->name('inventory.create');
         Route::post('/inventory', [BloodUnitController::class, 'store'])
-            ->middleware('permission:receive-blood-units|manage-blood-inventory')
+            ->middleware('permission:BloodBank.Receive|BloodBank.Manage-inventory')
             ->name('inventory.store');
         Route::get('/inventory', [BloodUnitController::class, 'index'])->name('inventory');
-        Route::middleware('permission:receive-blood-units|manage-blood-inventory')->group(function () {
+        Route::middleware('permission:BloodBank.Receive|BloodBank.Manage-inventory')->group(function () {
             Route::get('/inventory/{bloodUnit}', [BloodUnitController::class, 'show'])->name('inventory.show');
             Route::post('/inventory/{bloodUnit}/tests', [BloodUnitController::class, 'saveTests'])->name('inventory.tests.save');
             Route::post('/inventory/{bloodUnit}/approve-after-tests', [BloodUnitController::class, 'approveAfterTests'])->name('inventory.tests.approve');
@@ -513,7 +537,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{bloodBank}/approve', [BloodBankController::class, 'approve'])->name('approve');
         Route::put('/{bloodBank}/reject', [BloodBankController::class, 'reject'])->name('reject');
         Route::post('/{bloodBank}/deliver', [BloodBankController::class, 'deliver'])->name('deliver');
-        Route::middleware('permission:receive-blood-units|manage-blood-inventory')->group(function () {
+        Route::middleware('permission:BloodBank.Receive|BloodBank.Manage-inventory')->group(function () {
             Route::post('/{bloodBank}/blood-check', [BloodBankController::class, 'storeBloodCheck'])->name('blood-check.store');
             Route::post('/{bloodBank}/tests/{bloodBankTest}/fill', [BloodBankController::class, 'fillBloodBankTest'])->name('tests.fill');
             Route::post('/{bloodBank}/crossmatch/samples', [BloodBankController::class, 'storePatientSample'])->name('crossmatch.samples.store');
@@ -524,7 +548,7 @@ Route::middleware(['auth'])->group(function () {
         });
     });
 
-    Route::prefix('prosthetics')->name('prosthetics.')->middleware('permission:show-prosthetics-menu')->group(function () {
+    Route::prefix('prosthetics')->name('prosthetics.')->middleware('permission:Prosthetics.Show')->group(function () {
         Route::get('/dashboard', [ProstheticsDashboardController::class, 'dashboard'])->name('dashboard');
 
         Route::get('/referrals/patients/search', [ProstheticReferralController::class, 'searchPatients'])->name('referrals.patients.search');
@@ -562,18 +586,18 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/attachments/{attachment}', [ProstheticCaseController::class, 'deleteAttachment'])->name('attachments.delete');
 
         Route::get('/catalog', [ProstheticCatalogController::class, 'index'])->name('catalog.index');
-        Route::get('/catalog/create', [ProstheticCatalogController::class, 'create'])->middleware('permission:manage-prosthetics-catalog')->name('catalog.create');
-        Route::post('/catalog', [ProstheticCatalogController::class, 'store'])->middleware('permission:manage-prosthetics-catalog')->name('catalog.store');
-        Route::get('/catalog/{item}/edit', [ProstheticCatalogController::class, 'edit'])->middleware('permission:manage-prosthetics-catalog')->name('catalog.edit');
-        Route::match(['put', 'post'], '/catalog/{item}', [ProstheticCatalogController::class, 'update'])->middleware('permission:manage-prosthetics-catalog')->name('catalog.update');
+        Route::get('/catalog/create', [ProstheticCatalogController::class, 'create'])->middleware('permission:Prosthetics.Manage-catalog')->name('catalog.create');
+        Route::post('/catalog', [ProstheticCatalogController::class, 'store'])->middleware('permission:Prosthetics.Manage-catalog')->name('catalog.store');
+        Route::get('/catalog/{item}/edit', [ProstheticCatalogController::class, 'edit'])->middleware('permission:Prosthetics.Manage-catalog')->name('catalog.edit');
+        Route::match(['put', 'post'], '/catalog/{item}', [ProstheticCatalogController::class, 'update'])->middleware('permission:Prosthetics.Manage-catalog')->name('catalog.update');
 
         Route::get('/stock', [ProstheticStockController::class, 'index'])->name('stock.index');
-        Route::post('/stock/receive', [ProstheticStockController::class, 'receive'])->middleware('permission:manage-prosthetics-stock')->name('stock.receive');
+        Route::post('/stock/receive', [ProstheticStockController::class, 'receive'])->middleware('permission:Prosthetics.Manage-stock')->name('stock.receive');
 
         Route::get('/reports', [ProstheticsReportController::class, 'index'])->name('reports.index');
     });
 
-    Route::prefix('under-reviews')->name('under-reviews.')->middleware('permission:show-under-review-menu')->group(function () {
+    Route::prefix('under-reviews')->name('under-reviews.')->middleware('permission:UnderReview.Show')->group(function () {
         Route::get('/', [UnderReviewController::class, 'index'])->name('index');
         Route::get('/pending', [UnderReviewController::class, 'pending'])->name('pending');
         Route::get('/my-cases', [UnderReviewController::class, 'myCases'])->name('my-cases');
@@ -588,12 +612,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{underReview}/visits/{visit}', [UnderReviewController::class, 'destroyVisit'])->name('visits.destroy');
     });
 
-    Route::prefix('hospitalizations')->name('hospitalizations.')->middleware('permission:show-hospitalizations-menu')->group(function () {
+    Route::prefix('hospitalizations')->name('hospitalizations.')->middleware('permission:Hospitalization.Show')->group(function () {
         Route::get('/', [HospitalizationController::class, 'index'])->name('index');
         Route::get('/discharged', [HospitalizationController::class, 'discharged'])->name('discharged');
         Route::get('/report', [HospitalizationController::class, 'report'])->name('report');
         Route::get('/room-management', [HospitalizationController::class, 'roomManagement'])
-            ->middleware('permission:manage-hospitalization-rooms')
+            ->middleware('permission:Hospitalization.Manage-rooms')
             ->name('room-management');
         Route::get('/{hospitalization}/vital-signs/meta', [HospitalizationVitalSignController::class, 'meta'])->name('vital-signs.meta');
         Route::get('/{hospitalization}/vital-signs', [HospitalizationVitalSignController::class, 'index'])->name('vital-signs.index');

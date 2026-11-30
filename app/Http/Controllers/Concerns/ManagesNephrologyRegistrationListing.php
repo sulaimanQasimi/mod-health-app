@@ -281,7 +281,7 @@ trait ManagesNephrologyRegistrationListing
 
     protected function showPermissions($user): array
     {
-        $canManage = $user->can('access-nephrology-registrations')
+        $canManage = $user->can('NephrologyRegistration.Access')
             && (bool) optional($user->doctor)->is_nephrologist;
 
         return [
@@ -303,7 +303,7 @@ trait ManagesNephrologyRegistrationListing
 
     protected function authorizeAccess($user): void
     {
-        abort_unless($user->can('access-nephrology-registrations'), 403);
+        abort_unless($user->can('NephrologyRegistration.Access'), 403);
         abort_unless(optional($user->doctor)->is_nephrologist, 403, localize('global.nephrology_access_nephrologist_only'));
     }
 }

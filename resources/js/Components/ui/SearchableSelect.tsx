@@ -274,8 +274,8 @@ export default function SearchableSelect({
         setOpen(true);
     };
 
-    const triggerPadding = compact ? 'px-3 py-2' : 'px-3.5 py-2.5';
-    const textSize = compact ? 'text-sm' : 'text-sm';
+    const triggerPadding = compact ? 'px-2 py-1' : 'px-3.5 py-2.5';
+    const textSize = compact ? 'text-xs' : 'text-sm';
 
     return (
         <div ref={containerRef} className={mergeClasses('relative w-full', className)} dir={dir}>

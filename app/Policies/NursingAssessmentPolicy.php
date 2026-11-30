@@ -13,7 +13,7 @@ class NursingAssessmentPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('view_nursing_assessment') || 
+        return $user->hasPermissionTo('NursingAssessment.Show') || 
                $user->hasRole(['admin', 'super_admin', 'nurse', 'doctor']);
     }
 
@@ -22,7 +22,7 @@ class NursingAssessmentPolicy
      */
     public function view(User $user, NursingAssessment $nursingAssessment): bool
     {
-        return $user->hasPermissionTo('view_nursing_assessment') || 
+        return $user->hasPermissionTo('NursingAssessment.Show') || 
                $user->hasRole(['admin', 'super_admin', 'nurse', 'doctor']) ||
                $user->id === $nursingAssessment->created_by;
     }
@@ -35,7 +35,7 @@ class NursingAssessmentPolicy
     {
         // Check if user has nurse role or is a nurse
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse']) || 
-            $user->hasPermissionTo('create_nursing_assessment')) {
+            $user->hasPermissionTo('NursingAssessment.Create')) {
             return true;
         }
 
@@ -58,17 +58,17 @@ class NursingAssessmentPolicy
         }
 
         // HR can update
-        if ($user->hasRole('hr') || $user->hasPermissionTo('edit_nursing_assessment')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('NursingAssessment.Edit')) {
             return true;
         }
 
         // Nurse can update if they are the one who created it or if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('edit_nursing_assessment')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('NursingAssessment.Edit')) {
             return true;
         }
 
         // Check if user has a nurse profile and can update
-        if ($user->nurse && $user->hasPermissionTo('edit_nursing_assessment')) {
+        if ($user->nurse && $user->hasPermissionTo('NursingAssessment.Edit')) {
             return true;
         }
 
@@ -86,17 +86,17 @@ class NursingAssessmentPolicy
         }
 
         // HR can delete
-        if ($user->hasRole('hr') || $user->hasPermissionTo('delete_nursing_assessment')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('NursingAssessment.Delete')) {
             return true;
         }
 
         // Nurse can delete if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('delete_nursing_assessment')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('NursingAssessment.Delete')) {
             return true;
         }
 
         // Check if user has a nurse profile and can delete
-        if ($user->nurse && $user->hasPermissionTo('delete_nursing_assessment')) {
+        if ($user->nurse && $user->hasPermissionTo('NursingAssessment.Delete')) {
             return true;
         }
 
@@ -109,7 +109,7 @@ class NursingAssessmentPolicy
     public function restore(User $user, NursingAssessment $nursingAssessment): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore_nursing_assessment');
+               $user->hasPermissionTo('NursingAssessment.Restore');
     }
 
     /**
@@ -118,6 +118,6 @@ class NursingAssessmentPolicy
     public function forceDelete(User $user, NursingAssessment $nursingAssessment): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('force_delete_nursing_assessment');
+               $user->hasPermissionTo('NursingAssessment.Force-delete');
     }
 }

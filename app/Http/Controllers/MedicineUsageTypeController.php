@@ -41,9 +41,9 @@ class MedicineUsageTypeController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-medicines-usage-types',
-                'edit-medicines-usage-types',
-                'delete-medicines-usage-types',
+                'MedicineUsageType.Create',
+                'MedicineUsageType.Edit',
+                'MedicineUsageType.Delete',
             ),
             'urls' => [
                 'index' => route('medicine-usage-types.index'),

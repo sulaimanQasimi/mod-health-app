@@ -27,7 +27,7 @@ class PatientTestRegistrationController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('permission:register-patient-tests');
+        $this->middleware('permission:Lab.Register-tests');
     }
 
     private function scopedRegistrationQuery()

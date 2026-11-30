@@ -238,7 +238,7 @@ class LabTypeController extends Controller
     {
         $user = $request->user();
 
-        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests'))) {
+        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('Lab.Manage-tests'))) {
             $query = LabType::query();
 
             // Default managers to their own branch unless a branch filter is chosen.
@@ -279,7 +279,7 @@ class LabTypeController extends Controller
     private function authorizeLabTypeAccess(Request $request): void
     {
         abort_unless(
-            $this->canManageLabTypes($request->user()) || $request->user()->can('register-patient-tests'),
+            $this->canManageLabTypes($request->user()) || $request->user()->can('Lab.Register-tests'),
             403,
         );
     }
@@ -291,7 +291,7 @@ class LabTypeController extends Controller
 
     private function canManageLabTypes(User $user): bool
     {
-        return $user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests');
+        return $user->hasRole(['super_admin', 'admin']) || $user->can('Lab.Manage-tests');
     }
 
     /**
@@ -353,7 +353,7 @@ class LabTypeController extends Controller
             $query->where('branch_id', $effectiveBranchId);
         }
 
-        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests'))) {
+        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('Lab.Manage-tests'))) {
             return $query->get(['id', 'name']);
         }
 
@@ -441,7 +441,7 @@ class LabTypeController extends Controller
         $canManage = $this->canManageLabTypes($user);
 
         return [
-            'view' => $canManage || $user->can('register-patient-tests'),
+            'view' => $canManage || $user->can('Lab.Register-tests'),
             'create' => $canManage,
             'edit' => $canManage,
             'delete' => $canManage,

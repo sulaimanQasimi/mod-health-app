@@ -348,8 +348,8 @@ class NurseController extends Controller
 
         return [
             'create' => $user->can('create', Nurse::class),
-            'edit' => $isPrivileged || $user->hasPermissionTo('edit-nurses'),
-            'delete' => $isPrivileged || $user->hasPermissionTo('delete-nurses'),
+            'edit' => $isPrivileged || $user->hasPermissionTo('Nurse.Edit'),
+            'delete' => $isPrivileged || $user->hasPermissionTo('Nurse.Delete'),
         ];
     }
 }

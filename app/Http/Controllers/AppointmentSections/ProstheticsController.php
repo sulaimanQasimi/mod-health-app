@@ -153,6 +153,6 @@ class ProstheticsController extends Controller
 
     private function canOpenProsthetics($user): bool
     {
-        return $user?->can('show-prosthetics-menu') ?? false;
+        return $user?->can('Prosthetics.Show') ?? false;
     }
 }

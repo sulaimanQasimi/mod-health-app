@@ -1149,7 +1149,7 @@ $hospitalization->appointment->update([
         }
 
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-hospitalizations');
+            || $user->hasPermissionTo('Hospitalization.Edit');
     }
 
     /**

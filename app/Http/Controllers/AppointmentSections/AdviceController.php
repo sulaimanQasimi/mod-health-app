@@ -48,7 +48,7 @@ class AdviceController extends Controller
     public function store(Request $request, Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($request->user()->can('add-advice'), 403);
+        abort_unless($request->user()->can('Advice.Create'), 403);
         abort_if($appointment->is_completed, 403);
 
         $validated = $request->validate([
@@ -81,7 +81,7 @@ class AdviceController extends Controller
     public function update(Request $request, Appointment $appointment, Advice $advice): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($request->user()->can('edit-advices'), 403);
+        abort_unless($request->user()->can('Advice.Edit'), 403);
         abort_unless($advice->appointment_id === $appointment->id, 404);
 
         $validated = $request->validate([
@@ -112,7 +112,7 @@ class AdviceController extends Controller
     public function destroy(Appointment $appointment, Advice $advice): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-advices'), 403);
+        abort_unless(request()->user()->can('Advice.Delete'), 403);
         abort_unless($advice->appointment_id === $appointment->id, 404);
 
         $advice->delete();
@@ -129,9 +129,9 @@ class AdviceController extends Controller
     private function permissions($user, Appointment $appointment): array
     {
         return [
-            'create' => ! $appointment->is_completed && $user->can('add-advice'),
-            'edit' => $user->can('edit-advices'),
-            'delete' => $user->can('delete-advices'),
+            'create' => ! $appointment->is_completed && $user->can('Advice.Create'),
+            'edit' => $user->can('Advice.Edit'),
+            'delete' => $user->can('Advice.Delete'),
         ];
     }
 }

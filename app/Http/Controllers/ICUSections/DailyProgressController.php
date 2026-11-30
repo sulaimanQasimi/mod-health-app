@@ -100,7 +100,7 @@ class DailyProgressController extends Controller
     public function update(Request $request, ICU $icu, DailyIcuProgress $dailyIcuProgress): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless($request->user()->can('edit-daily-icu-progress'), 403);
+        abort_unless($request->user()->can('Icu.Edit-progress'), 403);
         $this->ensureProgressBelongsToIcu($icu, $dailyIcuProgress);
 
         $validated = $request->validate($this->validationRules());
@@ -116,7 +116,7 @@ class DailyProgressController extends Controller
     public function destroy(ICU $icu, DailyIcuProgress $dailyIcuProgress): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless(request()->user()->can('edit-daily-icu-progress'), 403);
+        abort_unless(request()->user()->can('Icu.Edit-progress'), 403);
         $this->ensureProgressBelongsToIcu($icu, $dailyIcuProgress);
 
         $dailyIcuProgress->delete();
@@ -126,12 +126,12 @@ class DailyProgressController extends Controller
 
     private function ensureAccessible(ICU $icu): void
     {
-        abort_unless(request()->user()?->can('show-icu-menu'), 403);
+        abort_unless(request()->user()?->can('Icu.Show'), 403);
     }
 
     private function canView($user): bool
     {
-        return $user?->can('show-icu-menu') ?? false;
+        return $user?->can('Icu.Show') ?? false;
     }
 
     /**
@@ -144,8 +144,8 @@ class DailyProgressController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $isActive && $this->canView($user),
-            'edit' => $user->can('edit-daily-icu-progress'),
-            'delete' => $user->can('edit-daily-icu-progress'),
+            'edit' => $user->can('Icu.Edit-progress'),
+            'delete' => $user->can('Icu.Edit-progress'),
         ];
     }
 

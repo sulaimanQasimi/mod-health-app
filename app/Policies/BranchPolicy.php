@@ -10,7 +10,7 @@ class BranchPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-branches-menu');
+            || $user->hasPermissionTo('Branch.Show');
     }
 
     public function view(User $user, Branch $branch): bool
@@ -21,18 +21,18 @@ class BranchPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-branches');
+            || $user->hasPermissionTo('Branch.Create');
     }
 
     public function update(User $user, Branch $branch): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-branches');
+            || $user->hasPermissionTo('Branch.Edit');
     }
 
     public function delete(User $user, Branch $branch): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-branches');
+            || $user->hasPermissionTo('Branch.Delete');
     }
 }

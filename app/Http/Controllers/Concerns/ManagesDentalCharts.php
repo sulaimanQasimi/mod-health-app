@@ -13,7 +13,7 @@ trait ManagesDentalCharts
 {
     protected function authorizeDentalChartAccess($user): void
     {
-        abort_unless($user->can('access-dentist-registrations'), 403);
+        abort_unless($user->can('DentistRegistration.Access'), 403);
     }
 
     protected function assignDentistIfMissing(DentistRegistration $dentistRegistration): void

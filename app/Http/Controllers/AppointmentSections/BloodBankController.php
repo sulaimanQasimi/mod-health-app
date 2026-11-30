@@ -22,7 +22,7 @@ class BloodBankController extends Controller
         $this->authorizeAppointmentView($appointment);
         $user = request()->user();
 
-        if (! $user->can('show-blood-request-menu')) {
+        if (! $user->can('BloodBank.Request-show')) {
             return $this->sectionIndexResponse([], $appointment, [
                 'view' => false,
                 'create' => false,
@@ -50,15 +50,15 @@ class BloodBankController extends Controller
         ])->values()->all();
 
         return $this->sectionIndexResponse($items, $appointment, [
-            'create' => $this->canMutateAppointment($appointment) && $user->can('add-blood-request'),
-            'delete' => $this->canMutateAppointment($appointment) && $user->can('delete-blood-request'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('BloodBank.Request-create'),
+            'delete' => $this->canMutateAppointment($appointment) && $user->can('BloodBank.Request-delete'),
         ]);
     }
 
     public function store(Request $request, Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($request->user()->can('add-blood-request'), 403);
+        abort_unless($request->user()->can('BloodBank.Request-create'), 403);
         $this->assertAppointmentMutable($appointment);
 
         $validated = $request->validate([
@@ -115,7 +115,7 @@ class BloodBankController extends Controller
     public function destroy(Appointment $appointment, BloodBank $bloodBank): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-blood-request'), 403);
+        abort_unless(request()->user()->can('BloodBank.Request-delete'), 403);
         $this->assertAppointmentMutable($appointment);
         abort_unless((int) $bloodBank->appointment_id === (int) $appointment->id, 404);
         $bloodBank->delete();

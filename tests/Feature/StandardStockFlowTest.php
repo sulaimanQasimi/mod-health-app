@@ -47,7 +47,6 @@ class StandardStockFlowTest extends TestCase
             'packs' => 2,
             'units' => 3,
             'units_per_pack' => 10,
-            'purchase_price' => 100,
             'unit_sale_price' => 5,
             'pack_price' => 50,
         ]]);
@@ -65,7 +64,7 @@ class StandardStockFlowTest extends TestCase
         $this->assertSame(0, $stock->qty_sold);
         $this->assertSame(5.0, (float) $stock->unit_sale_price);
         $this->assertSame(50.0, (float) $stock->pack_price);
-        $this->assertSame(100.0, (float) $stock->purchase_price);
+        $this->assertSame(0.0, (float) $stock->purchase_price);
     }
 
     public function test_duplicate_batch_number_on_purchase_is_rejected(): void
@@ -206,8 +205,8 @@ class StandardStockFlowTest extends TestCase
         ]]);
 
         app(DepotTransferService::class)->submit($transfer);
+        // approve() fulfills stock in one step
         app(DepotTransferService::class)->approve($transfer);
-        app(DepotTransferService::class)->fulfill($transfer->fresh());
 
         $depotStock = Stock::query()->forDepot($depot->id)->forBatch('BATCH-9')->first();
         $pharmacyStock = Stock::query()->forPharmacy($pharmacy->id)->forBatch('BATCH-9')->first();

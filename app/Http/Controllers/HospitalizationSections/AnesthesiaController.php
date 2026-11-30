@@ -121,7 +121,7 @@ class AnesthesiaController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless(request()->user()->can('delete-anesthesias'), 403);
+        abort_unless(request()->user()->can('Anesthesia.Delete'), 403);
         abort_unless((int) $anesthesia->hospitalization_id === (int) $hospitalization->id, 404);
 
         $anesthesia->delete();
@@ -154,16 +154,16 @@ class AnesthesiaController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('refer-to-anesthesia') ?? false)
-            || ($user?->can('edit-anesthesias') ?? false)
-            || ($user?->can('delete-anesthesias') ?? false)
-            || ($user?->can('show-anesthesias-menu') ?? false);
+        return ($user?->can('Appointment.Refer-to-anesthesia') ?? false)
+            || ($user?->can('Anesthesia.Edit') ?? false)
+            || ($user?->can('Anesthesia.Delete') ?? false)
+            || ($user?->can('Anesthesia.Show') ?? false);
     }
 
     private function canCreate($user, Hospitalization $hospitalization): bool
     {
         return ! (bool) $hospitalization->is_discharged
-            && ($user?->can('refer-to-anesthesia') ?? false)
+            && ($user?->can('Appointment.Refer-to-anesthesia') ?? false)
             && (bool) $hospitalization->appointment_id;
     }
 
@@ -175,8 +175,8 @@ class AnesthesiaController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $this->canCreate($user, $hospitalization),
-            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('edit-anesthesias') ?? false),
-            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('delete-anesthesias') ?? false),
+            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('Anesthesia.Edit') ?? false),
+            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('Anesthesia.Delete') ?? false),
         ];
     }
 

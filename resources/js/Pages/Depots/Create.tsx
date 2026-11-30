@@ -27,7 +27,7 @@ export default function CreateDepot({
                         title={t('global.depot.create')}
                         subtitle={t('global.depot.title')}
                         icon="bx-store"
-                        accent="from-amber-500 to-orange-600"
+                        accent="from-teal-500 to-teal-700"
                         backHref={urls.index}
                         backLabel={t('global.back')}
                     />

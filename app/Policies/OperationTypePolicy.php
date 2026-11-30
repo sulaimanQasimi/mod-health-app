@@ -10,7 +10,7 @@ class OperationTypePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-operation-types-menu');
+            || $user->hasPermissionTo('OperationType.Show');
     }
 
     public function view(User $user, OperationType $operationType): bool
@@ -21,18 +21,18 @@ class OperationTypePolicy
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-operation-types');
+            || $user->hasPermissionTo('OperationType.Create');
     }
 
     public function update(User $user, OperationType $operationType): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-operation-types');
+            || $user->hasPermissionTo('OperationType.Edit');
     }
 
     public function delete(User $user, OperationType $operationType): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-operation-types');
+            || $user->hasPermissionTo('OperationType.Delete');
     }
 }

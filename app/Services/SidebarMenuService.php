@@ -20,7 +20,7 @@ class SidebarMenuService
             $this->item('dashboard', 'global.dashboard', 'bx-home', 'dashboard'),
         ];
 
-        if ($user->can('show-information-menu')) {
+        if ($user->can('Reception.Show')) {
             $receptionChildren = array_values(array_filter([
                 $this->item('scan-code', 'global.scan_qrcode', null, 'scan-code'),
                 $user->can('create', \App\Models\Patient::class)
@@ -44,7 +44,7 @@ class SidebarMenuService
             ], $receptionChildren);
         }
 
-        if ($user->can('show-my-visits-menu')) {
+        if ($user->can('Appointment.Show-own')) {
             $items[] = $this->group('my-appointments', 'global.my_appointments', 'bx-time-five', [
                 'appointments.department',
                 'appointments.doctor',
@@ -58,18 +58,18 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-physiotherapy-menu')) {
+        if ($user->can('Physiotherapy.Show')) {
             $children = [];
-            if ($user->can('show-physiotherapy-procedures')) {
+            if ($user->can('PhysiotherapyProcedure.Show')) {
                 $children[] = $this->item('physiotherapy-procedures', 'global.all_procedures', null, 'physiotherapy-procedures.index');
             }
-            if ($user->can('show-own-physiotherapy-procedures')) {
+            if ($user->can('PhysiotherapyProcedure.Show-own')) {
                 $children[] = $this->item('physiotherapy-my-procedures', 'global.my_procedures', null, 'physiotherapy-procedures.my-procedures');
             }
-            if ($user->can('show-physiotherapy-reports')) {
+            if ($user->can('Physiotherapy.Show-reports')) {
                 $children[] = $this->item('physiotherapy-reports', 'global.reports', null, 'physiotherapy-reports.index');
             }
-            if ($user->can('show-physiotherapy-types')) {
+            if ($user->can('PhysiotherapyType.Show')) {
                 $children[] = $this->item('physiotherapy-types', 'global.physiotherapy_types', null, 'physiotherapy-types.index');
             }
             if ($children) {
@@ -81,7 +81,7 @@ class SidebarMenuService
             }
         }
 
-        if ($user->can('access-dentist-registrations')) {
+        if ($user->can('DentistRegistration.Access')) {
             $items[] = $this->group('dentist', 'global.dentist_department', 'dentist', [
                 'dentist-registrations.*',
             ], [
@@ -89,7 +89,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('access-ophthalmology-registrations')) {
+        if ($user->can('OphthalmologyRegistration.Access')) {
             $items[] = $this->group('ophthalmology', 'global.ophthalmology_department', 'bx-show', [
                 'ophthalmology-registrations.*',
                 'eye-glasses-orders.*',
@@ -99,7 +99,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('access-nephrology-registrations')) {
+        if ($user->can('NephrologyRegistration.Access')) {
             $items[] = $this->group('nephrology', 'global.nephrology_department', 'nephrology', [
                 'nephrology-registrations.*',
                 'hemodialysis-sessions.*',
@@ -109,7 +109,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-my-consultations-menu')) {
+        if ($user->can('Consultation.Show-own')) {
             $items[] = $this->item('consultations', 'global.my_consultations', 'bx-chat', 'consultations.index');
         }
 
@@ -117,6 +117,7 @@ class SidebarMenuService
             $children = [
                 $this->item('prescriptions-scan', 'global.scan_prescription', null, 'prescriptions.scan-code'),
                 $this->item('prescriptions-index', 'global.undelivered_prescriptions', null, 'prescriptions.index'),
+                $this->item('prescriptions-pending-paid', 'global.pending_paid_prescriptions', null, 'prescriptions.pending-paid'),
                 $this->item('prescriptions-delivered', 'global.delivered_prescriptions', null, 'prescriptions.delivered'),
             ];
             if ($user->hasRole(['admin', 'super_admin']) || $user->hasActivePharmacyRole(['manager'])) {
@@ -132,8 +133,8 @@ class SidebarMenuService
 
             if (
                 $user->hasRole(['admin', 'super_admin'])
-                || $user->can('show-pharmacy-menu')
-                || $user->can('pharmacy.index')
+                || $user->can('Pharmacy.Show')
+                || $user->can('Pharmacy.Show')
                 || $user->hasActivePharmacyRole(['manager'])
             ) {
                 $pharmacyChildren[] = $this->item('pharmacies', 'global.pharmacies', null, 'pharmacies.index');
@@ -165,7 +166,7 @@ class SidebarMenuService
 
             if (
                 $user->hasRole(['admin', 'super_admin'])
-                || $user->can('show-medicine-menu')
+                || $user->can('Medicine.Show')
                 || $user->hasActivePharmacyRole(['manager', 'procurement', 'staff'])
             ) {
                 $pharmacyChildren[] = $this->item('medicine-types', 'global.medicine_types', null, 'medicine-types.index');
@@ -186,7 +187,7 @@ class SidebarMenuService
 
         if (
             $this->canSeeDepotMenu($user)
-            || $user->can('show-medicine-menu')
+            || $user->can('Medicine.Show')
             || $user->hasActivePharmacyRole(['manager', 'procurement', 'staff'])
         ) {
             $items[] = $this->group('inventory', 'global.inventory', 'bx-package', [
@@ -209,8 +210,8 @@ class SidebarMenuService
 
         if (
             $user->hasRole(['admin', 'super_admin'])
-            || $user->can('access-finance')
-            || $user->can('manage-finance')
+            || $user->can('Finance.Show')
+            || $user->can('Finance.Manage')
         ) {
             $items[] = $this->group('finance', 'global.finance', 'bx-money', [
                 'finance.*',
@@ -219,7 +220,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-blood-bank-menu')) {
+        if ($user->can('BloodBank.Show')) {
             $items[] = $this->group('blood-bank', 'global.blood_bank', 'bx-donate-blood', [
                 'blood-banks.*',
             ], [
@@ -235,7 +236,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-prosthetics-menu')) {
+        if ($user->can('Prosthetics.Show')) {
             $items[] = $this->group('prosthetics', 'global.prosthetics_module', 'bx-body', [
                 'prosthetics.*',
             ], [
@@ -248,11 +249,11 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-under-review-menu')) {
+        if ($user->can('UnderReview.Show')) {
             $items[] = $this->item('under-reviews', 'global.under_review_patients', 'bx-revision', 'under-reviews.index');
         }
 
-        if ($user->can('show-hospitalizations-menu')) {
+        if ($user->can('Hospitalization.Show')) {
             $children = [
                 $this->item('hospitalizations', 'global.under_hospitalizations', null, 'hospitalizations.index'),
                 $this->item('hospitalizations-discharged', 'global.discharged_hospitalizations', null, 'hospitalizations.discharged'),
@@ -266,13 +267,13 @@ class SidebarMenuService
             ], $children);
         }
 
-        if ($user->can('show-labs-menu')) {
+        if ($user->can('Lab.Show')) {
             $children = [
                 $this->item('lab-pending', 'global.pending_tests', null, 'laboratory.results.pending'),
                 $this->item('lab-in-progress', 'global.in_progress_tests', null, 'laboratory.results.in-progress'),
                 $this->item('lab-completed', 'global.completed_tests', null, 'laboratory.results.completed'),
             ];
-            if ($user->can('show-laboratory-menu')) {
+            if ($user->can('Laboratory.Show')) {
                 $children[] = $this->item('lab-scan', 'global.scan_test', null, 'laboratory.scan');
                 $children[] = $this->item('lab-grouped', 'global.grouped_test_results', null, 'laboratory.results.grouped');
                 $children[] = $this->item('lab-report', 'global.test_registration_report', null, 'laboratory.registrations.report');
@@ -283,7 +284,7 @@ class SidebarMenuService
             ], $children);
         }
 
-        if ($user->can('show-icu-menu')) {
+        if ($user->can('Icu.Show')) {
             $items[] = $this->group('icus', 'global.icus', 'bx-tv', [
                 'icus.*',
             ], [
@@ -294,7 +295,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-pacu-menu')) {
+        if ($user->can('Pacu.Show')) {
             $items[] = $this->group('pacus', 'global.pacus', 'bx-tv', [
                 'pacus.*',
             ], [
@@ -304,7 +305,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-anesthesias-menu')) {
+        if ($user->can('Anesthesia.Show')) {
             $items[] = $this->group('anesthesias', 'global.anesthesias', 'bx-first-aid', [
                 'anesthesias.*',
             ], [
@@ -315,7 +316,7 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->can('show-operations-menu')) {
+        if ($user->can('Operation.Show')) {
             $items[] = $this->group('operations', 'global.operations', 'bx-cut', [
                 'operations.*',
             ], [
@@ -327,49 +328,49 @@ class SidebarMenuService
             ]);
         }
 
-        if ($user->hasRole(['admin', 'super_admin']) || $user->can('show-reports-menu')) {
+        if ($user->hasRole(['admin', 'super_admin']) || $user->can('Report.Show')) {
             $items[] = $this->item('general-report', 'global.general_report', 'bx-bar-chart-alt-2', 'reports.general.index');
         }
 
-        if ($user->can('show-settings-menu')) {
+        if ($user->can('Settings.Show')) {
             $children = [];
-            if ($user->can('show-users-menu')) {
+            if ($user->can('User.Show')) {
                 $children[] = $this->item('users', 'global.users', null, 'users.index');
             }
             if ($user->hasRole(['admin', 'super_admin'])) {
                 $children[] = $this->item('doctors', 'global.doctors', null, 'doctors.index');
             }
-            if ($user->can('show-roles-menu')) {
+            if ($user->can('Role.Show')) {
                 $children[] = $this->item('roles', 'global.roles', null, 'roles.index');
             }
-            if ($user->can('show-permissions-menu')) {
+            if ($user->can('Permission.Show')) {
                 $children[] = $this->item('permissions', 'global.permissions', null, 'permissions.index');
             }
             if ($user->hasRole('admin')) {
                 $children[] = $this->item('backups-admin', 'Backups', null, 'backups.index');
             }
-            if ($user->can('show-recipients-menu')) {
+            if ($user->can('Recipient.Show')) {
                 $children[] = $this->item('recipients', 'global.recipients', null, 'recipients.index');
             }
-            if ($user->can('show-recipient-parts-menu')) {
+            if ($user->can('RecipientPart.Show')) {
                 $children[] = $this->item('recipient-parts', 'global.recipient_parts', null, 'recipient-parts.index');
             }
-            if ($user->can('show-relations-menu')) {
+            if ($user->can('Relation.Show')) {
                 $children[] = $this->item('relations', 'global.relations', null, 'relations.index');
             }
-            if ($user->hasRole(['admin', 'super_admin']) || $user->can('show-units-menu')) {
+            if ($user->hasRole(['admin', 'super_admin']) || $user->can('Unit.Show')) {
                 $children[] = $this->item('units', 'global.units', null, 'units.index');
             }
-            if ($user->can('show-departments-menu')) {
+            if ($user->can('Department.Show')) {
                 $children[] = $this->item('departments', 'global.departments', null, 'departments.index');
             }
-            if ($user->can('show-sections-menu')) {
+            if ($user->can('Section.Show')) {
                 $children[] = $this->item('sections', 'global.sections', null, 'sections.index');
             }
             if (
-                $user->can('show-floors-menu')
-                || $user->can('show-rooms-menu')
-                || $user->can('show-beds-menu')
+                $user->can('Floor.Show')
+                || $user->can('Room.Show')
+                || $user->can('Bed.Show')
             ) {
                 $children[] = $this->item(
                     'facility-layout',
@@ -379,31 +380,31 @@ class SidebarMenuService
                 );
             }
             $children[] = $this->item('militery-types', 'global.militery_types', null, 'militery-types.index');
-            if ($user->can('show-add-icu-procedures-menu')) {
+            if ($user->can('Icu.Procedure-show')) {
                 $children[] = $this->item('procedure-types', 'global.procedure_types', null, 'procedure-types.index');
             }
-            if ($user->can('show-operation-types-menu')) {
+            if ($user->can('OperationType.Show')) {
                 $children[] = $this->item('operation-types', 'global.operation_types', null, 'operation-types.index');
             }
-            if ($user->can('show-medicine-usage-menu')) {
+            if ($user->can('MedicineUsageType.Show')) {
                 $children[] = $this->item('medicine-usage-types', 'global.medicine_usage_types', null, 'medicine-usage-types.index');
             }
-            if ($user->can('show-food-types-menu')) {
+            if ($user->can('FoodType.Show')) {
                 $children[] = $this->item('food-types', 'global.food_types', null, 'food-types.index');
             }
-            if ($user->can('show-disease-menu')) {
+            if ($user->can('Disease.Show')) {
                 $children[] = $this->item('diseases', 'global.diseases', null, 'diseases.index');
             }
-            if ($user->can('show-branches-menu')) {
+            if ($user->can('Branch.Show')) {
                 $children[] = $this->item('branches', 'global.branches', null, 'branches.index');
             }
-            if ($user->can('show-nurses-menu')) {
+            if ($user->can('Nurse.Show')) {
                 $children[] = $this->item('nurses', 'global.nurses', null, 'nurses.index');
             }
-            if ($user->can('show-vital-sign-types-menu')) {
+            if ($user->can('VitalSignType.Show')) {
                 $children[] = $this->item('vital-sign-types-settings', 'global.vital_sign_types', null, 'vital-sign-types.index');
             }
-            if ($user->can('show-test-types-menu')) {
+            if ($user->can('TestType.Show')) {
                 $children[] = $this->item('lab-types', 'global.lab_types', null, 'lab-types.index');
             }
             if ($user->hasRole('super_admin')) {
@@ -472,15 +473,15 @@ class SidebarMenuService
     private function canSeePrescriptionsMenu(User $user): bool
     {
         return $user->hasRole(['admin', 'super_admin'])
-            || $user->can('show-prescriptions-menu')
+            || $user->can('Prescription.Show')
             || $user->hasActivePharmacyRole(['manager', 'staff']);
     }
 
     private function canSeePharmacyStockMenu(User $user): bool
     {
         return $user->hasRole(['admin', 'super_admin'])
-            || $user->can('show-pharmacy-menu')
-            || $user->can('pharmacy.index')
+            || $user->can('Pharmacy.Show')
+            || $user->can('Pharmacy.Show')
             || $user->hasActivePharmacyRole(['manager', 'procurement', 'staff']);
     }
 

@@ -50,9 +50,9 @@ class DepartmentController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-departments',
-                'edit-departments',
-                'delete-departments',
+                'Department.Create',
+                'Department.Edit',
+                'Department.Delete',
             ),
             'urls' => [
                 'index' => route('departments.index'),

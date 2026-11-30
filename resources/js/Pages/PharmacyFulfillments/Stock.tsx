@@ -1,36 +1,37 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Button, Card, Label, TextInput } from 'flowbite-react';
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, router } from '@inertiajs/react';
+import { Badge, Button, TextInput } from 'flowbite-react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import InventoryShell from '../../Components/Inventory/InventoryShell';
+import { InventoryNavUrls } from '../../Components/Inventory/InventoryModuleNav';
 import SettingsEmptyState from '../../Components/Settings/SettingsEmptyState';
-import SettingsFilterActions from '../../Components/Settings/SettingsFilterActions';
-import SettingsPageHeader from '../../Components/Settings/SettingsPageHeader';
 import SettingsPagination from '../../Components/Settings/SettingsPagination';
-import DashboardLayout from '../../Components/Layout/DashboardLayout';
 import SearchableSelect from '../../Components/ui/SearchableSelect';
-import StatCard from '../../Components/ui/StatCard';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../Components/ui/Table';
 import { useTranslation } from '../../hooks/useTranslation';
 import { OptionItem, PaginatedResult } from '../../types/settings';
-import { buildPaginationSummary } from '../../utils/pagination';
-import { SETTINGS_INDEX_WIDTH } from '../../utils/settingsUi';
 
 interface StockItem {
+    id: number;
     medicine_id: number;
-    medicine_name: string;
+    medicine_name: string | null;
     pharmacy_id: number;
-    pharmacy_name: string;
-    income: number;
-    outcome: number;
-    stock: number;
-    purchase_price?: number;
-    sale_price?: number;
+    pharmacy_name: string | null;
+    batch_number: string;
+    qty_on_hand: number;
+    qty_sold: number;
+    packs: number;
+    units: number;
+    units_per_pack: number;
+    expiry_date: string | null;
+    unit_sale_price: number;
+    pack_price: number;
+    stock_status: 'in_stock' | 'low_stock' | 'out_of_stock' | string;
 }
 
 interface StockStats {
     total_items: number;
     total_stock: number;
-    total_income: number;
-    total_outcome: number;
+    total_batches: number;
     total_low_stock: number;
     total_out_of_stock: number;
 }
@@ -40,8 +41,7 @@ interface StockFilters {
     medicine_id: string;
     pharmacy_id: string;
     stock_status: string;
-    sort_by: string;
-    sort_order: string;
+    batch_number: string;
     per_page: string;
 }
 
@@ -50,17 +50,23 @@ const EMPTY_FILTERS: StockFilters = {
     medicine_id: '',
     pharmacy_id: '',
     stock_status: '',
-    sort_by: 'medicine',
-    sort_order: 'asc',
-    per_page: '15',
+    batch_number: '',
+    per_page: '20',
 };
+
+function statusBadge(status: string): { color: 'success' | 'warning' | 'failure' | 'gray'; labelKey: string } {
+    if (status === 'in_stock') return { color: 'success', labelKey: 'global.in_stock' };
+    if (status === 'low_stock') return { color: 'warning', labelKey: 'global.low_stock' };
+    if (status === 'out_of_stock') return { color: 'failure', labelKey: 'global.out_of_stock' };
+    return { color: 'gray', labelKey: 'global.status' };
+}
 
 export default function StockPharmacyFulfillments({
     stockItems,
     stockStats,
     filters: serverFilters,
     filterOptions,
-    userPharmacies,
+    inventoryNav,
     urls,
 }: {
     stockItems: PaginatedResult<StockItem>;
@@ -68,13 +74,14 @@ export default function StockPharmacyFulfillments({
     filters: StockFilters;
     filterOptions: { pharmacies: OptionItem[]; medicines: OptionItem[]; stockStatuses: string[] };
     userPharmacies?: OptionItem[];
-    urls: { index: string; requests: string; outcomes: string };
+    inventoryNav: InventoryNavUrls;
+    urls: { index: string; transfers: string; stocks: string; outcomes: string };
 }) {
     const { t } = useTranslation();
-    const [filters, setFilters] = useState(serverFilters);
+    const [filters, setFilters] = useState({ ...EMPTY_FILTERS, ...serverFilters });
     const [processing, setProcessing] = useState(false);
 
-    useEffect(() => setFilters(serverFilters), [serverFilters]);
+    useEffect(() => setFilters({ ...EMPTY_FILTERS, ...serverFilters }), [serverFilters]);
 
     const applyFilters = useCallback(
         (next: StockFilters) => {
@@ -93,194 +100,196 @@ export default function StockPharmacyFulfillments({
         [urls.index],
     );
 
-    const summaryLabel = buildPaginationSummary(stockItems.meta, t);
-    const pharmacySubtitle = useMemo(() => {
-        if (!userPharmacies?.length) return summaryLabel;
-        return userPharmacies.map((pharmacy) => pharmacy.name).join(', ');
-    }, [userPharmacies, summaryLabel]);
-
-    const statCards = [
-        {
-            title: t('global.total_stock'),
-            value: stockStats.total_stock,
-            subtitle: t('global.stock'),
-            iconClass: 'bx bx-box',
-            iconBgClass: 'bg-emerald-500',
-            borderClass: 'border-emerald-200 dark:border-emerald-800',
-            valueClass: 'text-emerald-700 dark:text-emerald-300',
-        },
-        {
-            title: t('global.income'),
-            value: stockStats.total_income,
-            subtitle: t('global.pharmacy_income'),
-            iconClass: 'bx bx-log-in',
-            iconBgClass: 'bg-green-500',
-            borderClass: 'border-green-200 dark:border-green-800',
-            valueClass: 'text-green-700 dark:text-green-300',
-        },
-        {
-            title: t('global.outcome'),
-            value: stockStats.total_outcome,
-            subtitle: t('global.pharmacy_outcome'),
-            iconClass: 'bx bx-log-out',
-            iconBgClass: 'bg-orange-500',
-            borderClass: 'border-orange-200 dark:border-orange-800',
-            valueClass: 'text-orange-700 dark:text-orange-300',
-        },
-        {
-            title: t('global.low_stock'),
-            value: stockStats.total_low_stock,
-            subtitle: t('global.total_low_stock'),
-            iconClass: 'bx bx-error',
-            iconBgClass: 'bg-amber-500',
-            borderClass: 'border-amber-200 dark:border-amber-800',
-            valueClass: 'text-amber-700 dark:text-amber-300',
-        },
-        {
-            title: t('global.out_of_stock'),
-            value: stockStats.total_out_of_stock,
-            subtitle: t('global.total_out_of_stock'),
-            iconClass: 'bx bx-x-circle',
-            iconBgClass: 'bg-red-500',
-            borderClass: 'border-red-200 dark:border-red-800',
-            valueClass: 'text-red-700 dark:text-red-300',
-        },
+    const stats = [
+        { label: t('global.medicine'), value: stockStats.total_items, icon: 'bx-capsule' },
+        { label: t('global.total_stock') || t('global.stock'), value: stockStats.total_stock, icon: 'bx-package' },
+        { label: t('global.batch_number'), value: stockStats.total_batches, icon: 'bx-barcode' },
+        { label: t('global.low_stock'), value: stockStats.total_low_stock, icon: 'bx-error' },
+        { label: t('global.out_of_stock'), value: stockStats.total_out_of_stock, icon: 'bx-x-circle' },
     ];
 
     return (
-        <DashboardLayout>
-            <Head title={t('global.pharmacy_stock')} />
-            <div className={`mx-auto ${SETTINGS_INDEX_WIDTH.wide}`}>
-                <Card className="shadow-sm">
-                    <SettingsPageHeader
-                        title={t('global.pharmacy_stock')}
-                        subtitle={pharmacySubtitle}
-                        icon="bx-box"
-                        accent="from-emerald-500 to-green-600"
-                        backHref={urls.requests}
-                        backLabel={t('global.back')}
-                        action={
-                            <Button color="light" as={Link} href={urls.outcomes}>
-                                <i className="bx bx-log-out me-2 text-lg" />
-                                {t('global.outcome_records')}
-                            </Button>
-                        }
-                    />
-
-                    <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                        {statCards.map((card) => (
-                            <StatCard key={card.title} {...card} />
-                        ))}
-                    </div>
-
-                    <form
-                        onSubmit={(event: FormEvent) => {
-                            event.preventDefault();
-                            applyFilters(filters);
-                        }}
-                        className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+        <InventoryShell
+            title={t('global.pharmacy_stock')}
+            active="stocks"
+            urls={inventoryNav}
+            action={
+                <div className="flex flex-wrap gap-1">
+                    <Link
+                        href={urls.transfers}
+                        className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-200"
                     >
-                        <div>
-                            <Label>{t('global.search')}</Label>
-                            <TextInput
-                                value={filters.search}
-                                onChange={(event) => setFilters({ ...filters, search: event.target.value })}
-                                placeholder={t('global.search')}
-                            />
+                        <i className="bx bx-transfer text-sm" />
+                        {t('global.transfer')}
+                    </Link>
+                    <Link
+                        href={urls.stocks}
+                        className="inline-flex items-center gap-1 rounded border border-gray-200 px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200"
+                    >
+                        <i className="bx bx-list-ul text-sm" />
+                        {t('global.stock')}
+                    </Link>
+                </div>
+            }
+        >
+            <div className="space-y-2">
+                <dl className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+                    {stats.map((stat) => (
+                        <div
+                            key={stat.label}
+                            className="flex items-center gap-2 rounded border border-gray-100 px-2 py-1.5 dark:border-gray-700"
+                        >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-teal-600 text-white">
+                                <i className={`bx ${stat.icon} text-sm`} />
+                            </span>
+                            <div className="min-w-0">
+                                <dt className="truncate text-[10px] text-gray-500">{stat.label}</dt>
+                                <dd className="text-sm font-bold text-gray-900 dark:text-white">
+                                    {stat.value.toLocaleString()}
+                                </dd>
+                            </div>
                         </div>
-                        <div>
-                            <Label>{t('global.medicine')}</Label>
-                            <SearchableSelect
-                                value={filters.medicine_id}
-                                onChange={(value) => setFilters({ ...filters, medicine_id: value })}
-                                options={[
-                                    { value: '', label: t('global.all') },
-                                    ...(filterOptions?.medicines ?? []).map((medicine) => ({
-                                        value: String(medicine.id),
-                                        label: medicine.name,
-                                    })),
-                                ]}
-                                placeholder={t('global.all')}
-                            />
-                        </div>
-                        <div>
-                            <Label>{t('global.pharmacy')}</Label>
-                            <SearchableSelect
-                                value={filters.pharmacy_id}
-                                onChange={(value) => setFilters({ ...filters, pharmacy_id: value })}
-                                options={[
-                                    { value: '', label: t('global.all') },
-                                    ...(filterOptions?.pharmacies ?? []).map((pharmacy) => ({
-                                        value: String(pharmacy.id),
-                                        label: pharmacy.name,
-                                    })),
-                                ]}
-                                placeholder={t('global.all')}
-                            />
-                        </div>
-                        <div>
-                            <Label>{t('global.stock_status')}</Label>
-                            <SearchableSelect
-                                value={filters.stock_status}
-                                onChange={(value) => setFilters({ ...filters, stock_status: value })}
-                                options={[
-                                    { value: '', label: t('global.all') },
-                                    ...(filterOptions?.stockStatuses ?? []).map((status) => ({
-                                        value: status,
-                                        label: t(`global.${status}`),
-                                    })),
-                                ]}
-                                placeholder={t('global.all')}
-                            />
-                        </div>
-                        <div className="xl:col-span-4">
-                            <SettingsFilterActions
-                                processing={processing}
-                                showClear
-                                onClear={() => {
-                                    const next = { ...EMPTY_FILTERS, per_page: filters.per_page };
-                                    setFilters(next);
-                                    applyFilters(next);
-                                }}
-                            />
-                        </div>
-                    </form>
+                    ))}
+                </dl>
 
-                    {stockItems.data.length > 0 ? (
-                        <Table>
-                            <TableHead>
-                                <TableRow variant="header">
-                                    <TableHeader>#</TableHeader>
-                                    <TableHeader>{t('global.medicine')}</TableHeader>
-                                    <TableHeader>{t('global.pharmacy')}</TableHeader>
-                                    <TableHeader>{t('global.income')}</TableHeader>
-                                    <TableHeader>{t('global.outcome')}</TableHeader>
-                                    <TableHeader>{t('global.stock')}</TableHeader>
-                                    <TableHeader>{t('global.purchase_price')}</TableHeader>
-                                    <TableHeader>{t('global.sale_price')}</TableHeader>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {stockItems.data.map((item, index) => (
-                                    <TableRow key={`${item.medicine_id}-${item.pharmacy_id}`}>
-                                        <TableCell>{(stockItems.meta.from ?? 1) + index}</TableCell>
-                                        <TableCell className="font-medium">{item.medicine_name}</TableCell>
-                                        <TableCell muted>{item.pharmacy_name}</TableCell>
-                                        <TableCell>{item.income}</TableCell>
-                                        <TableCell>{item.outcome}</TableCell>
-                                        <TableCell className="font-semibold">{item.stock}</TableCell>
-                                        <TableCell className="tabular-nums">{item.purchase_price ?? 0}</TableCell>
-                                        <TableCell className="tabular-nums">{item.sale_price ?? 0}</TableCell>
+                <form
+                    onSubmit={(event: FormEvent) => {
+                        event.preventDefault();
+                        applyFilters(filters);
+                    }}
+                    className="grid grid-cols-2 items-end gap-1.5 md:grid-cols-6"
+                >
+                    <TextInput
+                        sizing="sm"
+                        type="search"
+                        value={filters.search}
+                        onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                        placeholder={t('global.search')}
+                    />
+                    <SearchableSelect
+                        compact
+                        value={filters.pharmacy_id}
+                        onChange={(value) => setFilters({ ...filters, pharmacy_id: value })}
+                        options={[
+                            { value: '', label: t('global.pharmacy') },
+                            ...(filterOptions.pharmacies ?? []).map((pharmacy) => ({
+                                value: String(pharmacy.id),
+                                label: pharmacy.name,
+                            })),
+                        ]}
+                    />
+                    <SearchableSelect
+                        compact
+                        value={filters.medicine_id}
+                        onChange={(value) => setFilters({ ...filters, medicine_id: value })}
+                        options={[
+                            { value: '', label: t('global.medicine') },
+                            ...(filterOptions.medicines ?? []).map((medicine) => ({
+                                value: String(medicine.id),
+                                label: medicine.name,
+                            })),
+                        ]}
+                    />
+                    <SearchableSelect
+                        compact
+                        value={filters.stock_status}
+                        onChange={(value) => setFilters({ ...filters, stock_status: value })}
+                        options={[
+                            { value: '', label: t('global.status') },
+                            ...(filterOptions.stockStatuses ?? []).map((status) => ({
+                                value: status,
+                                label: t(`global.${status}`),
+                            })),
+                        ]}
+                    />
+                    <TextInput
+                        sizing="sm"
+                        value={filters.batch_number}
+                        onChange={(e) => setFilters({ ...filters, batch_number: e.target.value })}
+                        placeholder={t('global.batch_number')}
+                    />
+                    <div className="flex gap-1">
+                        <Button type="submit" size="xs" color="success" disabled={processing} className="h-8">
+                            <i className="bx bx-filter-alt me-1" />
+                            {t('global.filter') || t('global.apply_filters')}
+                        </Button>
+                        <Button
+                            type="button"
+                            size="xs"
+                            color="light"
+                            className="h-8"
+                            onClick={() => {
+                                const next = { ...EMPTY_FILTERS, per_page: filters.per_page };
+                                setFilters(next);
+                                applyFilters(next);
+                            }}
+                        >
+                            {t('global.clear') || t('global.clear_all')}
+                        </Button>
+                    </div>
+                </form>
+
+                {stockItems.data.length > 0 ? (
+                    <Table>
+                        <TableHead>
+                            <TableRow>
+                                <TableHeader>#</TableHeader>
+                                <TableHeader>{t('global.medicine')}</TableHeader>
+                                <TableHeader>{t('global.pharmacy')}</TableHeader>
+                                <TableHeader>{t('global.batch_number')}</TableHeader>
+                                <TableHeader>{t('global.on_hand') || t('global.quantity')}</TableHeader>
+                                <TableHeader>{t('global.expiry_date')}</TableHeader>
+                                <TableHeader>{t('global.unit_sale') || t('global.sale_price')}</TableHeader>
+                                <TableHeader>{t('global.status')}</TableHeader>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {stockItems.data.map((item, index) => {
+                                const badge = statusBadge(item.stock_status);
+                                return (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="py-1.5 text-xs text-gray-500">
+                                            {(stockItems.meta.from ?? 1) + index}
+                                        </TableCell>
+                                        <TableCell className="py-1.5 text-sm font-medium">
+                                            {item.medicine_name ?? '—'}
+                                        </TableCell>
+                                        <TableCell className="py-1.5 text-sm">
+                                            {item.pharmacy_name ?? '—'}
+                                        </TableCell>
+                                        <TableCell className="py-1.5 font-mono text-xs">
+                                            {item.batch_number}
+                                        </TableCell>
+                                        <TableCell className="py-1.5 text-sm">
+                                            <span className="font-semibold text-teal-700 dark:text-teal-300">
+                                                {item.qty_on_hand.toLocaleString()}
+                                            </span>
+                                            <span className="ms-1 text-xs text-gray-500">
+                                                ({item.packs}p + {item.units}u)
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="py-1.5 text-sm">
+                                            {item.expiry_date ?? '—'}
+                                        </TableCell>
+                                        <TableCell className="py-1.5 text-sm tabular-nums">
+                                            {Number(item.unit_sale_price).toLocaleString()}
+                                        </TableCell>
+                                        <TableCell className="py-1.5">
+                                            <Badge color={badge.color} size="xs">
+                                                {t(badge.labelKey)}
+                                            </Badge>
+                                        </TableCell>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    ) : (
-                        <SettingsEmptyState message={t('global.no_pharmacy_stock_found')} />
-                    )}
-                    <SettingsPagination links={stockItems.links} />
-                </Card>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                ) : (
+                    <SettingsEmptyState message={t('global.no_stock_yet') || t('global.no_results_found')} />
+                )}
+
+                <SettingsPagination links={stockItems.links} />
             </div>
-        </DashboardLayout>
+        </InventoryShell>
     );
 }

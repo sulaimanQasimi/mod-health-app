@@ -32,9 +32,7 @@ class TestNursingAssessmentPermissions extends Command
         $this->newLine();
 
         // Test permissions creation
-        $permissions = Permission::where('name', 'like', '%nursing_assessment%')
-            ->orWhere('name', 'like', '%nursing-assessments%')
-            ->get();
+        $permissions = Permission::where('name', 'like', 'NursingAssessment%')->get();
 
         $this->info('Found ' . $permissions->count() . ' nursing assessment permissions:');
         foreach ($permissions as $permission) {
@@ -55,8 +53,7 @@ class TestNursingAssessmentPermissions extends Command
         
         foreach ($roles as $role) {
             $rolePermissions = $role->permissions()
-                ->where('name', 'like', '%nursing_assessment%')
-                ->orWhere('name', 'like', '%nursing-assessments%')
+                ->where('name', 'like', 'NursingAssessment%')
                 ->get();
             
             $this->info($role->name . ' (' . $role->id . ') has ' . $rolePermissions->count() . ' nursing assessment permissions:');

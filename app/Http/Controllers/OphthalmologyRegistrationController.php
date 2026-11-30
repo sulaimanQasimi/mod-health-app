@@ -109,7 +109,7 @@ class OphthalmologyRegistrationController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name']),
             'permissions' => [
-                'delete' => $request->user()->can('delete-ophthalmology-registrations'),
+                'delete' => $request->user()->can('OphthalmologyRegistration.Delete'),
             ],
             'urls' => [
                 'current' => route('ophthalmology-registrations.index'),
@@ -184,11 +184,11 @@ class OphthalmologyRegistrationController extends Controller
             ],
             'permissions' => [
                 'edit' => ! $ophthalmologyRegistration->appointment?->is_completed
-                    && $request->user()->can('edit-ophthalmology-registrations'),
+                    && $request->user()->can('OphthalmologyRegistration.Edit'),
                 'changeStatus' => ! $ophthalmologyRegistration->appointment?->is_completed
-                    && $request->user()->can('change-ophthalmology-status'),
+                    && $request->user()->can('OphthalmologyRegistration.Change-status'),
                 'uploadImages' => ! $ophthalmologyRegistration->appointment?->is_completed
-                    && $request->user()->can('upload-ophthalmology-images'),
+                    && $request->user()->can('OphthalmologyRegistration.Upload-images'),
             ],
             'urls' => [
                 'update' => route('ophthalmology-registrations.update', $ophthalmologyRegistration),
@@ -281,16 +281,16 @@ class OphthalmologyRegistrationController extends Controller
             'notes',
         ];
         if (collect($clinicalFields)->contains(fn (string $field) => $request->has($field))) {
-            abort_unless($request->user()->can('edit-ophthalmology-registrations'), 403);
+            abort_unless($request->user()->can('OphthalmologyRegistration.Edit'), 403);
         }
         if ($request->has('status')) {
-            abort_unless($request->user()->can('change-ophthalmology-status'), 403);
+            abort_unless($request->user()->can('OphthalmologyRegistration.Change-status'), 403);
         }
         if ($request->hasFile('fundus_image')
             || $request->hasFile('attachment_files')
             || $request->boolean('remove_fundus_image')
             || $request->filled('remove_attachment_paths')) {
-            abort_unless($request->user()->can('upload-ophthalmology-images'), 403);
+            abort_unless($request->user()->can('OphthalmologyRegistration.Upload-images'), 403);
         }
 
         if (($validated['status'] ?? null) === 'completed'
@@ -384,7 +384,7 @@ class OphthalmologyRegistrationController extends Controller
     public function destroy(Request $request, OphthalmologyRegistration $ophthalmologyRegistration): RedirectResponse
     {
         $this->authorizeRegistrationAccess($request, $ophthalmologyRegistration);
-        abort_unless($request->user()->can('delete-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Delete'), 403);
 
         $ophthalmologyRegistration->delete();
 
@@ -454,7 +454,7 @@ class OphthalmologyRegistrationController extends Controller
 
     private function authorizeAccess(Request $request): void
     {
-        abort_unless($request->user()->can('access-ophthalmology-registrations'), 403);
+        abort_unless($request->user()->can('OphthalmologyRegistration.Access'), 403);
     }
 
     private function authorizeRegistrationAccess(

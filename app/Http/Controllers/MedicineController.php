@@ -73,9 +73,9 @@ class MedicineController extends Controller
             ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-medicines',
-                'edit-medicines',
-                'delete-medicines',
+                'Medicine.Create',
+                'Medicine.Edit',
+                'Medicine.Delete',
             ),
             'inventoryNav' => InventoryNav::urls(),
             'medicineNav' => MedicineNav::urls(),

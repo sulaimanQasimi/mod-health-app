@@ -42,8 +42,8 @@ class RecipientController extends Controller
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'permissions' => $this->settingsPermissions(
                 $request->user(),
-                'create-recipients',
-                'edit-recipients',
+                'Recipient.Create',
+                'Recipient.Edit',
             ),
             'urls' => [
                 'index' => route('recipients.index'),

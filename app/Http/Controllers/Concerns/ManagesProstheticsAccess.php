@@ -10,7 +10,7 @@ trait ManagesProstheticsAccess
 {
     protected function authorizeProstheticsMenu(): void
     {
-        abort_unless(auth()->user()?->can('show-prosthetics-menu'), 403);
+        abort_unless(auth()->user()?->can('Prosthetics.Show'), 403);
     }
 
     protected function userBranchId(): ?int
@@ -87,11 +87,11 @@ trait ManagesProstheticsAccess
 
     protected function canManageCatalog(): bool
     {
-        return auth()->user()?->can('manage-prosthetics-catalog') ?? false;
+        return auth()->user()?->can('Prosthetics.Manage-catalog') ?? false;
     }
 
     protected function canManageStock(): bool
     {
-        return auth()->user()?->can('manage-prosthetics-stock') ?? false;
+        return auth()->user()?->can('Prosthetics.Manage-stock') ?? false;
     }
 }

@@ -114,8 +114,8 @@ class BloodUnitController extends Controller
                 'statuses' => ['available', 'reserved', 'issued', 'quarantine', 'discarded', 'expired'],
             ],
             'permissions' => [
-                'canCreate' => $request->user()->can('receive-blood-units')
-                    || $request->user()->can('manage-blood-inventory'),
+                'canCreate' => $request->user()->can('BloodBank.Receive')
+                    || $request->user()->can('BloodBank.Manage-inventory'),
             ],
             'urls' => [
                 'current' => route('blood-banks.inventory'),
@@ -180,7 +180,7 @@ class BloodUnitController extends Controller
                 'testResults' => BloodUnitTest::RESULT_VALUES,
             ],
             'permissions' => [
-                'manage' => $user->can('receive-blood-units') || $user->can('manage-blood-inventory'),
+                'manage' => $user->can('BloodBank.Receive') || $user->can('BloodBank.Manage-inventory'),
                 'canQuarantine' => in_array($bloodUnit->status, ['available', 'quarantine'], true),
                 'canDiscard' => in_array($bloodUnit->status, ['available', 'quarantine'], true),
                 'canReleaseAfterTests' => ($bloodUnit->test?->overall_status ?? 'pending') === 'passed'
@@ -317,7 +317,7 @@ class BloodUnitController extends Controller
     {
         $user = request()->user();
         abort_unless(
-            $user?->can('receive-blood-units') || $user?->can('manage-blood-inventory'),
+            $user?->can('BloodBank.Receive') || $user?->can('BloodBank.Manage-inventory'),
             403,
         );
     }

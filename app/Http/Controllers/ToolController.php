@@ -22,7 +22,7 @@ class ToolController extends Controller
 
     public function index(Request $request): Response
     {
-        $this->authorizeDepotPermission('depot.view');
+        $this->authorizeDepotPermission('Depot.Show');
 
         $query = Tool::query()->with('unit:id,name');
 
@@ -65,7 +65,7 @@ class ToolController extends Controller
 
     public function create(): Response
     {
-        $this->authorizeDepotPermission('depot.create');
+        $this->authorizeDepotPermission('Depot.Create');
 
         return Inertia::render('Tools/Create', [
             'units' => $this->unitOptions(),
@@ -77,7 +77,7 @@ class ToolController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.create');
+        $this->authorizeDepotPermission('Depot.Create');
 
         Tool::create($this->validateTool($request));
 
@@ -88,7 +88,7 @@ class ToolController extends Controller
 
     public function edit(Tool $tool): Response
     {
-        $this->authorizeDepotPermission('depot.update');
+        $this->authorizeDepotPermission('Depot.Edit');
 
         return Inertia::render('Tools/Edit', [
             'tool' => [
@@ -108,7 +108,7 @@ class ToolController extends Controller
 
     public function update(Request $request, Tool $tool): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.update');
+        $this->authorizeDepotPermission('Depot.Edit');
 
         $tool->update($this->validateTool($request, $tool));
 
@@ -119,7 +119,7 @@ class ToolController extends Controller
 
     public function destroy(Tool $tool): RedirectResponse
     {
-        $this->authorizeDepotPermission('depot.delete');
+        $this->authorizeDepotPermission('Depot.Delete');
 
         $tool->delete();
 

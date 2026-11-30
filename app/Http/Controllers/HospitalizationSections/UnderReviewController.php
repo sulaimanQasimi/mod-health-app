@@ -150,7 +150,7 @@ class UnderReviewController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless(request()->user()->can('delete-under-reviews'), 403);
+        abort_unless(request()->user()->can('UnderReview.Delete'), 403);
         abort_unless((int) $underReview->hospitalization_id === (int) $hospitalization->id, 404);
         abort_unless($underReview->userCanView(request()->user()), 404);
 
@@ -180,15 +180,15 @@ class UnderReviewController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('patient-under-review') ?? false)
-            || ($user?->can('show-under-review-menu') ?? false);
+        return ($user?->can('UnderReview.Show') ?? false)
+            || ($user?->can('UnderReview.Show') ?? false);
     }
 
     private function canCreate($user, Hospitalization $hospitalization): bool
     {
         return ! (bool) $hospitalization->is_discharged
             && (bool) $hospitalization->appointment_id
-            && ($user?->can('patient-under-review') ?? false);
+            && ($user?->can('UnderReview.Show') ?? false);
     }
 
     /**
@@ -199,8 +199,8 @@ class UnderReviewController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $this->canCreate($user, $hospitalization),
-            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('edit-under-reviews') ?? false),
-            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('delete-under-reviews') ?? false),
+            'edit' => ! (bool) $hospitalization->is_discharged && ($user?->can('UnderReview.Edit') ?? false),
+            'delete' => ! (bool) $hospitalization->is_discharged && ($user?->can('UnderReview.Delete') ?? false),
         ];
     }
 }

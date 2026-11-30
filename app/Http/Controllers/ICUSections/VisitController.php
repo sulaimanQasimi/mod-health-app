@@ -102,7 +102,7 @@ class VisitController extends Controller
     public function update(Request $request, ICU $icu, Visit $visit): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless($request->user()->can('edit-icus'), 403);
+        abort_unless($request->user()->can('Icu.Edit'), 403);
         abort_unless((int) $visit->i_c_u_id === (int) $icu->id, 404);
 
         $validated = $request->validate($this->validationRules());
@@ -115,7 +115,7 @@ class VisitController extends Controller
     public function destroy(ICU $icu, Visit $visit): JsonResponse
     {
         $this->ensureAccessible($icu);
-        abort_unless(request()->user()->can('delete-icus'), 403);
+        abort_unless(request()->user()->can('Icu.Delete'), 403);
         abort_unless((int) $visit->i_c_u_id === (int) $icu->id, 404);
 
         $visit->delete();
@@ -125,12 +125,12 @@ class VisitController extends Controller
 
     private function ensureAccessible(ICU $icu): void
     {
-        abort_unless(request()->user()?->can('show-icu-menu'), 403);
+        abort_unless(request()->user()?->can('Icu.Show'), 403);
     }
 
     private function canView($user): bool
     {
-        return $user?->can('show-icu-menu') ?? false;
+        return $user?->can('Icu.Show') ?? false;
     }
 
     /**
@@ -143,8 +143,8 @@ class VisitController extends Controller
         return [
             'view' => $this->canView($user),
             'create' => $isActive,
-            'edit' => $user->can('edit-icus'),
-            'delete' => $user->can('delete-icus'),
+            'edit' => $user->can('Icu.Edit'),
+            'delete' => $user->can('Icu.Delete'),
         ];
     }
 

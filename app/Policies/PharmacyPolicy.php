@@ -10,37 +10,36 @@ class PharmacyPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.index')
-            || $user->hasPermissionTo('show-pharmacy-menu');
+            || $user->hasPermissionTo('Pharmacy.Show');
     }
 
     public function view(User $user, Pharmacy $pharmacy): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.show');
+            || $user->hasPermissionTo('Pharmacy.Show');
     }
 
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.create');
+            || $user->hasPermissionTo('Pharmacy.Create');
     }
 
     public function update(User $user, Pharmacy $pharmacy): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.edit');
+            || $user->hasPermissionTo('Pharmacy.Edit');
     }
 
     public function delete(User $user, Pharmacy $pharmacy): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.delete');
+            || $user->hasPermissionTo('Pharmacy.Delete');
     }
 
     public function manageUsers(User $user, Pharmacy $pharmacy): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('pharmacy.manage_users');
+            || $user->hasPermissionTo('Pharmacy.Manage-users');
     }
 }

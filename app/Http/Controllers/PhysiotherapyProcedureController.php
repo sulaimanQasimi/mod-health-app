@@ -50,7 +50,7 @@ class PhysiotherapyProcedureController extends Controller
 
         $user = $request->user();
         $formOptions = null;
-        if ($user->can('edit-physiotherapy-procedures')) {
+        if ($user->can('PhysiotherapyProcedure.Edit')) {
             $formOptions = [
                 'physiotherapy_types' => PhysiotherapyType::query()->orderBy('name')->get(['id', 'name']),
                 'physiotherapists' => $this->physiotherapistDoctorsForFilters()->map(fn (Doctor $doctor) => [

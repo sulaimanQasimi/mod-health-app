@@ -401,8 +401,8 @@ class BloodBankController extends Controller
                 'approve' => $bloodBank->status === 'new',
                 'reject' => $bloodBank->status !== 'delivered' && $bloodBank->status !== 'rejected',
                 'deliver' => $bloodBank->status === 'approved',
-                'manageCrossmatch' => $user->can('receive-blood-units') || $user->can('manage-blood-inventory'),
-                'manageInventory' => $user->can('manage-blood-inventory'),
+                'manageCrossmatch' => $user->can('BloodBank.Receive') || $user->can('BloodBank.Manage-inventory'),
+                'manageInventory' => $user->can('BloodBank.Manage-inventory'),
             ],
             'urls' => [
                 'back' => $this->backUrlForBloodRequest($bloodBank),

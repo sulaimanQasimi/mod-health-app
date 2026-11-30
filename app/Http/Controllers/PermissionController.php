@@ -45,8 +45,8 @@ class PermissionController extends Controller
             'permissions' => [
                 ...$this->settingsPermissions(
                     $request->user(),
-                    'create-permissions',
-                    'edit-permissions',
+                    'Permission.Create',
+                    'Permission.Edit',
                 ),
                 'delete' => false,
             ],
@@ -166,7 +166,7 @@ class PermissionController extends Controller
     {
         abort_unless(
             $request->user()?->hasRole(['super_admin', 'admin'])
-                || $request->user()?->hasPermissionTo('show-permissions-menu'),
+                || $request->user()?->hasPermissionTo('Permission.Show'),
             403,
         );
     }
@@ -175,7 +175,7 @@ class PermissionController extends Controller
     {
         abort_unless(
             $request->user()?->hasRole(['super_admin', 'admin'])
-                || $request->user()?->hasPermissionTo('create-permissions'),
+                || $request->user()?->hasPermissionTo('Permission.Create'),
             403,
         );
     }
@@ -184,7 +184,7 @@ class PermissionController extends Controller
     {
         abort_unless(
             $request->user()?->hasRole(['super_admin', 'admin'])
-                || $request->user()?->hasPermissionTo('edit-permissions'),
+                || $request->user()?->hasPermissionTo('Permission.Edit'),
             403,
         );
     }

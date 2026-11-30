@@ -127,7 +127,7 @@ class IcuController extends Controller
     {
         $this->ensureAccessible($hospitalization);
         abort_if((bool) $hospitalization->is_discharged, 403);
-        abort_unless(request()->user()->can('delete-icus'), 403);
+        abort_unless(request()->user()->can('Icu.Delete'), 403);
         abort_unless((int) $icu->hospitalization_id === (int) $hospitalization->id, 404);
 
         $icu->delete();
@@ -142,14 +142,14 @@ class IcuController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('refer-to-icu') ?? false)
-            || ($user?->can('edit-icus') ?? false)
-            || ($user?->can('delete-icus') ?? false);
+        return ($user?->can('Appointment.Refer-to-icu') ?? false)
+            || ($user?->can('Icu.Edit') ?? false)
+            || ($user?->can('Icu.Delete') ?? false);
     }
 
     private function canCreate($user, Hospitalization $hospitalization): bool
     {
-        return ! (bool) $hospitalization->is_discharged && ($user?->can('refer-to-icu') ?? false);
+        return ! (bool) $hospitalization->is_discharged && ($user?->can('Appointment.Refer-to-icu') ?? false);
     }
 
     /**

@@ -34,11 +34,11 @@ class CategoryPolicy
 
     private function canManageLabTypes(User $user): bool
     {
-        return $user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests');
+        return $user->hasRole(['super_admin', 'admin']) || $user->can('Lab.Manage-tests');
     }
 
     private function canAccessLabTypes(User $user): bool
     {
-        return $this->canManageLabTypes($user) || $user->can('register-patient-tests');
+        return $this->canManageLabTypes($user) || $user->can('Lab.Register-tests');
     }
 }

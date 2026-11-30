@@ -311,11 +311,11 @@ class PharmacyController extends Controller
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
 
         return [
-            'view' => $isAdmin || $user->hasPermissionTo('pharmacy.show'),
-            'create' => $isAdmin || $user->hasPermissionTo('pharmacy.create'),
-            'edit' => $isAdmin || $user->hasPermissionTo('pharmacy.edit'),
-            'delete' => $isAdmin || $user->hasPermissionTo('pharmacy.delete'),
-            'manage_users' => $isAdmin || $user->hasPermissionTo('pharmacy.manage_users'),
+            'view' => $isAdmin || $user->hasPermissionTo('Pharmacy.Show'),
+            'create' => $isAdmin || $user->hasPermissionTo('Pharmacy.Create'),
+            'edit' => $isAdmin || $user->hasPermissionTo('Pharmacy.Edit'),
+            'delete' => $isAdmin || $user->hasPermissionTo('Pharmacy.Delete'),
+            'manage_users' => $isAdmin || $user->hasPermissionTo('Pharmacy.Manage-users'),
         ];
     }
 

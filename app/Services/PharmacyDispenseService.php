@@ -11,6 +11,7 @@ use App\Models\Pharmacy;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\SaleItem;
+use App\Models\Stock;
 use App\Support\PackQuantity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -24,58 +25,89 @@ class PharmacyDispenseService
     ) {
     }
 
-    public function deliverItem(PrescriptionItem $item, bool $delivered = true, ?int $packs = null, ?int $units = null): PrescriptionItem
-    {
-        $item->loadMissing([
-            'prescription.appointment',
-            'prescription.patient',
-            'prescription.pharmacy',
-            'selectedAlternative.medicine:id,name,units_per_pack,unit_id',
-            'medicine:id,name,units_per_pack,unit_id',
-            'saleItems',
-            'batchAllocations',
-        ]);
-
+    public function deliverItem(
+        PrescriptionItem $item,
+        bool $delivered = true,
+        ?int $packs = null,
+        ?int $units = null,
+        ?string $batchNumber = null,
+    ): PrescriptionItem {
         if (! $delivered) {
+            $item->loadMissing('saleItems');
+            if ($item->saleItems->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'is_delivered' => __('global.cannot_undeliver_dispensed_item'),
+                ]);
+            }
+
             return tap($item)->update(['is_delivered' => false]);
         }
 
-        if ($item->is_delivered || $item->saleItems->isNotEmpty()) {
-            if (! $item->is_delivered) {
-                $item->update(['is_delivered' => true]);
+        return DB::transaction(function () use ($item, $packs, $units, $batchNumber) {
+            /** @var PrescriptionItem $locked */
+            $locked = PrescriptionItem::query()
+                ->whereKey($item->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $locked->load([
+                'prescription.appointment',
+                'prescription.patient',
+                'prescription.pharmacy',
+                'selectedAlternative.medicine:id,name,units_per_pack,unit_id',
+                'medicine:id,name,units_per_pack,unit_id',
+                'saleItems',
+            ]);
+
+            if ($locked->is_delivered || $locked->saleItems->isNotEmpty()) {
+                if (! $locked->is_delivered) {
+                    $locked->update(['is_delivered' => true]);
+                }
+
+                return $locked->fresh(['saleItems.stock', 'medicine']);
             }
 
-            return $item->fresh(['saleItems.stock', 'medicine']);
-        }
-
-        return DB::transaction(function () use ($item, $packs, $units) {
-            $prescription = $item->prescription;
+            $prescription = $locked->prescription;
             $pharmacy = $this->resolvePharmacy($prescription);
-            $medicine = $this->resolveMedicine($item);
+            $medicine = $this->resolveMedicine($locked);
             $unitsPerPack = $medicine->unitsPerPack();
 
-            // Sales packs default to 1 when not provided.
-            $linePacks = $packs ?? 1;
-            $lineUnits = $units ?? 0;
+            $batches = $this->stocks->batchesForLocation(
+                Stock::LOCATION_PHARMACY,
+                (int) $pharmacy->id,
+                (int) $medicine->id
+            );
+
+            $resolvedBatch = $this->resolveBatchNumber($batches, $batchNumber);
 
             if ($packs === null && $units === null) {
-                $requestedUnits = $this->resolveQuantity($item);
+                $requestedUnits = $this->resolveQuantity($locked);
                 $split = PackQuantity::fromUnits($requestedUnits, $unitsPerPack);
-                // Prefer packs=1 default when prescription amount is empty/1 unit and pack size is 1.
-                if ($requestedUnits <= 1) {
-                    $linePacks = 1;
-                    $lineUnits = 0;
-                } else {
-                    $linePacks = $split['packs'];
-                    $lineUnits = $split['units'];
-                    if ($linePacks < 1 && $lineUnits < 1) {
-                        $linePacks = 1;
-                        $lineUnits = 0;
-                    }
+                $linePacks = $split['packs'];
+                $lineUnits = $split['units'];
+                if ($linePacks < 1 && $lineUnits < 1) {
+                    $linePacks = 0;
+                    $lineUnits = max(1, $requestedUnits);
                 }
+                $qtyUnits = $requestedUnits;
+            } else {
+                $linePacks = $packs ?? 0;
+                $lineUnits = $units ?? 0;
+                $qtyUnits = PackQuantity::toUnits($linePacks, $lineUnits, $unitsPerPack);
             }
 
-            $qtyUnits = PackQuantity::toUnits($linePacks, $lineUnits, $unitsPerPack);
+            if ($resolvedBatch !== null) {
+                $batchQty = collect($batches)
+                    ->firstWhere('batch_number', $resolvedBatch)['qty_on_hand'] ?? 0;
+                if ((int) $batchQty < $qtyUnits) {
+                    throw ValidationException::withMessages([
+                        'batch_number' => __('global.prescription_insufficient_pharmacy_stock', [
+                            'available' => (int) $batchQty,
+                            'requested' => $qtyUnits,
+                        ]),
+                    ]);
+                }
+            }
 
             $soldLots = $this->stocks->sellFromPharmacy(
                 $pharmacy,
@@ -83,8 +115,8 @@ class PharmacyDispenseService
                 $qtyUnits,
                 $linePacks,
                 $lineUnits,
-                null,
-                $item
+                $resolvedBatch,
+                $locked
             );
 
             $invoiceable = $this->resolveInvoiceable($prescription);
@@ -93,11 +125,11 @@ class PharmacyDispenseService
                 'branch_id' => (int) ($prescription->branch_id ?? $invoiceable->getAttribute('branch_id')),
             ]);
 
-            $medicineName = $medicine->name ?? '#'.$item->id;
+            $medicineName = $medicine->name ?? '#'.$locked->id;
 
             foreach ($soldLots as $lot) {
                 $saleItem = SaleItem::query()->create([
-                    'prescription_item_id' => $item->id,
+                    'prescription_item_id' => $locked->id,
                     'stock_id' => $lot['stock']->id,
                     'medicine_id' => $medicine->id,
                     'batch_number' => $lot['batch_number'],
@@ -116,44 +148,84 @@ class PharmacyDispenseService
                     localize('global.pharmacy_medicine').' — '.$medicineName.' ('.$lot['batch_number'].')',
                     (float) $lot['unit_sale_price'],
                     (int) $lot['qty_units'],
-                    $item,
+                    $locked,
                     InvoiceItem::TYPE_PHARMACY_MEDICINE
                 );
 
                 $saleItem->forceFill(['invoice_item_id' => $invoiceItem->id])->save();
             }
 
-            $item->update(['is_delivered' => true]);
+            $locked->update(['is_delivered' => true]);
 
-            return $item->fresh(['saleItems.stock', 'medicine']);
+            return $locked->fresh(['saleItems.stock', 'medicine']);
         });
     }
 
-    public function deliverAll(Prescription $prescription): Prescription
+    /**
+     * @param  array<int, string|null>  $batchByItemId  prescription_item_id => batch_number
+     */
+    public function deliverAll(Prescription $prescription, array $batchByItemId = []): Prescription
     {
-        $prescription->load([
-            'prescriptionItems.selectedAlternative.medicine:id,name,units_per_pack,unit_id',
-            'prescriptionItems.medicine:id,name,units_per_pack,unit_id',
-            'prescriptionItems.saleItems',
-            'appointment',
-            'pharmacy',
-        ]);
+        return DB::transaction(function () use ($prescription, $batchByItemId) {
+            $prescription->load([
+                'prescriptionItems.selectedAlternative.medicine:id,name,units_per_pack,unit_id',
+                'prescriptionItems.medicine:id,name,units_per_pack,unit_id',
+                'prescriptionItems.saleItems',
+                'appointment',
+                'pharmacy',
+            ]);
 
-        foreach ($prescription->prescriptionItems as $item) {
-            if ($item->selectedAlternative) {
-                if ($item->selectedAlternative->is_delivered != '1') {
-                    $this->deliverItem($item, true);
-                    $item->selectedAlternative->update(['is_delivered' => '1']);
+            foreach ($prescription->prescriptionItems as $item) {
+                $batchNumber = $batchByItemId[(int) $item->id] ?? null;
+
+                if ($item->selectedAlternative) {
+                    if ($item->selectedAlternative->is_delivered != '1') {
+                        $this->deliverItem($item, true, null, null, $batchNumber);
+                        $item->selectedAlternative->update(['is_delivered' => '1']);
+                    }
+                    continue;
                 }
-                continue;
+
+                if (! $item->is_delivered) {
+                    $this->deliverItem($item, true, null, null, $batchNumber);
+                }
             }
 
-            if (! $item->is_delivered) {
-                $this->deliverItem($item, true);
+            return $prescription->fresh(['prescriptionItems.saleItems']);
+        });
+    }
+
+    /**
+     * @param  list<array{batch_number: string, qty_on_hand: int, expiry_date: ?string, units_per_pack: int}>  $batches
+     */
+    private function resolveBatchNumber(array $batches, ?string $batchNumber): ?string
+    {
+        if (count($batches) > 1) {
+            $normalized = trim((string) $batchNumber);
+            if ($normalized === '') {
+                throw ValidationException::withMessages([
+                    'batch_number' => __('global.batch_selection_required'),
+                ]);
             }
+
+            $exists = collect($batches)->contains(
+                fn (array $batch) => (string) $batch['batch_number'] === $normalized
+            );
+
+            if (! $exists) {
+                throw ValidationException::withMessages([
+                    'batch_number' => __('global.batch_selection_required'),
+                ]);
+            }
+
+            return $normalized;
         }
 
-        return $prescription->fresh(['prescriptionItems.saleItems']);
+        if (count($batches) === 1) {
+            return (string) $batches[0]['batch_number'];
+        }
+
+        return $batchNumber !== null && trim($batchNumber) !== '' ? trim($batchNumber) : null;
     }
 
     private function resolveMedicine(PrescriptionItem $item): Medicine
@@ -188,8 +260,12 @@ class PharmacyDispenseService
 
     private function resolveQuantity(PrescriptionItem $item): int
     {
-        $raw = preg_replace('/[^0-9]/', '', (string) ($item->amount ?? ''));
-        $qty = (int) $raw;
+        $rawAmount = (string) ($item->selectedAlternative?->amount ?? $item->amount ?? '');
+        if (preg_match('/\d+/', $rawAmount, $matches) !== 1) {
+            return 1;
+        }
+
+        $qty = (int) $matches[0];
 
         return $qty > 0 ? $qty : 1;
     }

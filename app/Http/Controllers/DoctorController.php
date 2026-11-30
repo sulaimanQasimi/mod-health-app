@@ -448,11 +448,11 @@ class DoctorController extends Controller
         return [
             'create' => $user->can('create', Doctor::class),
             'edit' => $user->hasRole(['super_admin', 'admin', 'hr'])
-                || $user->hasPermissionTo('edit-doctors'),
+                || $user->hasPermissionTo('Doctor.Edit'),
             'delete' => $user->hasRole(['super_admin', 'admin', 'hr'])
-                || $user->hasPermissionTo('delete-doctors'),
+                || $user->hasPermissionTo('Doctor.Delete'),
             'toggleStatus' => $user->hasRole(['super_admin', 'admin', 'hr'])
-                || $user->hasPermissionTo('edit-doctors'),
+                || $user->hasPermissionTo('Doctor.Edit'),
         ];
     }
 }

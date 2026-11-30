@@ -41,16 +41,16 @@ class IcuController extends Controller
 
         return $this->sectionIndexResponse($items, $appointment, [
             'view' => true,
-            'create' => $this->canMutateAppointment($appointment) && $user->can('refer-to-icu'),
-            'edit' => $this->canMutateAppointment($appointment) && $user->can('edit-icus'),
-            'delete' => $this->canMutateAppointment($appointment) && $user->can('delete-icus'),
+            'create' => $this->canMutateAppointment($appointment) && $user->can('Appointment.Refer-to-icu'),
+            'edit' => $this->canMutateAppointment($appointment) && $user->can('Icu.Edit'),
+            'delete' => $this->canMutateAppointment($appointment) && $user->can('Icu.Delete'),
         ]);
     }
 
     public function meta(Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($this->canMutateAppointment($appointment) && request()->user()->can('refer-to-icu'), 403);
+        abort_unless($this->canMutateAppointment($appointment) && request()->user()->can('Appointment.Refer-to-icu'), 403);
 
         $appointment->loadMissing('patient:id,name');
         $branchId = $appointment->branch_id ?? request()->user()->branch_id;
@@ -70,7 +70,7 @@ class IcuController extends Controller
     public function store(Request $request, Appointment $appointment): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('refer-to-icu'), 403);
+        abort_unless($this->canMutateAppointment($appointment) && $request->user()->can('Appointment.Refer-to-icu'), 403);
 
         $validated = $request->validate([
             'description' => 'required|string|max:2000',
@@ -102,7 +102,7 @@ class IcuController extends Controller
     public function destroy(Appointment $appointment, ICU $icu): JsonResponse
     {
         $this->authorizeAppointmentView($appointment);
-        abort_unless(request()->user()->can('delete-icus'), 403);
+        abort_unless(request()->user()->can('Icu.Delete'), 403);
         $this->assertAppointmentMutable($appointment);
         abort_unless((int) $icu->appointment_id === (int) $appointment->id, 404);
         $icu->delete();
@@ -112,9 +112,9 @@ class IcuController extends Controller
 
     private function canView($user): bool
     {
-        return ($user?->can('refer-to-icu') ?? false)
-            || ($user?->can('edit-icus') ?? false)
-            || ($user?->can('delete-icus') ?? false);
+        return ($user?->can('Appointment.Refer-to-icu') ?? false)
+            || ($user?->can('Icu.Edit') ?? false)
+            || ($user?->can('Icu.Delete') ?? false);
     }
 
     /**

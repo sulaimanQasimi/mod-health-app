@@ -372,11 +372,11 @@ class UserController extends Controller
         return [
             'create' => $user->can('create', User::class),
             'edit' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-users'),
+                || $user->hasPermissionTo('User.Edit'),
             'toggleStatus' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('deactivate-users'),
+                || $user->hasPermissionTo('User.Deactivate'),
             'resetPassword' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-users'),
+                || $user->hasPermissionTo('User.Edit'),
         ];
     }
 }

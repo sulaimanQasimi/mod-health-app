@@ -1,12 +1,15 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Alert, Button, Card, Label, Modal, ModalBody, ModalFooter, ModalHeader, Spinner, TextInput } from 'flowbite-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import AlternativesModal from '../../Components/Prescriptions/AlternativesModal';
+import DeliverItemModal from '../../Components/Prescriptions/DeliverItemModal';
+import MarkAllDeliverModal from '../../Components/Prescriptions/MarkAllDeliverModal';
 import PrescriptionItemsTable from '../../Components/Prescriptions/PrescriptionItemsTable';
 import PrescriptionShowStats from '../../Components/Prescriptions/PrescriptionShowStats';
 import SettingsPageHeader, { SettingsPageActions } from '../../Components/Settings/SettingsPageHeader';
 import DashboardLayout from '../../Components/Layout/DashboardLayout';
 import { useTranslation } from '../../hooks/useTranslation';
+import { SharedPageProps } from '../../types';
 import {
     PrescriptionDetail,
     PrescriptionFormOptions,
@@ -23,6 +26,10 @@ interface ShowPrescriptionProps {
     urls: PrescriptionShowUrls;
 }
 
+function activeStock(item: PrescriptionShowItem) {
+    return item.selected_alternative?.stock ?? item.stock;
+}
+
 export default function ShowPrescription({
     prescription,
     formOptions,
@@ -30,13 +37,34 @@ export default function ShowPrescription({
     urls,
 }: ShowPrescriptionProps) {
     const { t } = useTranslation();
+    const { flash } = usePage<
+        SharedPageProps & { flash?: { success?: string | null; error?: string | null } }
+    >().props;
     const [processing, setProcessing] = useState(false);
     const [amountModalOpen, setAmountModalOpen] = useState(false);
     const [amountValue, setAmountValue] = useState('');
     const [amountItem, setAmountItem] = useState<PrescriptionShowItem | null>(null);
     const [alternativesItem, setAlternativesItem] = useState<PrescriptionShowItem | null>(null);
+    const [deliverItem, setDeliverItem] = useState<PrescriptionShowItem | null>(null);
+    const [deliverMode, setDeliverMode] = useState<'item' | 'alternative'>('item');
+    const [deliverAlternativeId, setDeliverAlternativeId] = useState<number | null>(null);
+    const [markAllOpen, setMarkAllOpen] = useState(false);
 
     const readonly = prescription.is_completed || !permissions.manageItems;
+
+    const needsBatchForMarkAll = useMemo(
+        () =>
+            prescription.items.some((item) => {
+                const pending = item.selected_alternative
+                    ? !item.selected_alternative.is_delivered
+                    : !item.is_delivered;
+                if (!pending) {
+                    return false;
+                }
+                return activeStock(item).requires_batch_select;
+            }),
+        [prescription.items],
+    );
 
     const runAction = (callback: () => void) => {
         setProcessing(true);
@@ -46,40 +74,153 @@ export default function ShowPrescription({
     const completePrescription = () => {
         if (!window.confirm(t('global.are_you_sure'))) return;
         runAction(() =>
-            router.put(urls.updateStatus, { is_completed: true }, {
-                preserveScroll: true,
-                onFinish: () => setProcessing(false),
-            }),
+            router.put(
+                urls.updateStatus,
+                { is_completed: true },
+                {
+                    preserveScroll: true,
+                    onFinish: () => setProcessing(false),
+                },
+            ),
         );
     };
 
     const markAllDelivered = () => {
+        if (needsBatchForMarkAll) {
+            setMarkAllOpen(true);
+            return;
+        }
+
+        const items = prescription.items
+            .filter((item) => (item.selected_alternative ? !item.selected_alternative.is_delivered : !item.is_delivered))
+            .map((item) => ({
+                id: item.id,
+                batch_number: activeStock(item).batches[0]?.batch_number ?? null,
+            }));
+
         runAction(() =>
-            router.post(urls.markAllDelivered, {}, {
-                preserveScroll: true,
-                onFinish: () => setProcessing(false),
-            }),
+            router.post(
+                urls.markAllDelivered,
+                { items },
+                {
+                    preserveScroll: true,
+                    onFinish: () => setProcessing(false),
+                },
+            ),
         );
     };
 
-    const toggleItemStatus = (item: PrescriptionShowItem) => {
-        if (readonly || item.selected_alternative) return;
+    const confirmMarkAll = (items: Array<{ id: number; batch_number: string | null }>) => {
+        runAction(() =>
+            router.post(
+                urls.markAllDelivered,
+                { items },
+                {
+                    preserveScroll: true,
+                    onFinish: () => {
+                        setProcessing(false);
+                        setMarkAllOpen(false);
+                    },
+                },
+            ),
+        );
+    };
+
+    const requestDeliverItem = (item: PrescriptionShowItem) => {
+        const stock = activeStock(item);
+        if (stock.requires_batch_select || stock.batches.length === 0) {
+            setDeliverMode('item');
+            setDeliverAlternativeId(null);
+            setDeliverItem(item);
+            return;
+        }
+
         runAction(() =>
             router.put(
                 `${urls.itemsBase}/${item.id}/status`,
-                { is_delivered: !item.is_delivered },
+                {
+                    is_delivered: true,
+                    batch_number: stock.batches[0]?.batch_number ?? null,
+                },
                 { preserveScroll: true, onFinish: () => setProcessing(false) },
             ),
         );
     };
 
-    const toggleAlternativeStatus = (alternativeId: number, isDelivered: boolean) => {
-        if (readonly) return;
+    const undeliverItem = (item: PrescriptionShowItem) => {
+        runAction(() =>
+            router.put(
+                `${urls.itemsBase}/${item.id}/status`,
+                { is_delivered: false },
+                { preserveScroll: true, onFinish: () => setProcessing(false) },
+            ),
+        );
+    };
+
+    const requestDeliverAlternative = (item: PrescriptionShowItem, alternativeId: number) => {
+        const stock = item.selected_alternative?.stock ?? item.stock;
+        if (stock.requires_batch_select || stock.batches.length === 0) {
+            setDeliverMode('alternative');
+            setDeliverAlternativeId(alternativeId);
+            setDeliverItem(item);
+            return;
+        }
+
         runAction(() =>
             router.put(
                 `${urls.alternativesBase}/${alternativeId}/status`,
-                { is_delivered: isDelivered ? '0' : '1' },
+                {
+                    is_delivered: '1',
+                    batch_number: stock.batches[0]?.batch_number ?? null,
+                },
                 { preserveScroll: true, onFinish: () => setProcessing(false) },
+            ),
+        );
+    };
+
+    const undeliverAlternative = (alternativeId: number) => {
+        runAction(() =>
+            router.put(
+                `${urls.alternativesBase}/${alternativeId}/status`,
+                { is_delivered: '0' },
+                { preserveScroll: true, onFinish: () => setProcessing(false) },
+            ),
+        );
+    };
+
+    const confirmDeliver = (batchNumber: string | null) => {
+        if (!deliverItem) {
+            return;
+        }
+
+        if (deliverMode === 'alternative' && deliverAlternativeId) {
+            runAction(() =>
+                router.put(
+                    `${urls.alternativesBase}/${deliverAlternativeId}/status`,
+                    { is_delivered: '1', batch_number: batchNumber },
+                    {
+                        preserveScroll: true,
+                        onFinish: () => {
+                            setProcessing(false);
+                            setDeliverItem(null);
+                        },
+                    },
+                ),
+            );
+            return;
+        }
+
+        runAction(() =>
+            router.put(
+                `${urls.itemsBase}/${deliverItem.id}/status`,
+                { is_delivered: true, batch_number: batchNumber },
+                {
+                    preserveScroll: true,
+                    onFinish: () => {
+                        setProcessing(false);
+                        setDeliverItem(null);
+                    },
+                },
             ),
         );
     };
@@ -181,10 +322,20 @@ export default function ShowPrescription({
                     </div>
 
                     <div className="p-6">
+                        {(flash?.success || flash?.error) && (
+                            <div className="mb-4 space-y-2">
+                                {flash?.success && <Alert color="success">{flash.success}</Alert>}
+                                {flash?.error && <Alert color="failure">{flash.error}</Alert>}
+                            </div>
+                        )}
+
                         <PrescriptionShowStats prescription={prescription} />
 
                         {prescription.is_completed && (
-                            <Alert color="success" className="mb-6 border border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                            <Alert
+                                color="success"
+                                className="mb-6 border border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/50 dark:bg-emerald-950/20"
+                            >
                                 <div className="flex items-start gap-3">
                                     <i className="bx bx-check-shield mt-0.5 text-xl text-emerald-600" />
                                     <div>
@@ -210,6 +361,9 @@ export default function ShowPrescription({
                                     </h2>
                                     <p className="text-sm text-gray-500">
                                         {prescription.items.length} {t('global.items')}
+                                        {prescription.pharmacy_name
+                                            ? ` · ${prescription.pharmacy_name}`
+                                            : ''}
                                     </p>
                                 </div>
                             </div>
@@ -224,14 +378,33 @@ export default function ShowPrescription({
                             items={prescription.items}
                             readonly={readonly}
                             processing={processing}
-                            onToggleItemStatus={toggleItemStatus}
-                            onToggleAlternativeStatus={toggleAlternativeStatus}
+                            onDeliverItem={requestDeliverItem}
+                            onUndeliverItem={undeliverItem}
+                            onDeliverAlternative={requestDeliverAlternative}
+                            onUndeliverAlternative={undeliverAlternative}
                             onEditAmount={openAmountModal}
                             onOpenAlternatives={setAlternativesItem}
                         />
                     </div>
                 </Card>
             </div>
+
+            <DeliverItemModal
+                open={deliverItem !== null}
+                item={deliverItem}
+                processing={processing}
+                mode={deliverMode}
+                onClose={() => setDeliverItem(null)}
+                onConfirm={confirmDeliver}
+            />
+
+            <MarkAllDeliverModal
+                open={markAllOpen}
+                items={prescription.items}
+                processing={processing}
+                onClose={() => setMarkAllOpen(false)}
+                onConfirm={confirmMarkAll}
+            />
 
             <Modal show={amountModalOpen} onClose={() => setAmountModalOpen(false)} size="md">
                 <ModalHeader>
@@ -242,19 +415,23 @@ export default function ShowPrescription({
                 </ModalHeader>
                 <ModalBody>
                     {amountItem && (
-                        <p className="mb-4 text-sm text-gray-500">
-                            {amountItem.medicine_name}
-                        </p>
+                        <p className="mb-4 text-sm text-gray-500">{amountItem.medicine_name}</p>
                     )}
                     <Label htmlFor="prescription-amount">{t('global.amount')}</Label>
                     <TextInput
                         id="prescription-amount"
                         type="number"
                         min={0}
+                        max={amountItem ? activeStock(amountItem).available || undefined : undefined}
                         value={amountValue}
                         onChange={(e) => setAmountValue(e.target.value)}
                         className="mt-1"
                     />
+                    {amountItem && (
+                        <p className="mt-2 text-xs text-gray-500">
+                            {t('global.available_stock')}: {activeStock(amountItem).available}
+                        </p>
+                    )}
                 </ModalBody>
                 <ModalFooter>
                     <Button color="light" onClick={() => setAmountModalOpen(false)}>

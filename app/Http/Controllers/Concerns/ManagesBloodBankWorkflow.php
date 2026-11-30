@@ -20,7 +20,7 @@ trait ManagesBloodBankWorkflow
     protected function ensureCanManageCrossmatch(Request $request): void
     {
         $user = $request->user();
-        if (! $user->can('receive-blood-units') && ! $user->can('manage-blood-inventory')) {
+        if (! $user->can('BloodBank.Receive') && ! $user->can('BloodBank.Manage-inventory')) {
             abort(403);
         }
     }
@@ -233,7 +233,7 @@ trait ManagesBloodBankWorkflow
         $this->authorizeBloodBankMenu();
         $this->ensureBloodRequestBranch($bloodBank);
 
-        if (! $request->user()->can('manage-blood-inventory')) {
+        if (! $request->user()->can('BloodBank.Manage-inventory')) {
             abort(403);
         }
 

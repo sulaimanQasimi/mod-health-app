@@ -74,7 +74,7 @@ trait ManagesLaboratoryRegistrations
      */
     protected function applyResultsAccessControl(Builder $query, User $user, string $listMode): Builder
     {
-        if ($user->hasRole(['super_admin', 'admin']) || $user->can('view-all-sections')) {
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('Lab.View-all-sections')) {
             return $query;
         }
 

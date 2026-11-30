@@ -14,7 +14,7 @@ class NurseNotePolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-nurse-notes');
+               $user->hasPermissionTo('NurseNote.Show');
     }
 
     /**
@@ -23,7 +23,7 @@ class NurseNotePolicy
     public function view(User $user, NurseNote $nurseNote): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr', 'nurse', 'doctor']) || 
-               $user->hasPermissionTo('view-nurse-notes');
+               $user->hasPermissionTo('NurseNote.Show');
     }
 
     /**
@@ -34,7 +34,7 @@ class NurseNotePolicy
     {
         // Check if user has nurse role or is a nurse
         if ($user->hasRole(['super_admin', 'admin', 'hr', 'nurse']) || 
-            $user->hasPermissionTo('create-nurse-notes')) {
+            $user->hasPermissionTo('NurseNote.Create')) {
             return true;
         }
 
@@ -57,17 +57,17 @@ class NurseNotePolicy
         }
 
         // HR can update
-        if ($user->hasRole('hr') || $user->hasPermissionTo('edit-nurse-notes')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('NurseNote.Edit')) {
             return true;
         }
 
         // Nurse can update if they are the one who created it or if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('edit-nurse-notes')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('NurseNote.Edit')) {
             return true;
         }
 
         // Check if user has a nurse profile and can update
-        if ($user->nurse && $user->hasPermissionTo('edit-nurse-notes')) {
+        if ($user->nurse && $user->hasPermissionTo('NurseNote.Edit')) {
             return true;
         }
 
@@ -85,17 +85,17 @@ class NurseNotePolicy
         }
 
         // HR can delete
-        if ($user->hasRole('hr') || $user->hasPermissionTo('delete-nurse-notes')) {
+        if ($user->hasRole('hr') || $user->hasPermissionTo('NurseNote.Delete')) {
             return true;
         }
 
         // Nurse can delete if they have permission
-        if ($user->hasRole('nurse') || $user->hasPermissionTo('delete-nurse-notes')) {
+        if ($user->hasRole('nurse') || $user->hasPermissionTo('NurseNote.Delete')) {
             return true;
         }
 
         // Check if user has a nurse profile and can delete
-        if ($user->nurse && $user->hasPermissionTo('delete-nurse-notes')) {
+        if ($user->nurse && $user->hasPermissionTo('NurseNote.Delete')) {
             return true;
         }
 
@@ -108,7 +108,7 @@ class NurseNotePolicy
     public function restore(User $user, NurseNote $nurseNote): bool
     {
         return $user->hasRole(['super_admin', 'admin', 'hr']) || 
-               $user->hasPermissionTo('restore-nurse-notes');
+               $user->hasPermissionTo('NurseNote.Restore');
     }
 
     /**
@@ -117,6 +117,6 @@ class NurseNotePolicy
     public function forceDelete(User $user, NurseNote $nurseNote): bool
     {
         return $user->hasRole(['super_admin', 'admin']) || 
-               $user->hasPermissionTo('force-delete-nurse-notes');
+               $user->hasPermissionTo('NurseNote.Force-delete');
     }
 }

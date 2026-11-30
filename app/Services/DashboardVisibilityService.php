@@ -13,18 +13,18 @@ class DashboardVisibilityService
     {
         $isAdmin = $user->hasRole(['admin', 'super_admin']);
 
-        $information = $isAdmin || $user->can('show-information-menu');
-        $myVisits = $isAdmin || $user->can('show-my-visits-menu');
-        $consultations = $isAdmin || $user->can('show-my-consultations-menu');
-        $hospitalizations = $isAdmin || $user->can('show-hospitalizations-menu');
-        $labs = $isAdmin || $user->can('show-labs-menu');
-        $icu = $isAdmin || $user->can('show-icu-menu');
+        $information = $isAdmin || $user->can('Reception.Show');
+        $myVisits = $isAdmin || $user->can('Appointment.Show-own');
+        $consultations = $isAdmin || $user->can('Consultation.Show-own');
+        $hospitalizations = $isAdmin || $user->can('Hospitalization.Show');
+        $labs = $isAdmin || $user->can('Lab.Show');
+        $icu = $isAdmin || $user->can('Icu.Show');
         $prescriptions = $isAdmin
-            || $user->can('show-prescriptions-menu')
+            || $user->can('Prescription.Show')
             || $user->hasActivePharmacyRole(['manager', 'staff']);
-        $operations = $isAdmin || $user->can('show-operations-menu');
-        $physiotherapy = $isAdmin || $user->can('show-physiotherapy-menu');
-        $reports = $isAdmin || $user->can('show-reports-menu');
+        $operations = $isAdmin || $user->can('Operation.Show');
+        $physiotherapy = $isAdmin || $user->can('Physiotherapy.Show');
+        $reports = $isAdmin || $user->can('Report.Show');
         $depot = $isAdmin
             || $user->activeDepots()->exists()
             || $user->hasAnySpatieDepotPermission();

@@ -19,20 +19,30 @@ function resolveTranslation(source: Record<string, unknown>, key: string): strin
 export function useTranslation() {
     const { translations, activityLogTranslations, locale, direction } = usePage<SharedPageProps>().props;
 
-    const t = (key: string | undefined | null): string => {
+    const t = (
+        key: string | undefined | null,
+        replace?: Record<string, string | number>,
+    ): string => {
         if (!key) {
             return '';
         }
 
+        let value: string;
         if (key.startsWith('activity_log.')) {
-            return resolveTranslation(activityLogTranslations ?? {}, key.replace(/^activity_log\./, ''));
+            value = resolveTranslation(activityLogTranslations ?? {}, key.replace(/^activity_log\./, ''));
+        } else if (!key.startsWith('global.')) {
+            value = key;
+        } else {
+            value = resolveTranslation(translations, key.replace(/^global\./, ''));
         }
 
-        if (!key.startsWith('global.')) {
-            return key;
+        if (replace) {
+            Object.entries(replace).forEach(([token, tokenValue]) => {
+                value = value.replaceAll(`:${token}`, String(tokenValue));
+            });
         }
 
-        return resolveTranslation(translations, key.replace(/^global\./, ''));
+        return value;
     };
 
     return { t, locale, direction };

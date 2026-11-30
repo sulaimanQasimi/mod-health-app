@@ -175,7 +175,7 @@ class PatientController extends Controller
             'creator:id,name,last_name',
         ]);
 
-        $canAccessNephrology = $user->hasPermissionTo('access-nephrology-registrations');
+        $canAccessNephrology = $user->hasPermissionTo('NephrologyRegistration.Access');
 
         $nephrologyRegistrations = [];
         $hemodialysisSessions = [];
@@ -266,7 +266,7 @@ class PatientController extends Controller
                 'edit' => $user->can('update', $patient),
                 'delete' => $user->can('delete', $patient),
                 'printCard' => $user->can('printCard', $patient),
-                'createAppointment' => $user->hasPermissionTo('create-appointment'),
+                'createAppointment' => $user->hasPermissionTo('Appointment.Create'),
                 'uploadImage' => $user->can('uploadImage', $patient),
                 'nephrology' => $canAccessNephrology,
                 'foreignCountryReferral' => $user->can('viewAny', \App\Models\ForeignCountryReferral::class),
@@ -355,7 +355,7 @@ class PatientController extends Controller
             'formData' => $this->buildFormData($user),
             'urls' => $this->buildFormUrls(),
             'canAccessVip' => $user->hasRole(['super_admin', 'admin'])
-                || $user->can('access-to-vip'),
+                || $user->can('Patient.Access-vip'),
         ]);
     }
 
@@ -615,9 +615,9 @@ class PatientController extends Controller
         return [
             'create' => $user->can('create', Patient::class),
             'edit' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('edit-patients'),
+                || $user->hasPermissionTo('Patient.Edit'),
             'delete' => $user->hasRole(['super_admin', 'admin'])
-                || $user->hasPermissionTo('delete-patients'),
+                || $user->hasPermissionTo('Patient.Delete'),
         ];
     }
 

@@ -11,32 +11,32 @@ class RoomPolicy
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-rooms-menu');
+            || $user->hasPermissionTo('Room.Show');
     }
 
     public function view(User $user, Room $room): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('show-rooms-menu')
-            || $user->hasPermissionTo('show-rooms');
+            || $user->hasPermissionTo('Room.Show')
+            || $user->hasPermissionTo('Room.Show');
     }
 
     public function create(User $user): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('create-rooms');
+            || $user->hasPermissionTo('Room.Create');
     }
 
     public function update(User $user, Room $room): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('edit-rooms');
+            || $user->hasPermissionTo('Room.Edit');
     }
 
     public function delete(User $user, Room $room): bool
     {
         return $user->hasRole(['super_admin', 'admin'])
-            || $user->hasPermissionTo('delete-rooms');
+            || $user->hasPermissionTo('Room.Delete');
     }
 
     /**
@@ -44,7 +44,7 @@ class RoomPolicy
      */
     public function manageAny(User $user): bool
     {
-        if (! $user->hasPermissionTo('manage-hospitalization-rooms')) {
+        if (! $user->hasPermissionTo('Hospitalization.Manage-rooms')) {
             return false;
         }
 

@@ -157,21 +157,21 @@ class ICUController extends Controller
         return Inertia::render('Icus/Show', [
             'icu' => $this->transformDetail($icu, $placement),
             'permissions' => [
-                'edit' => $user->can('edit-icus'),
-                'delete' => $user->can('delete-icus'),
-                'approve' => $icu->status === 'new' && $user->can('edit-icus'),
-                'reject' => $icu->status === 'new' && $user->can('edit-icus'),
+                'edit' => $user->can('Icu.Edit'),
+                'delete' => $user->can('Icu.Delete'),
+                'approve' => $icu->status === 'new' && $user->can('Icu.Edit'),
+                'reject' => $icu->status === 'new' && $user->can('Icu.Edit'),
                 'discharge' => $icu->status === 'approved'
                     && ! (bool) $icu->is_discharged
-                    && $user->can('edit-icus'),
+                    && $user->can('Icu.Edit'),
             ],
             'sectionPermissions' => [
                 'prescription' => $user->canUsePrescriptionSection() && (bool) $icu->appointment_id,
-                'lab' => $user->can('show-labs-menu') && (bool) $icu->appointment_id,
-                'blood' => $user->can('show-blood-request-menu') && (bool) $icu->appointment_id,
-                'visits' => $user->can('show-icu-menu') && $icu->status === 'approved',
-                'procedures' => $user->can('show-icu-menu') && $icu->status === 'approved',
-                'daily_progress' => $user->can('show-icu-menu') && $icu->status === 'approved',
+                'lab' => $user->can('Lab.Show') && (bool) $icu->appointment_id,
+                'blood' => $user->can('BloodBank.Request-show') && (bool) $icu->appointment_id,
+                'visits' => $user->can('Icu.Show') && $icu->status === 'approved',
+                'procedures' => $user->can('Icu.Show') && $icu->status === 'approved',
+                'daily_progress' => $user->can('Icu.Show') && $icu->status === 'approved',
             ],
             'urls' => [
                 'update' => route('icus.update', $icu),
@@ -191,7 +191,7 @@ class ICUController extends Controller
     public function dischargeMeta(ICU $icu): JsonResponse
     {
         $this->authorizeIcuMenu();
-        abort_unless(request()->user()->can('edit-icus'), 403);
+        abort_unless(request()->user()->can('Icu.Edit'), 403);
         abort_unless($icu->status === 'approved' && ! (bool) $icu->is_discharged, 403);
 
         $icu->loadMissing('appointment:id,department_id');
@@ -217,7 +217,7 @@ class ICUController extends Controller
     public function update(Request $request, ICU $icu): RedirectResponse
     {
         $this->authorizeIcuMenu();
-        abort_unless($request->user()->can('edit-icus'), 403);
+        abort_unless($request->user()->can('Icu.Edit'), 403);
 
         $data = $request->validate([
             'icu_enterance_note' => 'nullable',
@@ -261,7 +261,7 @@ class ICUController extends Controller
     public function destroy(ICU $icu): RedirectResponse
     {
         $this->authorizeIcuMenu();
-        abort_unless(request()->user()->can('delete-icus'), 403);
+        abort_unless(request()->user()->can('Icu.Delete'), 403);
 
         $icu->delete();
 

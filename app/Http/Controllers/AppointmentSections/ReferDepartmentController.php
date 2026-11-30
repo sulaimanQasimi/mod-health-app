@@ -123,6 +123,6 @@ class ReferDepartmentController extends Controller
 
     protected function canRefer($user): bool
     {
-        return $user && $user->can('refer-to-another-doctor');
+        return $user && $user->can('Appointment.Refer-to-doctor');
     }
 }

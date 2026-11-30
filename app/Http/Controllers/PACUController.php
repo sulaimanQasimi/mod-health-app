@@ -115,8 +115,8 @@ class PACUController extends Controller
         return Inertia::render('Pacus/Show', [
             'pacu' => $this->transformDetail($pacu),
             'permissions' => [
-                'complete' => $pacu->status === 'new' && $user->can('show-pacu-menu'),
-                'add_visit' => $pacu->status === 'new' && $user->can('show-pacu-menu'),
+                'complete' => $pacu->status === 'new' && $user->can('Pacu.Show'),
+                'add_visit' => $pacu->status === 'new' && $user->can('Pacu.Show'),
             ],
             'urls' => [
                 'complete' => route('pacus.complete', $pacu),

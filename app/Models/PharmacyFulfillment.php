@@ -92,13 +92,27 @@ class PharmacyFulfillment extends Model
      */
     public static function availableMedicineStock(int $pharmacyId, int $medicineId): int
     {
+        $safeAmount = "
+            CASE
+                WHEN TRIM(COALESCE(%s, '')) REGEXP '^[0-9]{1,15}([.][0-9]{1,2})?$'
+                THEN CAST(TRIM(%s) AS DECIMAL(18,2))
+                ELSE 0
+            END
+        ";
+        $incomeExpr = sprintf($safeAmount, 'amount', 'amount');
+        $outcomeExpr = sprintf(
+            $safeAmount,
+            'COALESCE(pai.amount, pi.amount)',
+            'COALESCE(pai.amount, pi.amount)'
+        );
+
         $income = (int) static::query()
             ->where('pharmacy_id', $pharmacyId)
             ->where('medicine_id', $medicineId)
-            ->sum(DB::raw('CAST(amount AS UNSIGNED)'));
+            ->sum(DB::raw($incomeExpr));
 
-        $outcome = DB::selectOne('
-            SELECT COALESCE(SUM(COALESCE(pai.amount, pi.amount, 0)), 0) AS total
+        $outcome = DB::selectOne("
+            SELECT COALESCE(SUM({$outcomeExpr}), 0) AS total
             FROM prescriptions p
             INNER JOIN prescription_items pi
                 ON pi.prescription_id = p.id
@@ -112,7 +126,7 @@ class PharmacyFulfillment extends Model
               AND p.is_completed = 1
               AND p.pharmacy_id = ?
               AND COALESCE(pai.medicine_id, pi.medicine_id) = ?
-        ', [$pharmacyId, $medicineId]);
+        ", [$pharmacyId, $medicineId]);
 
         return $income - (int) ($outcome->total ?? 0);
     }

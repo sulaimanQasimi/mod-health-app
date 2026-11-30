@@ -53,11 +53,12 @@
                 'requests' => localize('global.depot.report_requests'),
             ] as $key => $label)
                 <div class="border rounded p-3 mb-3">
-                    <h6>{{ $label }}</h6>
+                    <h6 class="mb-3">{{ $label }}</h6>
                     <form method="GET" action="{{ route('depots.reports.export') }}" class="row g-2 align-items-end">
                         <input type="hidden" name="report" value="{{ $key }}">
                         @if(in_array($key, ['transactions', 'stock']))
-                        <div class="col-md-3">
+                        <div class="col-md-3 col-lg">
+                            <label class="form-label small text-muted mb-1">{{ localize('global.depot.depot') }}</label>
                             <select name="depot_id" class="form-select select2">
                                 <option value="">{{ localize('global.all') }}</option>
                                 @foreach($depots as $depot)
@@ -65,7 +66,8 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3 col-lg">
+                            <label class="form-label small text-muted mb-1">{{ localize('global.item') }}</label>
                             <select name="item_type" class="form-select">
                                 <option value="">{{ localize('global.all') }}</option>
                                 <option value="medicine" @selected(request('item_type') === 'medicine')>{{ localize('global.medicine') }}</option>
@@ -74,7 +76,8 @@
                         </div>
                         @endif
                         @if($key === 'requests')
-                        <div class="col-md-3">
+                        <div class="col-md-3 col-lg">
+                            <label class="form-label small text-muted mb-1">{{ localize('global.status') }}</label>
                             <select name="status" class="form-select">
                                 <option value="">{{ localize('global.all') }}</option>
                                 @foreach($requestStatusOptions as $value => $statusLabel)
@@ -83,13 +86,24 @@
                             </select>
                         </div>
                         @endif
-                        <div class="col-md-2"><input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control"></div>
-                        <div class="col-md-2"><input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control"></div>
-                        <div class="col-md-2">
-                            <button name="type" value="excel" class="btn btn-success w-100">{{ localize('global.export_excel') }}</button>
+                        <div class="col-md-3 col-lg">
+                            <label class="form-label small text-muted mb-1">{{ localize('global.date_from') }}</label>
+                            <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control">
                         </div>
-                        <div class="col-md-2">
-                            <button name="type" value="pdf" class="btn btn-danger w-100">{{ localize('global.export_pdf') }}</button>
+                        <div class="col-md-3 col-lg">
+                            <label class="form-label small text-muted mb-1">{{ localize('global.date_to') }}</label>
+                            <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control">
+                        </div>
+                        <div class="col-12 col-lg-auto ms-lg-auto">
+                            <label class="form-label small text-muted mb-1 d-none d-lg-block">&nbsp;</label>
+                            <div class="d-flex gap-2 justify-content-end">
+                                <button type="submit" name="type" value="excel" class="btn btn-success">
+                                    <i class="bx bxs-file-export me-1"></i>{{ localize('global.export_excel') }}
+                                </button>
+                                <button type="submit" name="type" value="pdf" class="btn btn-danger">
+                                    <i class="bx bxs-file-pdf me-1"></i>{{ localize('global.export_pdf') }}
+                                </button>
+                            </div>
                         </div>
                     </form>
                 </div>

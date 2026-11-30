@@ -331,7 +331,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-CiwrYYxc.css",
+    "file": "assets/app-Bx9rIhlb.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "names": [
@@ -339,7 +339,7 @@
     ]
   },
   "resources/js/Pages/Example.tsx": {
-    "file": "assets/Example-BP0ZuMYF.js",
+    "file": "assets/Example-ByHc3C0L.js",
     "name": "Example",
     "src": "resources/js/Pages/Example.tsx",
     "isDynamicEntry": true,
@@ -349,11 +349,11 @@
       "_index-BetwS6Uc.js"
     ],
     "css": [
-      "assets/app-CiwrYYxc.css"
+      "assets/app-Bx9rIhlb.css"
     ]
   },
   "resources/js/Pages/Layout.tsx": {
-    "file": "assets/Layout-BesPVl6e.js",
+    "file": "assets/Layout-JfKc_OLn.js",
     "name": "Layout",
     "src": "resources/js/Pages/Layout.tsx",
     "isDynamicEntry": true,
@@ -363,11 +363,11 @@
       "_index-BetwS6Uc.js"
     ],
     "css": [
-      "assets/app-CiwrYYxc.css"
+      "assets/app-Bx9rIhlb.css"
     ]
   },
   "resources/js/Pages/Welcome.tsx": {
-    "file": "assets/Welcome-Dtzuizxi.js",
+    "file": "assets/Welcome-BQEWavld.js",
     "name": "Welcome",
     "src": "resources/js/Pages/Welcome.tsx",
     "isDynamicEntry": true,
@@ -377,7 +377,7 @@
       "_index-BetwS6Uc.js"
     ],
     "css": [
-      "assets/app-CiwrYYxc.css"
+      "assets/app-Bx9rIhlb.css"
     ]
   },
   "resources/js/app.js": {
@@ -390,7 +390,7 @@
     ]
   },
   "resources/js/app.tsx": {
-    "file": "assets/app-DixfdZQd.js",
+    "file": "assets/app-CEsSuxcU.js",
     "name": "app",
     "src": "resources/js/app.tsx",
     "isEntry": true,
@@ -404,7 +404,7 @@
       "resources/js/Pages/Welcome.tsx"
     ],
     "css": [
-      "assets/app-CiwrYYxc.css"
+      "assets/app-Bx9rIhlb.css"
     ]
   },
   "resources/js/ckeditor.js": {

@@ -396,6 +396,15 @@ class PharmacyFulfillmentController extends Controller
             abort(403);
         }
 
+        // Keep empty collections for any stale compiled views that still expect them.
+        $medicines = collect();
+        $stockStats = [
+            'medicine_types' => 0,
+            'distributed' => 0,
+            'left_in_stock' => 0,
+            'pending_from_depot' => 0,
+        ];
+
         if (! $selectedPharmacyId) {
             $stockItems = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 15);
 
@@ -403,11 +412,17 @@ class PharmacyFulfillmentController extends Controller
                 'stockItems',
                 'pharmacies',
                 'userPharmacies',
-                'selectedPharmacyId'
+                'medicines',
+                'selectedPharmacyId',
+                'stockStats'
             ));
         }
 
         $pharmacyId = (int) $selectedPharmacyId;
+        $pharmacyName = (string) ($pharmacies->firstWhere('id', $pharmacyId)->name
+            ?? Pharmacy::query()->whereKey($pharmacyId)->value('name')
+            ?? '');
+        $pharmacyNameSql = DB::getPdo()->quote($pharmacyName);
 
         // Amount columns are VARCHAR; cast safely so bad/non-numeric rows cannot overflow.
         $safeAmount = static fn (string $expr): string => "
@@ -452,6 +467,7 @@ class PharmacyFulfillmentController extends Controller
             SELECT
                 m.id AS medicine_id,
                 m.name AS medicine_name,
+                {$pharmacyNameSql} AS pharmacy_name,
                 COALESCE(ft.total, 0) - COALESCE(ot.total, 0) AS stock
             FROM pairs u
             INNER JOIN medicines m ON m.id = u.medicine_id AND m.deleted_at IS NULL
@@ -464,6 +480,7 @@ class PharmacyFulfillmentController extends Controller
             CREATE TEMPORARY TABLE tmp_pf_stock (
                 medicine_id BIGINT UNSIGNED NOT NULL,
                 medicine_name VARCHAR(255) NOT NULL,
+                pharmacy_name VARCHAR(255) NOT NULL,
                 stock DECIMAL(20,2) NOT NULL DEFAULT 0,
                 PRIMARY KEY (medicine_id),
                 KEY tmp_pf_stock_stock (stock)
@@ -494,7 +511,9 @@ class PharmacyFulfillmentController extends Controller
             'stockItems',
             'pharmacies',
             'userPharmacies',
-            'selectedPharmacyId'
+            'medicines',
+            'selectedPharmacyId',
+            'stockStats'
         ));
     }
 

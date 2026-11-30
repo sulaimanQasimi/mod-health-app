@@ -25,11 +25,6 @@
                         <i class="bx bx-slider-alt me-1"></i>{{ localize('global.depot.stock_adjustment') }}
                     </a>
                 @endif
-                @if($permissions['movement_pharmacy'] ?? true)
-                    <a href="{{ route('depots.movements.depot_to_pharmacy', ['from_depot_id' => $depot->id]) }}" class="btn btn-sm btn-outline-danger">
-                        <i class="bx bx-clinic me-1"></i>{{ localize('global.depot.depot_to_pharmacy') }}
-                    </a>
-                @endif
                 <a href="{{ route('depots.stock', $depot) }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bx bx-list-check me-1"></i>{{ localize('global.depot.full_stock') }}
                 </a>

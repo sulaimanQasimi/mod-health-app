@@ -364,20 +364,6 @@
                     </a>
                 </li>
                 @endcanany
-                @can('depot.movement.depot_to_depot')
-                <li class="menu-item {{ Route::is('depots.movements.depot_to_depot*') ? 'active' : '' }}">
-                    <a href="{{ route('depots.movements.depot_to_depot') }}" class="menu-link">
-                        <div>{{ localize('global.depot.depot_to_depot') }}</div>
-                    </a>
-                </li>
-                @endcan
-                @can('depot.movement.depot_to_pharmacy')
-                <li class="menu-item {{ Route::is('depots.movements.depot_to_pharmacy*') ? 'active' : '' }}">
-                    <a href="{{ route('depots.movements.depot_to_pharmacy') }}" class="menu-link">
-                        <div>{{ localize('global.depot.depot_to_pharmacy') }}</div>
-                    </a>
-                </li>
-                @endcan
                 @can('depot.view')
                 <li class="menu-item {{ Route::is('tools.*') ? 'active' : '' }}">
                     <a href="{{ route('tools.index') }}" class="menu-link">

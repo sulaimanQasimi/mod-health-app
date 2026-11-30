@@ -409,6 +409,7 @@ class PharmacyFulfillmentController extends Controller
             'medicine_types' => 0,
             'left_in_stock' => 0,
             'low_stock' => 0,
+            'out_of_stock' => 0,
             'pending_from_depot' => 0,
         ];
 
@@ -456,9 +457,9 @@ class PharmacyFulfillmentController extends Controller
     }
 
     /**
-     * Light summary cards: on-hand qty, low-stock medicine count, pending depot request qty.
+     * Light summary cards for the pharmacy stock page.
      *
-     * @return array{medicine_types: int, left_in_stock: int, low_stock: int, pending_from_depot: int}
+     * @return array{medicine_types: int, left_in_stock: int, low_stock: int, out_of_stock: int, pending_from_depot: int}
      */
     private function pharmacyStockStats(int $pharmacyId): array
     {
@@ -476,7 +477,7 @@ class PharmacyFulfillmentController extends Controller
             ->count('medicine_id');
 
         $stockExpr = 'COALESCE(income.total, 0) - COALESCE(outcome.total, 0)';
-        $lowStock = (int) DB::query()
+        $statusCounts = DB::query()
             ->fromSub($this->pharmacyIncomeByMedicineQuery($pharmacyId), 'income')
             ->leftJoinSub(
                 $this->pharmacyOutcomeByMedicineQuery($pharmacyId),
@@ -485,8 +486,11 @@ class PharmacyFulfillmentController extends Controller
                 '=',
                 'income.medicine_id'
             )
-            ->whereRaw("{$stockExpr} > 0 AND {$stockExpr} <= 10")
-            ->count();
+            ->selectRaw("
+                SUM(CASE WHEN {$stockExpr} > 0 AND {$stockExpr} <= 10 THEN 1 ELSE 0 END) as low_stock,
+                SUM(CASE WHEN {$stockExpr} <= 0 THEN 1 ELSE 0 END) as out_of_stock
+            ")
+            ->first();
 
         $pendingFromDepot = (int) DB::table('depot_request_items as dri')
             ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
@@ -502,7 +506,8 @@ class PharmacyFulfillmentController extends Controller
         return [
             'medicine_types' => $medicineTypes,
             'left_in_stock' => $incomeTotal - $outcomeTotal,
-            'low_stock' => $lowStock,
+            'low_stock' => (int) ($statusCounts->low_stock ?? 0),
+            'out_of_stock' => (int) ($statusCounts->out_of_stock ?? 0),
             'pending_from_depot' => $pendingFromDepot,
         ];
     }

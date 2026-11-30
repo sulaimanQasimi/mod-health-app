@@ -8,7 +8,7 @@
             @endif
 
             <div class="row g-3 mb-4">
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-xl">
                     <div class="card bg-label-secondary h-100">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start">
@@ -23,7 +23,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-xl">
                     <div class="card bg-label-primary h-100">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start">
@@ -38,7 +38,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-xl">
                     <div class="card bg-label-warning h-100">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start">
@@ -53,7 +53,22 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-6 col-xl">
+                    <div class="card bg-label-danger h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small mb-1">{{ localize('global.out_of_stock') }}</div>
+                                    <h4 class="mb-0 text-danger" style="font-size: 1.75rem; font-weight: 700; line-height: 1.2;">
+                                        {{ number_format($stockStats['out_of_stock'] ?? 0) }}
+                                    </h4>
+                                </div>
+                                <span class="badge bg-danger rounded p-2"><i class="bx bx-x-circle bx-sm"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl">
                     <div class="card bg-label-info h-100">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start">

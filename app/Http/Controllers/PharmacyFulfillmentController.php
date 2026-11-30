@@ -377,7 +377,7 @@ class PharmacyFulfillmentController extends Controller
 
     /**
      * Pharmacy stock dashboard: income (sum of fulfillments) minus outcome (sum of outcomes) per medicine per pharmacy.
-     * Always scoped to ONE pharmacy. Stats use light aggregates; the heavy CTE runs once for the paginated table.
+     * Always scoped to ONE pharmacy. Cards use direct aggregates; the list uses a temp table built on the same connection.
      */
     public function stock(Request $request)
     {
@@ -392,7 +392,7 @@ class PharmacyFulfillmentController extends Controller
 
         $selectedPharmacyId = $request->filled('pharmacy_id')
             ? (int) $request->pharmacy_id
-            : ($pharmacies->first()->id ?? null);
+            : $this->defaultPharmacyIdForStock($pharmacies);
 
         if ($selectedPharmacyId && !$isAdmin && !$userPharmacies->pluck('id')->contains($selectedPharmacyId)) {
             abort(403);
@@ -425,6 +425,9 @@ class PharmacyFulfillmentController extends Controller
             ?? '');
         $pharmacyNameSql = DB::getPdo()->quote($pharmacyName);
 
+        // Cards: direct aggregates (do not depend on the temp table — more reliable on production).
+        $stockStats = $this->pharmacyStockStats($pharmacyId);
+
         // Cap medicine filter options so select2 payload stays small.
         $medicines = Medicine::query()
             ->whereNull('deleted_at')
@@ -451,7 +454,7 @@ class PharmacyFulfillmentController extends Controller
             }
         }
 
-        // Build stock once into a temp table — cards + paginated list read from it (no double CTE).
+        // Build stock once into a temp table for the paginated list.
         $cte = "
             WITH ft AS (
                 SELECT pharmacy_id, medicine_id, SUM(CAST(amount AS UNSIGNED)) AS total
@@ -496,31 +499,22 @@ class PharmacyFulfillmentController extends Controller
             LEFT JOIN ot ON ot.pharmacy_id = u.pharmacy_id AND ot.medicine_id = u.medicine_id
         ";
 
+        // Explicit schema + PK: works on hosts with sql_require_primary_key; keeps CTE separate from CREATE.
         DB::statement('DROP TEMPORARY TABLE IF EXISTS tmp_pf_stock');
-        DB::statement("CREATE TEMPORARY TABLE tmp_pf_stock AS {$cte}");
-        DB::statement('ALTER TABLE tmp_pf_stock ADD INDEX tmp_pf_stock_medicine_id (medicine_id)');
-        DB::statement('ALTER TABLE tmp_pf_stock ADD INDEX tmp_pf_stock_stock (stock)');
-
-        $statsRow = DB::table('tmp_pf_stock')
-            ->selectRaw('
-                COUNT(*) as medicine_types,
-                COALESCE(SUM(outcome), 0) as distributed,
-                COALESCE(SUM(stock), 0) as left_in_stock
-            ')
-            ->first();
-
-        $stockStats = [
-            'medicine_types' => (int) ($statsRow->medicine_types ?? 0),
-            'distributed' => (int) ($statsRow->distributed ?? 0),
-            'left_in_stock' => (int) ($statsRow->left_in_stock ?? 0),
-            'pending_from_depot' => (int) DB::table('depot_request_items as dri')
-                ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
-                ->whereNull('dr.deleted_at')
-                ->where('dr.pharmacy_id', $pharmacyId)
-                ->where('dr.status', DepotRequest::STATUS_PENDING)
-                ->whereNotNull('dri.medicine_id')
-                ->sum('dri.quantity'),
-        ];
+        DB::statement('
+            CREATE TEMPORARY TABLE tmp_pf_stock (
+                medicine_id BIGINT UNSIGNED NOT NULL,
+                medicine_name VARCHAR(255) NOT NULL,
+                pharmacy_id BIGINT UNSIGNED NOT NULL,
+                pharmacy_name VARCHAR(255) NOT NULL,
+                income BIGINT NOT NULL DEFAULT 0,
+                outcome BIGINT NOT NULL DEFAULT 0,
+                stock BIGINT NOT NULL DEFAULT 0,
+                PRIMARY KEY (medicine_id),
+                KEY tmp_pf_stock_stock (stock)
+            ) ENGINE=InnoDB
+        ');
+        DB::statement("INSERT INTO tmp_pf_stock {$cte}");
 
         $baseQuery = DB::table('tmp_pf_stock');
 
@@ -565,6 +559,109 @@ class PharmacyFulfillmentController extends Controller
             'selectedPharmacyId',
             'stockStats'
         ));
+    }
+
+    /**
+     * Prefer a pharmacy that already has fulfillments so cards are not empty on first load.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Pharmacy>  $pharmacies
+     */
+    private function defaultPharmacyIdForStock($pharmacies): ?int
+    {
+        if ($pharmacies->isEmpty()) {
+            return null;
+        }
+
+        $ids = $pharmacies->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $withStock = (int) (DB::table('pharmacy_fulfillments')
+            ->select('pharmacy_id', DB::raw('COUNT(*) as fulfillment_count'))
+            ->whereNull('deleted_at')
+            ->whereIn('pharmacy_id', $ids)
+            ->groupBy('pharmacy_id')
+            ->orderByDesc('fulfillment_count')
+            ->value('pharmacy_id') ?? 0);
+
+        if ($withStock && in_array($withStock, $ids, true)) {
+            return $withStock;
+        }
+
+        return (int) $pharmacies->first()->id;
+    }
+
+    /**
+     * Summary cards for one pharmacy — light direct queries (no temp table).
+     *
+     * @return array{medicine_types: int, distributed: int, left_in_stock: int, pending_from_depot: int}
+     */
+    private function pharmacyStockStats(int $pharmacyId): array
+    {
+        $incomeTotal = (int) DB::table('pharmacy_fulfillments')
+            ->whereNull('deleted_at')
+            ->where('pharmacy_id', $pharmacyId)
+            ->sum(DB::raw('CAST(amount AS UNSIGNED)'));
+
+        $outcomeRow = DB::selectOne("
+            SELECT COALESCE(SUM(line_total), 0) AS total
+            FROM (
+                SELECT SUM(COALESCE(COALESCE(pai.amount, pi.amount), 0)) AS line_total
+                FROM prescriptions p
+                INNER JOIN prescription_items pi
+                    ON pi.prescription_id = p.id
+                    AND pi.deleted_at IS NULL
+                LEFT JOIN prescription_alternative_items pai
+                    ON pai.prescription_item_id = pi.id
+                    AND pai.prescription_id = pi.prescription_id
+                    AND pai.is_selected = 1
+                    AND pai.deleted_at IS NULL
+                WHERE p.deleted_at IS NULL
+                  AND p.is_completed = 1
+                  AND p.pharmacy_id = ?
+                GROUP BY p.id, COALESCE(pai.medicine_id, pi.medicine_id)
+            ) outcome_lines
+        ", [$pharmacyId]);
+
+        $distributed = (int) ($outcomeRow->total ?? 0);
+
+        $medicineTypes = (int) DB::selectOne("
+            SELECT COUNT(*) AS total FROM (
+                SELECT medicine_id FROM pharmacy_fulfillments
+                WHERE deleted_at IS NULL AND pharmacy_id = ?
+                UNION
+                SELECT COALESCE(pai.medicine_id, pi.medicine_id) AS medicine_id
+                FROM prescriptions p
+                INNER JOIN prescription_items pi
+                    ON pi.prescription_id = p.id
+                    AND pi.deleted_at IS NULL
+                LEFT JOIN prescription_alternative_items pai
+                    ON pai.prescription_item_id = pi.id
+                    AND pai.prescription_id = pi.prescription_id
+                    AND pai.is_selected = 1
+                    AND pai.deleted_at IS NULL
+                WHERE p.deleted_at IS NULL
+                  AND p.is_completed = 1
+                  AND p.pharmacy_id = ?
+                  AND COALESCE(pai.medicine_id, pi.medicine_id) IS NOT NULL
+            ) medicine_pairs
+        ", [$pharmacyId, $pharmacyId])->total;
+
+        // Include approved: still waiting on depot to fulfill the request.
+        $pendingFromDepot = (int) DB::table('depot_request_items as dri')
+            ->join('depot_requests as dr', 'dr.id', '=', 'dri.depot_request_id')
+            ->whereNull('dr.deleted_at')
+            ->where('dr.pharmacy_id', $pharmacyId)
+            ->whereIn('dr.status', [
+                DepotRequest::STATUS_PENDING,
+                DepotRequest::STATUS_APPROVED,
+            ])
+            ->whereNotNull('dri.medicine_id')
+            ->sum('dri.quantity');
+
+        return [
+            'medicine_types' => $medicineTypes,
+            'distributed' => $distributed,
+            'left_in_stock' => $incomeTotal - $distributed,
+            'pending_from_depot' => $pendingFromDepot,
+        ];
     }
 
     /**

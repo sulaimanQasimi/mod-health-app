@@ -87,7 +87,7 @@
             <li class="menu-item {{ Route::is('reports.general.*') ? 'active' : '' }}">
                 <a href="{{ route('reports.general.index') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
-                    <div>{{ localize('general_report.title') }}</div>
+                    <div>{{ localize('global.general_report_title') }}</div>
                 </a>
             </li>
         @endcan

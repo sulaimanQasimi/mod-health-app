@@ -48,12 +48,6 @@
     margin-bottom: 1rem;
 }
 
-.general-report-meta {
-    text-align: center;
-    color: #566a7f;
-    margin-bottom: 1.25rem;
-}
-
 .gr-table th,
 .gr-table td {
     white-space: nowrap;

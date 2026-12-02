@@ -1016,6 +1016,10 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('reports/general', [\App\Http\Controllers\Reports\GeneralReportController::class, 'index'])
         ->middleware('permission:show-general-report')
         ->name('reports.general.index');
+    Route::get('reports/general/export/{format}', [\App\Http\Controllers\Reports\GeneralReportController::class, 'export'])
+        ->whereIn('format', ['pdf', 'excel'])
+        ->middleware('permission:show-general-report')
+        ->name('reports.general.export');
 
     // Physiotherapy Reports routes
     Route::prefix('physiotherapy-reports')

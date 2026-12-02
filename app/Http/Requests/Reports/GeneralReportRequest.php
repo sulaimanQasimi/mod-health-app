@@ -25,7 +25,7 @@ class GeneralReportRequest extends FormRequest
     {
         $jalaliDate = function (string $attribute, mixed $value, \Closure $fail): void {
             if (self::parseJalali((string) $value) === null) {
-                $fail(localize('general_report.invalid_date'));
+                $fail(localize('global.general_report_invalid_date'));
             }
         };
 
@@ -51,8 +51,8 @@ class GeneralReportRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'widgets.required' => localize('general_report.select_at_least_one_widget'),
-            'widgets.min' => localize('general_report.select_at_least_one_widget'),
+            'widgets.required' => localize('global.general_report_select_at_least_one_widget'),
+            'widgets.min' => localize('global.general_report_select_at_least_one_widget'),
         ];
     }
 
@@ -67,7 +67,7 @@ class GeneralReportRequest extends FormRequest
             $to = $this->dateTo();
 
             if ($from && $to && $from->gt($to)) {
-                $validator->errors()->add('date_to', localize('general_report.date_range_invalid'));
+                $validator->errors()->add('date_to', localize('global.general_report_date_range_invalid'));
             }
         });
     }

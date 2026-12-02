@@ -4,13 +4,17 @@
  * The data itself is rendered by Blade on the server. This script only adds
  * presentation helpers on top of the already rendered tables:
  *   - hide a column / remove a row
- *   - minimum total filter
- *   - totals row toggle (totals are recalculated from what is visible)
+ *   - minimum total filter (totals are recalculated from what is visible)
  *   - restore the table
- *   - CSV export of what is currently visible
+ *   - PDF / Excel download of what is currently visible: the server builds the
+ *     file from the same filters, plus the trimming done here (hidden columns,
+ *     removed rows, minimum total).
  */
 (function () {
     'use strict';
+
+    // widget key => function returning what the user trimmed in that table.
+    var trimmers = {};
 
     function initWidget(widget) {
         var table = widget.querySelector('.gr-table');
@@ -24,10 +28,9 @@
         var groupHeaders = Array.prototype.slice.call(table.querySelectorAll('thead th.gr-group'));
         var hiddenColumns = new Set();
         var removedRows = new Set();
-        var state = { minTotal: 0, showTotals: true };
+        var state = { minTotal: 0 };
 
         var minTotalInput = widget.querySelector('.gr-min-total');
-        var totalsToggle = widget.querySelector('.gr-toggle-totals');
         var counter = widget.querySelector('.gr-counter');
 
         function visibleColumnHeaders() {
@@ -73,7 +76,7 @@
             });
 
             if (totalsRow) {
-                totalsRow.classList.toggle('d-none', !state.showTotals || index === 0);
+                totalsRow.classList.toggle('d-none', index === 0);
                 Array.prototype.forEach.call(totalsRow.querySelectorAll('td[data-col]'), function (cell) {
                     cell.textContent = columnSums[cell.dataset.col] || 0;
                 });
@@ -85,60 +88,13 @@
             }
         }
 
-        function exportCsv() {
-            var columns = visibleColumnHeaders();
-            var quote = function (value) {
-                return '"' + String(value).replace(/"/g, '""') + '"';
+        trimmers[widget.dataset.widget] = function () {
+            return {
+                hide: Array.from(hiddenColumns),
+                remove: Array.from(removedRows).map(function (row) { return row.dataset.rowId; }),
+                min: state.minTotal
             };
-            var lines = [];
-
-            lines.push(
-                ['#', table.dataset.rowLabel]
-                    .concat(columns.map(function (th) { return th.dataset.groupTitle + ' - ' + th.dataset.name; }))
-                    .concat([table.dataset.totalLabel])
-                    .map(quote)
-                    .join(',')
-            );
-
-            rows.forEach(function (row) {
-                if (row.classList.contains('d-none')) {
-                    return;
-                }
-                var cells = columns.map(function (th) {
-                    return row.querySelector('td[data-col="' + CSS.escape(th.dataset.col) + '"]').textContent.trim();
-                });
-                lines.push(
-                    [row.querySelector('.gr-index').textContent.trim(), row.dataset.name]
-                        .concat(cells)
-                        .concat([row.dataset.total])
-                        .map(quote)
-                        .join(',')
-                );
-            });
-
-            if (totalsRow && !totalsRow.classList.contains('d-none')) {
-                var totals = columns.map(function (th) {
-                    return totalsRow.querySelector('td[data-col="' + CSS.escape(th.dataset.col) + '"]').textContent.trim();
-                });
-                lines.push(
-                    ['', table.dataset.totalLabel]
-                        .concat(totals)
-                        .concat([totalsRow.querySelector('.gr-grand').textContent.trim()])
-                        .map(quote)
-                        .join(',')
-                );
-            }
-
-            // BOM so Excel opens UTF-8 (Persian text) correctly.
-            var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-            var link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = 'general-report-' + widget.dataset.widget + '.csv';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(link.href);
-        }
+        };
 
         table.addEventListener('click', function (event) {
             var hideButton = event.target.closest('.gr-hide-col');
@@ -162,32 +118,52 @@
             });
         }
 
-        if (totalsToggle) {
-            totalsToggle.addEventListener('change', function () {
-                state.showTotals = totalsToggle.checked;
-                render();
-            });
-        }
-
         var restore = widget.querySelector('.gr-restore');
         if (restore) {
             restore.addEventListener('click', function () {
                 hiddenColumns.clear();
                 removedRows.clear();
                 state.minTotal = 0;
-                state.showTotals = true;
                 if (minTotalInput) { minTotalInput.value = ''; }
-                if (totalsToggle) { totalsToggle.checked = true; }
                 render();
             });
         }
 
-        var exportButton = widget.querySelector('.gr-export');
-        if (exportButton) {
-            exportButton.addEventListener('click', exportCsv);
+        render();
+    }
+
+    /**
+     * Download the report as PDF / Excel. A button inside a table exports only
+     * that table; the buttons at the top export every table.
+     */
+    function download(button) {
+        var params = new URLSearchParams(window.location.search);
+        params.delete('refresh');
+
+        var scope = button.closest('.gr-widget');
+        var keys = Object.keys(trimmers);
+
+        if (scope) {
+            params.set('widget', scope.dataset.widget);
+            keys = [scope.dataset.widget];
         }
 
-        render();
+        keys.forEach(function (key) {
+            if (!trimmers[key]) {
+                return;
+            }
+
+            var trim = trimmers[key]();
+            var prefix = 'trim[' + key + ']';
+
+            trim.hide.forEach(function (id) { params.append(prefix + '[hide][]', id); });
+            trim.remove.forEach(function (id) { params.append(prefix + '[remove][]', id); });
+            if (trim.min > 0) {
+                params.set(prefix + '[min]', trim.min);
+            }
+        });
+
+        window.location.href = button.dataset.url + '?' + params.toString();
     }
 
     function initFilters() {
@@ -212,9 +188,8 @@
         Array.prototype.forEach.call(document.querySelectorAll('.gr-widget'), initWidget);
         initFilters();
 
-        var printButton = document.getElementById('general-report-print');
-        if (printButton) {
-            printButton.addEventListener('click', function () { window.print(); });
-        }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-gr-export]'), function (button) {
+            button.addEventListener('click', function () { download(button); });
+        });
     });
 })();

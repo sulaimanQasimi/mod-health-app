@@ -114,6 +114,54 @@ class GeneralReportService
         };
     }
 
+    /**
+     * Apply what the user trimmed on screen to a table, so an export contains
+     * exactly the visible report: hidden columns, removed rows and the minimum
+     * row total. Row totals keep their original value, like on screen.
+     *
+     * @param  array{hide?: list<string>, remove?: list<string>, min?: int}  $trim
+     */
+    public function trim(array $table, array $trim): array
+    {
+        $hidden = array_flip($trim['hide'] ?? []);
+        $removed = array_flip($trim['remove'] ?? []);
+        $min = (int) ($trim['min'] ?? 0);
+
+        $groups = [];
+        foreach ($table['groups'] as $group) {
+            $group['columns'] = array_values(array_filter(
+                $group['columns'],
+                fn (array $column) => ! isset($hidden[$column['id']]),
+            ));
+
+            if ($group['columns'] !== []) {
+                $groups[] = $group;
+            }
+        }
+
+        $rows = array_values(array_filter(
+            $table['rows'],
+            fn (array $row) => ! isset($removed[(string) ($row['id'] ?? '')]) && $row['total'] >= $min,
+        ));
+
+        $columnTotals = [];
+        foreach ($groups as $group) {
+            foreach ($group['columns'] as $column) {
+                $columnTotals[$column['id']] = array_sum(array_map(
+                    fn (array $row) => $row['cells'][$column['id']] ?? 0,
+                    $rows,
+                ));
+            }
+        }
+
+        return [
+            'groups' => $groups,
+            'rows' => $rows,
+            'column_totals' => $columnTotals,
+            'grand_total' => array_sum(array_column($rows, 'total')),
+        ];
+    }
+
     private function buildWidget(string $widget, GeneralReportFilters $filters): array
     {
         return match ($widget) {
@@ -508,7 +556,7 @@ class GeneralReportService
         }
 
         if ($value === null || $value === '') {
-            return localize('general_report.unknown');
+            return localize('global.general_report_unknown');
         }
 
         $value = (string) $value;

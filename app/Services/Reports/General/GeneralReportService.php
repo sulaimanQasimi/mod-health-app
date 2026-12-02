@@ -193,8 +193,9 @@ class GeneralReportService
 
     private function operationsWidget(GeneralReportFilters $filters): array
     {
+        // An operation is an approved anesthesia request (same base as the Operations module lists).
         $query = $this->anesthesiaBaseQuery($filters)
-            ->where('anesthesias.is_referred_to_operation', true);
+            ->where('anesthesias.status', 'approved');
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
@@ -275,8 +276,7 @@ class GeneralReportService
         $query->when($filters->departmentId, function (Builder $query, int $departmentId) {
             $query->where(function (Builder $department) use ($departmentId) {
                 $department
-                    ->where('lab_types.department_id', $departmentId)
-                    ->orWhere('appointments.department_id', $departmentId)
+                    ->where('appointments.department_id', $departmentId)
                     ->orWhereIn('hospitalizations.appointment_id', $this->departmentAppointments($departmentId))
                     ->orWhereIn('under_reviews.appointment_id', $this->departmentAppointments($departmentId));
             });

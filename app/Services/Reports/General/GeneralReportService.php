@@ -179,15 +179,16 @@ class GeneralReportService
 
     private function hospitalizationWidget(GeneralReportFilters $filters): array
     {
+        // Hospitalizations have no department column: it comes from the linked appointment.
         $query = Hospitalization::query()
-            ->leftJoin('departments', 'hospitalizations.department_id', '=', 'departments.id')
-            ->leftJoin('patients', 'hospitalizations.patient_id', '=', 'patients.id')
-            ->leftJoin('appointments', 'hospitalizations.appointment_id', '=', 'appointments.id');
+            ->leftJoin('appointments', 'hospitalizations.appointment_id', '=', 'appointments.id')
+            ->leftJoin('departments', 'appointments.department_id', '=', 'departments.id')
+            ->leftJoin('patients', 'hospitalizations.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
         $this->applyScope($query, $filters, 'hospitalizations.created_at', 'hospitalizations.branch_id');
 
-        return $this->demographicTable($query, 'hospitalizations.department_id', 'departments.name');
+        return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
 
     private function operationsWidget(GeneralReportFilters $filters): array
@@ -224,15 +225,16 @@ class GeneralReportService
 
     private function underReviewsWidget(GeneralReportFilters $filters): array
     {
+        // Under reviews have no department column: it comes from the linked appointment.
         $query = UnderReview::query()
-            ->leftJoin('departments', 'under_reviews.department_id', '=', 'departments.id')
-            ->leftJoin('patients', 'under_reviews.patient_id', '=', 'patients.id')
-            ->leftJoin('appointments', 'under_reviews.appointment_id', '=', 'appointments.id');
+            ->leftJoin('appointments', 'under_reviews.appointment_id', '=', 'appointments.id')
+            ->leftJoin('departments', 'appointments.department_id', '=', 'departments.id')
+            ->leftJoin('patients', 'under_reviews.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
         $this->applyScope($query, $filters, 'under_reviews.created_at', 'under_reviews.branch_id');
 
-        return $this->demographicTable($query, 'under_reviews.department_id', 'departments.name');
+        return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
 
     private function patientTestRegistrationsWidget(GeneralReportFilters $filters): array
@@ -275,8 +277,8 @@ class GeneralReportService
                 $department
                     ->where('lab_types.department_id', $departmentId)
                     ->orWhere('appointments.department_id', $departmentId)
-                    ->orWhere('hospitalizations.department_id', $departmentId)
-                    ->orWhere('under_reviews.department_id', $departmentId);
+                    ->orWhereIn('hospitalizations.appointment_id', $this->departmentAppointments($departmentId))
+                    ->orWhereIn('under_reviews.appointment_id', $this->departmentAppointments($departmentId));
             });
         });
 
@@ -312,6 +314,15 @@ class GeneralReportService
         $this->applyScope($query, $filters, 'anesthesias.created_at', 'anesthesias.branch_id');
 
         return $query;
+    }
+
+    /**
+     * Ids of the appointments of a department (sub-query for records that
+     * reach their department only through their appointment).
+     */
+    private function departmentAppointments(int $departmentId): Builder
+    {
+        return Appointment::query()->select('id')->where('department_id', $departmentId);
     }
 
     /**

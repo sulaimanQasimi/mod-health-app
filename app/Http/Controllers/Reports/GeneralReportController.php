@@ -33,7 +33,11 @@ class GeneralReportController extends Controller
             'isSearch' => $isSearch,
             'results' => $results,
             'selectedWidgets' => $selectedWidgets,
+            'checkedWidgets' => (array) old('widgets', $selectedWidgets),
             'widgetCatalog' => config('general_report.widgets', []),
+            'headerFields' => array_keys(config('general_report.header.lines', [])),
+            'totalLabel' => localize('global.total'),
+            'unknownLabel' => localize('general_report.unknown'),
             'rowLabelKeys' => collect(array_keys($results))
                 ->mapWithKeys(fn (string $widget) => [$widget => $this->reports->rowLabelKey($widget)])
                 ->all(),

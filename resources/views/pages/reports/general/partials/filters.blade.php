@@ -1,8 +1,3 @@
-@php
-    $checkedWidgets = (array) old('widgets', $selectedWidgets);
-    $headerFields = ['line1', 'line2', 'line3', 'line4', 'line5', 'line6'];
-@endphp
-
 <div class="card mb-4 gr-no-print">
     <div class="card-header">
         <h5 class="mb-0"><i class="bx bx-filter-alt me-1"></i>{{ localize('general_report.filters') }}</h5>

@@ -1,12 +1,9 @@
 {{--
     One report section.
 
-    Expects: $widget (key), $table (see GeneralReportService), $label, $icon, $rowLabel
+    Expects: $widget (key), $table (see GeneralReportService), $label, $icon, $rowLabel,
+    $totalLabel, $unknownLabel (shared from GeneralReportController)
 --}}
-@php
-    $totalLabel = localize('global.total');
-    $unknownLabel = localize('general_report.unknown');
-@endphp
 
 <div class="card mb-4 gr-widget" data-widget="{{ $widget }}">
     <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">

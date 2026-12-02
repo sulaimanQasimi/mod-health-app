@@ -13,6 +13,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Builds the data of every "general report" widget.
@@ -157,13 +158,13 @@ class GeneralReportService
         $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id');
 
         $rows = $query
-            ->selectRaw('
-                appointments.department_id as row_id,
-                departments.name as row_name,
-                patients.militery_type_id,
-                militery_types.name as militery_type_name,
-                COUNT(*) as count
-            ')
+            ->select([
+                'appointments.department_id as row_id',
+                'departments.name as row_name',
+                'patients.militery_type_id',
+                'militery_types.name as militery_type_name',
+            ])
+            ->selectRaw('COUNT(*) as count') // aggregate: no fluent equivalent in the query builder
             ->groupBy(
                 'appointments.department_id',
                 'departments.name',
@@ -256,11 +257,10 @@ class GeneralReportService
                 $join->on('patient_test_registrations.testable_id', '=', "{$icuTable}.id")
                     ->where('patient_test_registrations.testable_type', '=', ICU::class);
             })
-            ->leftJoin('patients', function ($join) use ($icuTable) {
-                $join->whereRaw(
-                    "patients.id = COALESCE(appointments.patient_id, hospitalizations.patient_id, under_reviews.patient_id, {$icuTable}.patient_id)"
-                );
-            });
+            // The patient is whichever parent record the test belongs to.
+            ->leftJoin('patients', 'patients.id', '=', DB::raw(
+                "COALESCE(appointments.patient_id, hospitalizations.patient_id, under_reviews.patient_id, {$icuTable}.patient_id)"
+            ));
 
         $this->joinPatientLookups($query);
         $this->applyScope(
@@ -359,21 +359,21 @@ class GeneralReportService
         ];
 
         $rows = $query
-            ->selectRaw("
-                {$idColumn} as row_id,
-                {$nameColumn} as row_name,
-                patients.gender,
-                patients.job_category,
-                patients.job_type,
-                patients.type as patient_type,
-                appointments.clinic_type,
-                patients.militery_type_id,
-                militery_types.name as militery_type_name,
-                patients.relation_id,
-                relations.name as relation_name,
-                patients.commanded_by,
-                COUNT(*) as count
-            ")
+            ->select([
+                "{$idColumn} as row_id",
+                "{$nameColumn} as row_name",
+                'patients.gender',
+                'patients.job_category',
+                'patients.job_type',
+                'patients.type as patient_type',
+                'appointments.clinic_type',
+                'patients.militery_type_id',
+                'militery_types.name as militery_type_name',
+                'patients.relation_id',
+                'relations.name as relation_name',
+                'patients.commanded_by',
+            ])
+            ->selectRaw('COUNT(*) as count') // aggregate: no fluent equivalent in the query builder
             ->groupBy($idColumn, $nameColumn, ...$demographicColumns)
             ->orderBy($nameColumn)
             ->get();

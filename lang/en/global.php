@@ -4729,7 +4729,6 @@ return [
     'general_report_branch' => 'Branch',
     'general_report_all_branches' => 'All branches',
     'general_report_department' => 'Department',
-    'general_report_department_hint' => 'Applied to laboratory tests only',
     'general_report_all_departments' => 'All departments',
     'general_report_date_from' => 'From date',
     'general_report_date_to' => 'To date',

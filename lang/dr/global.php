@@ -4832,7 +4832,6 @@ return [
     'general_report_branch' => 'شفاخانه',
     'general_report_all_branches' => 'همه شفاخانه ها',
     'general_report_department' => 'دیپارتمنت',
-    'general_report_department_hint' => 'فقط برای تحلیل های لابراتوار تطبیق می شود',
     'general_report_all_departments' => 'همه دیپارتمنت ها',
     'general_report_date_from' => 'از تاریخ',
     'general_report_date_to' => 'تا تاریخ',

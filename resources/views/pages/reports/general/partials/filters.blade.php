@@ -42,7 +42,6 @@
                             </option>
                         @endforeach
                     </select>
-                    <div class="form-text">{{ localize('global.general_report_department_hint') }}</div>
                 </div>
 
                 <div class="col-md-3">

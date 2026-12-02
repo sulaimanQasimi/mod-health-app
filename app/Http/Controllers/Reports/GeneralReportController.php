@@ -106,8 +106,8 @@ class GeneralReportController extends Controller
             'showHeader' => $request->showHeader(),
             'headerLines' => $request->headerLines(),
             'headerLogos' => [
-                'left' => $this->logoPath(config('general_report.header.left_logo')),
-                'right' => $this->logoPath(config('general_report.header.right_logo')),
+                'left' => $this->logoPath(config('general_report.header.left_logo_pdf')),
+                'right' => $this->logoPath(config('general_report.header.right_logo_pdf')),
             ],
         ]);
 

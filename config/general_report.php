@@ -22,6 +22,10 @@ return [
     'header' => [
         'left_logo' => 'images/logos/لوگو قومنداني.JPG',
         'right_logo' => 'images/logos/لوگوی جدید وزارت دفاع ملی.png',
+        // Small versions for the PDF export: mPDF decodes images at full size,
+        // and the 2913x2913 PNG above exhausts PHP's memory.
+        'left_logo_pdf' => 'images/logos/command_logo_pdf.jpg',
+        'right_logo_pdf' => 'images/logos/mod_logo_pdf.jpg',
         'lines' => [
             'line1' => env('GENERAL_REPORT_HEADER_LINE1', 'امارت اسلامی افغانستان'),
             'line2' => env('GENERAL_REPORT_HEADER_LINE2', 'وزارت دفاع ملی'),

@@ -84,10 +84,10 @@
 
                 {{-- Header and title (print options) --}}
                 <div class="col-12">
-                    <a class="d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" href="#gr-print-options"
-                        role="button" aria-expanded="false" aria-controls="gr-print-options">
-                        <i class="bx bx-slider-alt"></i>{{ localize('global.general_report_print_options') }}
-                    </a>
+                    <button class="btn btn-label-primary" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#gr-print-options" aria-expanded="false" aria-controls="gr-print-options">
+                        <i class="bx bx-slider-alt me-1"></i>{{ localize('global.general_report_print_options') }}
+                    </button>
 
                     <div class="collapse mt-3" id="gr-print-options">
                         <div class="row g-3">

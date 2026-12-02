@@ -1,0 +1,156 @@
+/* General report page ------------------------------------------------- */
+
+@font-face {
+    font-family: 'ModFont';
+    src: url('/assets/fonts/mod_font.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+.general-report-header {
+    font-family: 'ModFont', 'Arial', sans-serif;
+    direction: rtl;
+    border-bottom: 2px solid #000;
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.general-report-header-grid {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr) 100px;
+    align-items: center;
+    gap: 1rem;
+    min-height: 120px;
+}
+
+.general-report-header-grid img {
+    max-width: 100px;
+    max-height: 100px;
+    object-fit: contain;
+    justify-self: center;
+}
+
+.general-report-header-lines {
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.7;
+}
+
+.general-report-header-lines div:first-child {
+    font-size: 1.1rem;
+}
+
+.general-report-title {
+    text-align: center;
+    font-weight: 700;
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.general-report-meta {
+    text-align: center;
+    color: #566a7f;
+    margin-bottom: 1.25rem;
+}
+
+.gr-table th,
+.gr-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.gr-table thead th {
+    position: relative;
+}
+
+.gr-table .gr-group {
+    color: #696cff;
+    font-weight: 700;
+    border-inline-start: 2px solid #d9dee3;
+}
+
+.gr-table .gr-first-in-group {
+    border-inline-start: 2px solid #d9dee3;
+}
+
+.gr-hide-col,
+.gr-remove-row {
+    border: 0;
+    background: transparent;
+    padding: 0 0.25rem;
+    line-height: 1;
+    color: #a1acb8;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.gr-table thead th:hover .gr-hide-col,
+.gr-table tbody tr:hover .gr-remove-row {
+    opacity: 1;
+}
+
+.gr-hide-col:hover,
+.gr-remove-row:hover {
+    color: #ff3e1d;
+}
+
+.gr-name-cell {
+    text-align: start;
+    font-weight: 600;
+}
+
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 6mm;
+    }
+
+    #layout-menu,
+    .layout-navbar,
+    .layout-overlay,
+    .drag-target,
+    .template-customizer,
+    .content-footer,
+    .gr-no-print {
+        display: none !important;
+    }
+
+    html,
+    body,
+    .layout-page,
+    .content-wrapper {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+    }
+
+    .container-xxl {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 0 !important;
+    }
+
+    .table-responsive {
+        overflow: visible !important;
+    }
+
+    .gr-widget {
+        break-inside: avoid-page;
+        page-break-inside: avoid;
+    }
+
+    .gr-table {
+        font-size: 11px;
+    }
+
+    .general-report-header,
+    .general-report-header * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

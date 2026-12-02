@@ -1012,6 +1012,11 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('rooms', [\App\Http\Controllers\Api\SelectController::class, 'getRooms'])->name('api.select.rooms');
     });
 
+    // General report (department / hospitalization / lab / prescription statistics)
+    Route::get('reports/general', [\App\Http\Controllers\Reports\GeneralReportController::class, 'index'])
+        ->middleware('permission:show-general-report')
+        ->name('reports.general.index');
+
     // Physiotherapy Reports routes
     Route::prefix('physiotherapy-reports')
         ->middleware('permission:show-physiotherapy-reports')

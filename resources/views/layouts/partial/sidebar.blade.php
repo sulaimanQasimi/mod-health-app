@@ -83,6 +83,15 @@
             </li>
         @endcan
 
+        @can('show-general-report')
+            <li class="menu-item {{ Route::is('reports.general.*') ? 'active' : '' }}">
+                <a href="{{ route('reports.general.index') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
+                    <div>{{ localize('general_report.title') }}</div>
+                </a>
+            </li>
+        @endcan
+
         @can('show-my-visits-menu')
             <li
                 class="menu-item {{ Route::is('appointments.doctorAppointments') || Route::is('appointments.completedAppointments') || Route::is('appointments.departmentAppointments') ? 'active open' : '' }}">

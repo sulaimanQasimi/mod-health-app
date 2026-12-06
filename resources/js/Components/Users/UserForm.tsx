@@ -32,6 +32,7 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
         category_id: user?.category_id ?? '',
         is_doctor: user?.is_doctor ?? false,
         clinic_type: user?.clinic_type ?? '',
+        finance_counter_id: user?.finance_counter_id ?? '',
         roles: user?.roles ?? [],
         permissions: user?.permissions ?? [],
         avatar: null as File | null,
@@ -239,6 +240,7 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
                                             branch_id: value,
                                             department_id: '',
                                             section_id: '',
+                                            finance_counter_id: '',
                                         });
                                     }}
                                     options={formData.branches.map((branch) => ({
@@ -313,6 +315,30 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
                                     }))}
                                     placeholder={t('global.select')}
                                 />
+                            </div>
+                            <div>
+                                <Label>{t('global.finance_counter')}</Label>
+                                <SearchableSelect
+                                    value={data.finance_counter_id}
+                                    onChange={(value) => setData('finance_counter_id', value)}
+                                    options={[
+                                        { value: '', label: t('global.select') },
+                                        ...formData.financeCounters
+                                            .filter((counter) =>
+                                                data.branch_id
+                                                    ? String(counter.branch_id) === data.branch_id
+                                                    : true,
+                                            )
+                                            .map((counter) => ({
+                                                value: String(counter.id),
+                                                label: `${counter.name} (${counter.code})`,
+                                            })),
+                                    ]}
+                                    placeholder={t('global.select')}
+                                />
+                                {errors.finance_counter_id && (
+                                    <p className="mt-1 text-xs text-red-600">{errors.finance_counter_id}</p>
+                                )}
                             </div>
                             <div className="flex items-end">
                                 <div className="flex items-center gap-2">

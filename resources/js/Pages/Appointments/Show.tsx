@@ -26,6 +26,7 @@ import {
     RelatedVisitsSection,
     UnderReviewSection,
 } from '../../Components/Appointments/Sections';
+import PatientBillingSummary from '../../Components/Finance/PatientBillingSummary';
 import DashboardLayout from '../../Components/Layout/DashboardLayout';
 import AppointmentPageHeader from '../../Components/Appointments/AppointmentPageHeader';
 import AppointmentShowHeaderActions from '../../Components/Appointments/AppointmentShowHeaderActions';
@@ -86,6 +87,7 @@ interface ShowAppointmentProps {
         complete: string;
         assignDoctor: string;
         legacyShow: string;
+        billingSummary?: string;
     };
 }
 
@@ -159,6 +161,15 @@ export default function ShowAppointment({
                         ))}
                     </div>
                 </Card>
+
+                {urls.billingSummary && (
+                    <Card className="border !shadow-sm">
+                        <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+                            {t('global.finance_invoices')}
+                        </h2>
+                        <PatientBillingSummary summaryUrl={urls.billingSummary} />
+                    </Card>
+                )}
 
                 <Card className="border !shadow-sm">
                     <h2 className="mb-4 flex items-center gap-2 text-sm text-gray-900 dark:text-white">

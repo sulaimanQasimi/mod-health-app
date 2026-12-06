@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Department;
+use App\Models\FinanceCounter;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Section;
@@ -126,6 +127,9 @@ class UserController extends Controller
         $user->category_id = $request->category_id;
         $user->is_doctor = $request->boolean('is_doctor');
         $user->clinic_type = $request->clinic_type;
+        $user->finance_counter_id = $request->filled('finance_counter_id')
+            ? (int) $request->finance_counter_id
+            : null;
         $user->status = 1;
         $user->password = Hash::make($request->password);
 
@@ -171,6 +175,9 @@ class UserController extends Controller
             'clinic_type',
         ]);
 
+        $data['finance_counter_id'] = $request->filled('finance_counter_id')
+            ? (int) $request->finance_counter_id
+            : null;
         $data['is_doctor'] = $request->boolean('is_doctor');
 
         if ($request->filled('password')) {
@@ -304,6 +311,7 @@ class UserController extends Controller
             'category_id' => $user->category_id ? (string) $user->category_id : '',
             'is_doctor' => (bool) $user->is_doctor,
             'clinic_type' => $user->clinic_type ?? '',
+            'finance_counter_id' => $user->finance_counter_id ? (string) $user->finance_counter_id : '',
             'avatar_url' => $user->avatar
                 ? asset('storage/'.$user->avatar)
                 : asset('assets/img/avatars/1.png'),
@@ -329,6 +337,10 @@ class UserController extends Controller
                 ['value' => 'clinic', 'label_key' => 'global.clinic'],
                 ['value' => 'both', 'label_key' => 'global.both'],
             ],
+            'financeCounters' => FinanceCounter::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'branch_id']),
             'defaultAvatar' => asset('assets/img/avatars/1.png'),
         ];
     }

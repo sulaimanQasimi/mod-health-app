@@ -12,7 +12,11 @@ class OperationType extends Model
 
     use SoftDeletes;
 
-    protected $fillable = ['name','branch_id','department_id'];
+    protected $fillable = ['name', 'branch_id', 'department_id', 'price'];
+
+    protected $casts = [
+        'price' => 'decimal:2',
+    ];
 
     public function department()
     {

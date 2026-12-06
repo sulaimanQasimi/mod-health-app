@@ -32,6 +32,7 @@ class CreateUserRequest extends FormRequest
             'section_id' => 'required|exists:sections,id',
             'category_id' => 'nullable|exists:categories,id',
             'clinic_type' => 'nullable|in:hospital,clinic,both',
+            'finance_counter_id' => 'nullable|exists:finance_counters,id',
             'is_doctor' => 'nullable|boolean',
             'avatar' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'roles' => 'nullable|array',

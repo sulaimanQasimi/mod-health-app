@@ -139,10 +139,19 @@ class PurchaseService
             $packs = (int) ($row['packs'] ?? 0);
             $units = (int) ($row['units'] ?? 0);
             $qtyUnits = PackQuantity::toUnits($packs, $units, $unitsPerPack);
+            $purchasePrice = (float) ($row['purchase_price'] ?? 0);
+            $companyPrice = (float) ($row['company_price'] ?? 0);
+            $discountPercent = min(100, max(0, (float) ($row['discount_percent'] ?? 0)));
             $unitSale = (float) ($row['unit_sale_price'] ?? 0);
             $packPrice = $unitsPerPack > 1
                 ? (float) ($row['pack_price'] ?? ($unitSale > 0 ? $unitSale * $unitsPerPack : 0))
                 : ($unitSale > 0 ? $unitSale * $unitsPerPack : (float) ($row['pack_price'] ?? 0));
+
+            // Company price is per unit; derive sale unit/pack from it after discount when omitted.
+            if ($companyPrice > 0 && $packPrice <= 0 && $unitSale <= 0) {
+                $unitSale = round($companyPrice * (1 - ($discountPercent / 100)), 2);
+                $packPrice = round($unitSale * $unitsPerPack, 2);
+            }
 
             PurchaseItem::query()->create([
                 'purchase_id' => $purchase->id,
@@ -153,7 +162,9 @@ class PurchaseService
                 'units' => $units,
                 'qty_units' => $qtyUnits,
                 'units_per_pack' => $unitsPerPack,
-                'purchase_price' => 0,
+                'purchase_price' => $purchasePrice,
+                'company_price' => $companyPrice,
+                'discount_percent' => $discountPercent,
                 'unit_sale_price' => $unitSale,
                 'pack_price' => $packPrice,
             ]);

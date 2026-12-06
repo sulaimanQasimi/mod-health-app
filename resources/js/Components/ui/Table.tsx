@@ -32,7 +32,12 @@ interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
 export function Table({ className = '', embedded = false, children, ...props }: TableProps) {
     const table = (
         <table
-            className={mergeClasses('w-full min-w-[960px] border-collapse text-base', className)}
+            className={mergeClasses(
+                'w-full border-collapse text-base',
+                // Default min width only when caller does not override min-w-*
+                !/(^|\s)(!)?min-w-/.test(className) && 'min-w-[720px]',
+                className,
+            )}
             {...props}
         >
             {children}
@@ -40,12 +45,18 @@ export function Table({ className = '', embedded = false, children, ...props }: 
     );
 
     if (embedded) {
-        return <div className="min-w-0 w-full overflow-x-auto">{table}</div>;
+        return (
+            <div className="min-w-0 max-w-full w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+                {table}
+            </div>
+        );
     }
 
     return (
-        <div className="min-w-0 w-full overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-            <div className="overflow-x-auto">{table}</div>
+        <div className="min-w-0 max-w-full w-full overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+                {table}
+            </div>
         </div>
     );
 }

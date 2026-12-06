@@ -388,6 +388,7 @@ class AppointmentController extends Controller
                 'complete' => route('appointments.complete', $appointment),
                 'assignDoctor' => route('appointments.assign-doctor', $appointment),
                 'legacyShow' => url("/appointments/show/{$appointment->id}"),
+                'billingSummary' => route('appointments.billing.summary', $appointment),
             ],
         ]);
     }

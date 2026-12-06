@@ -34,8 +34,8 @@ export default function InventoryModuleNav({
     const { t } = useTranslation();
 
     return (
-        <nav className="overflow-x-auto">
-            <div className="flex min-w-max items-stretch gap-0.5">
+        <nav className="-mx-0.5 min-w-0 max-w-full overflow-x-auto overscroll-x-contain px-0.5 [scrollbar-width:thin]">
+            <div className="flex w-max min-w-0 items-stretch gap-0.5">
                 {TABS.map((tab) => {
                     const isActive = active === tab.key;
                     return (

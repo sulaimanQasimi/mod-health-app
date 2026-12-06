@@ -46,6 +46,7 @@ class OperationTypeController extends Controller
                 'branch_name' => $operationType->branch?->name,
                 'department_id' => $operationType->department_id,
                 'department_name' => $operationType->department?->name,
+                'price' => $operationType->price,
             ]),
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'filterOptions' => [
@@ -85,6 +86,7 @@ class OperationTypeController extends Controller
             'name' => 'required|string|max:191',
             'branch_id' => 'required|exists:branches,id',
             'department_id' => 'required|exists:departments,id',
+            'price' => 'nullable|numeric|min:0',
         ]);
 
         OperationType::create($data);
@@ -104,6 +106,7 @@ class OperationTypeController extends Controller
                 'name' => $operationType->name,
                 'branch_id' => (string) $operationType->branch_id,
                 'department_id' => (string) $operationType->department_id,
+                'price' => (string) ($operationType->price ?? '0'),
             ],
             'formData' => $this->buildFormData(),
             'urls' => $this->formUrls($operationType),
@@ -118,6 +121,7 @@ class OperationTypeController extends Controller
             'name' => 'required|string|max:191',
             'branch_id' => 'required|exists:branches,id',
             'department_id' => 'required|exists:departments,id',
+            'price' => 'nullable|numeric|min:0',
         ]);
 
         $operationType->update($data);

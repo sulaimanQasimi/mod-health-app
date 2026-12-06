@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Alert, Badge, Button, Label, Spinner, TextInput } from 'flowbite-react';
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FinanceCounterBar, { FinanceCounterPayload } from '../../../Components/Finance/FinanceCounterBar';
+import InvoicePayModal, { InvoicePayTarget } from '../../../Components/Finance/InvoicePayModal';
 import DashboardLayout from '../../../Components/Layout/DashboardLayout';
 import SettingsEmptyState from '../../../Components/Settings/SettingsEmptyState';
 import SettingsPagination from '../../../Components/Settings/SettingsPagination';
@@ -10,7 +12,9 @@ import TableActionButton from '../../../Components/ui/TableActionButton';
 import { TableActionsCell } from '../../../Components/ui/TableActions';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { PaginatedResult } from '../../../types/settings';
+import { openReceiptSlip } from '../../../utils/openReceiptSlip';
 import { buildPaginationSummary } from '../../../utils/pagination';
+import { settingsActionClasses } from '../../../utils/settingsUi';
 
 interface InvoiceRow {
     id: number;
@@ -18,12 +22,17 @@ interface InvoiceRow {
     patient_name: string;
     source: string | null;
     department_name: string | null;
+    billing_scope: string;
+    billing_scope_label: string;
     status: string;
     total: number | string;
     paid_amount: number | string;
     issued_at: string | null;
     paid_at: string | null;
+    can_pay: boolean;
     show_url: string;
+    pay_url: string;
+    receipt_url: string | null;
 }
 
 type StatusFilter = '' | 'draft' | 'issued' | 'paid' | 'unpaid';
@@ -49,21 +58,49 @@ export default function FinanceInvoicesIndex({
     invoices,
     filters: serverFilters,
     stats,
+    permissions,
     urls,
+    financeCounter,
+    scopeOptions,
     flash,
 }: {
     invoices: PaginatedResult<InvoiceRow>;
-    filters: { search: string; status: string; per_page: string };
+    filters: { search: string; status: string; billing_scope: string; per_page: string };
     stats: { draft: number; issued: number; paid: number };
     permissions: { pay: boolean; issue: boolean };
-    urls: { index: string };
-    flash?: { success?: string | null; error?: string | null };
+    financeCounter: FinanceCounterPayload;
+    scopeOptions: Array<{ value: string; label: string }>;
+    urls: { index: string; selectCounter: string };
+    flash?: { success?: string | null; error?: string | null; receipt_print_url?: string | null };
 }) {
     const { t, direction } = useTranslation();
     const [filters, setFilters] = useState(serverFilters);
     const [processing, setProcessing] = useState(false);
+    const [paying, setPaying] = useState(false);
+    const [payTarget, setPayTarget] = useState<InvoicePayTarget | null>(null);
+    const [alert, setAlert] = useState<{ success?: string | null; error?: string | null }>({
+        success: flash?.success ?? null,
+        error: flash?.error ?? null,
+    });
+    const openedReceiptUrl = useRef<string | null>(null);
 
     useEffect(() => setFilters(serverFilters), [serverFilters]);
+
+    useEffect(() => {
+        setAlert({
+            success: flash?.success ?? null,
+            error: flash?.error ?? null,
+        });
+    }, [flash?.success, flash?.error]);
+
+    useEffect(() => {
+        const url = flash?.receipt_print_url;
+        if (!url || openedReceiptUrl.current === url) {
+            return;
+        }
+        openedReceiptUrl.current = url;
+        openReceiptSlip(url);
+    }, [flash?.receipt_print_url]);
 
     const applyFilters = useCallback(
         (next: typeof filters) => {
@@ -106,6 +143,48 @@ export default function FinanceInvoicesIndex({
         );
     }, [invoices.data]);
 
+    const openPayModal = (item: InvoiceRow) => {
+        if (!permissions.pay || !item.can_pay) {
+            return;
+        }
+        setPayTarget({
+            id: item.id,
+            patient_name: item.patient_name,
+            total: item.total,
+            paid_amount: item.paid_amount,
+            remaining: Math.max(0, toNumber(item.total) - toNumber(item.paid_amount)),
+            pay_url: item.pay_url,
+        });
+    };
+
+    const submitPay = ({ method, notes }: { method: string; notes: string }) => {
+        if (!payTarget) {
+            return;
+        }
+        setPaying(true);
+        router.post(
+            payTarget.pay_url,
+            {
+                method,
+                notes,
+                finance_counter_id: financeCounter.active?.id ?? '',
+            },
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    setPayTarget(null);
+                    const printUrl = (page.props as { flash?: { receipt_print_url?: string | null } })?.flash
+                        ?.receipt_print_url;
+                    if (printUrl) {
+                        openedReceiptUrl.current = printUrl;
+                        openReceiptSlip(printUrl);
+                    }
+                },
+                onFinish: () => setPaying(false),
+            },
+        );
+    };
+
     const chips: Array<{
         key: StatusFilter;
         label: string;
@@ -136,13 +215,13 @@ export default function FinanceInvoicesIndex({
             countClass: 'text-amber-900 dark:text-amber-100',
         },
         {
-            key: 'draft',
-            label: t('global.invoice_status_draft'),
-            count: stats.draft,
-            icon: 'bx-edit-alt',
-            active: 'border-gray-400 bg-white ring-2 ring-gray-200 dark:border-gray-500 dark:bg-gray-800',
-            idle: 'border-gray-200 bg-white/70 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900/50',
-            countClass: 'text-gray-900 dark:text-white',
+            key: 'issued',
+            label: t('global.invoice_status_issued'),
+            count: stats.issued,
+            icon: 'bx-send',
+            active: 'border-orange-400 bg-orange-50 ring-2 ring-orange-200 dark:border-orange-700 dark:bg-orange-950/40 dark:ring-orange-900',
+            idle: 'border-orange-100 bg-orange-50/50 hover:border-orange-200 dark:border-orange-900/40 dark:bg-orange-950/20',
+            countClass: 'text-orange-900 dark:text-orange-100',
         },
         {
             key: 'paid',
@@ -196,16 +275,18 @@ export default function FinanceInvoicesIndex({
                     </div>
                 </section>
 
-                {flash?.success && (
-                    <Alert color="success" onDismiss={() => undefined}>
-                        {flash.success}
+                {alert.success && (
+                    <Alert color="success" onDismiss={() => setAlert((prev) => ({ ...prev, success: null }))}>
+                        {alert.success}
                     </Alert>
                 )}
-                {flash?.error && (
-                    <Alert color="failure" onDismiss={() => undefined}>
-                        {flash.error}
+                {alert.error && (
+                    <Alert color="failure" onDismiss={() => setAlert((prev) => ({ ...prev, error: null }))}>
+                        {alert.error}
                     </Alert>
                 )}
+
+                <FinanceCounterBar financeCounter={financeCounter} selectUrl={urls.selectCounter} />
 
                 <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-5">
                     <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -333,10 +414,10 @@ export default function FinanceInvoicesIndex({
                                                 <TableHeader>{t('global.patient_name')}</TableHeader>
                                                 <TableHeader>{t('global.department')}</TableHeader>
                                                 <TableHeader>{t('global.invoice_source')}</TableHeader>
+                                                <TableHeader>{t('global.billing_scope')}</TableHeader>
                                                 <TableHeader>{t('global.status')}</TableHeader>
                                                 <TableHeader>{t('global.price')}</TableHeader>
                                                 <TableHeader>{t('global.paid_amount')}</TableHeader>
-                                                <TableHeader>UUID</TableHeader>
                                                 <TableHeader align="center">{t('global.actions')}</TableHeader>
                                             </TableRow>
                                         </TableHead>
@@ -347,6 +428,7 @@ export default function FinanceInvoicesIndex({
                                                     0,
                                                     toNumber(item.total) - toNumber(item.paid_amount),
                                                 );
+                                                const canPayHere = permissions.pay && item.can_pay;
                                                 return (
                                                     <TableRow
                                                         key={item.id}
@@ -364,6 +446,9 @@ export default function FinanceInvoicesIndex({
                                                             >
                                                                 {item.patient_name || '—'}
                                                             </Link>
+                                                            <div className="mt-0.5 font-mono text-[11px] text-gray-400">
+                                                                {item.uuid}
+                                                            </div>
                                                             {item.issued_at && (
                                                                 <div className="mt-0.5 text-xs text-gray-400">
                                                                     {item.issued_at}
@@ -372,6 +457,7 @@ export default function FinanceInvoicesIndex({
                                                         </TableCell>
                                                         <TableCell muted>{item.department_name ?? '—'}</TableCell>
                                                         <TableCell muted>{item.source ?? '—'}</TableCell>
+                                                        <TableCell muted>{item.billing_scope_label}</TableCell>
                                                         <TableCell>
                                                             <div className="flex flex-wrap items-center gap-1.5">
                                                                 <Badge color={statusBadgeColor(item.status)}>
@@ -395,10 +481,26 @@ export default function FinanceInvoicesIndex({
                                                                 </div>
                                                             )}
                                                         </TableCell>
-                                                        <TableCell className="max-w-[140px] truncate font-mono text-xs text-gray-500">
-                                                            {item.uuid}
-                                                        </TableCell>
                                                         <TableActionsCell>
+                                                            {canPayHere && (
+                                                                <TableActionButton
+                                                                    kind="accept"
+                                                                    icon="bx-money"
+                                                                    label={t('global.mark_as_paid')}
+                                                                    title={t('global.record_payment')}
+                                                                    onClick={() => openPayModal(item)}
+                                                                    disabled={paying}
+                                                                />
+                                                            )}
+                                                            {item.receipt_url && (
+                                                                <TableActionButton
+                                                                    kind="custom"
+                                                                    icon="bx-printer"
+                                                                    title={t('global.print_receipt')}
+                                                                    className={settingsActionClasses.view}
+                                                                    onClick={() => openReceiptSlip(item.receipt_url!)}
+                                                                />
+                                                            )}
                                                             <TableActionButton kind="view" href={item.show_url} />
                                                         </TableActionsCell>
                                                     </TableRow>
@@ -417,6 +519,14 @@ export default function FinanceInvoicesIndex({
                     )}
                 </section>
             </div>
+
+            <InvoicePayModal
+                open={payTarget !== null}
+                invoice={payTarget}
+                processing={paying}
+                onClose={() => !paying && setPayTarget(null)}
+                onConfirm={submitPay}
+            />
         </DashboardLayout>
     );
 }

@@ -17,6 +17,8 @@ class PurchaseItem extends Model
         'qty_units',
         'units_per_pack',
         'purchase_price',
+        'company_price',
+        'discount_percent',
         'unit_sale_price',
         'pack_price',
         'stock_id',
@@ -29,6 +31,8 @@ class PurchaseItem extends Model
         'qty_units' => 'integer',
         'units_per_pack' => 'integer',
         'purchase_price' => 'decimal:2',
+        'company_price' => 'decimal:2',
+        'discount_percent' => 'decimal:2',
         'unit_sale_price' => 'decimal:2',
         'pack_price' => 'decimal:2',
     ];

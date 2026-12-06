@@ -30,6 +30,7 @@ interface RoomFormProps {
         branch_id: string;
         floor_id: string;
         department_id: string | null;
+        daily_rate?: string;
     };
 }
 
@@ -41,6 +42,7 @@ export default function RoomForm({ mode, urls, formData, room }: RoomFormProps) 
         floor_id: room?.floor_id ?? '',
         name: room?.name ?? '',
         department_id: room?.department_id ?? '',
+        daily_rate: room?.daily_rate ?? '0',
     });
 
     const floorsForBranch = useMemo(
@@ -129,6 +131,23 @@ export default function RoomForm({ mode, urls, formData, room }: RoomFormProps) 
                     />
                     {errors.department_id && (
                         <p className="mt-0.5 text-[11px] text-red-600">{errors.department_id}</p>
+                    )}
+                </div>
+                <div>
+                    <Label htmlFor="daily_rate" className="mb-0.5 !text-[11px]">
+                        {t('global.daily_rate')}
+                    </Label>
+                    <TextInput
+                        id="daily_rate"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        sizing="sm"
+                        value={data.daily_rate}
+                        onChange={(event) => setData('daily_rate', event.target.value)}
+                    />
+                    {errors.daily_rate && (
+                        <p className="mt-0.5 text-[11px] text-red-600">{errors.daily_rate}</p>
                     )}
                 </div>
             </div>

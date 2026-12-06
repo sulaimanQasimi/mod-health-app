@@ -54,6 +54,7 @@ class RoomController extends Controller
                 'branch_name' => $room->branch?->name,
                 'department_name' => $room->department?->name,
                 'beds_count' => (int) ($room->beds_count ?? 0),
+                'daily_rate' => $room->daily_rate,
             ]),
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
             'filterOptions' => [
@@ -169,6 +170,7 @@ class RoomController extends Controller
                 'branch_id' => (string) $room->branch_id,
                 'floor_id' => (string) $room->floor_id,
                 'department_id' => $room->department_id ? (string) $room->department_id : '',
+                'daily_rate' => (string) ($room->daily_rate ?? '0'),
             ],
             'formData' => $this->buildFormData(),
             'urls' => $this->formUrls($room),
@@ -237,6 +239,7 @@ class RoomController extends Controller
             'branch_id' => 'required|exists:branches,id',
             'floor_id' => 'required|exists:floors,id',
             'department_id' => 'nullable|exists:departments,id',
+            'daily_rate' => 'nullable|numeric|min:0',
         ]);
 
         if (empty($data['department_id'])) {

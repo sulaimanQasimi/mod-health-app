@@ -120,10 +120,7 @@ class PharmacyDispenseService
             );
 
             $invoiceable = $this->resolveInvoiceable($prescription);
-            $invoice = $this->invoices->openInvoiceFor($invoiceable, [
-                'patient_id' => (int) ($prescription->patient_id ?? $invoiceable->getAttribute('patient_id')),
-                'branch_id' => (int) ($prescription->branch_id ?? $invoiceable->getAttribute('branch_id')),
-            ]);
+            $invoice = $this->invoices->openPharmacyInvoice($invoiceable);
 
             $medicineName = $medicine->name ?? '#'.$locked->id;
 

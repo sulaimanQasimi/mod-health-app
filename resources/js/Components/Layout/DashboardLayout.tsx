@@ -107,7 +107,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 )}
             >
                 <Navbar onMenuToggle={toggleSidebar} sidebarOpen={sidebarOpen} />
-                <main className="flex-1 p-2 sm:p-3">{children}</main>
+                <main className="min-w-0 max-w-full flex-1 overflow-x-hidden p-2 sm:p-3">{children}</main>
             </div>
         </div>
     );

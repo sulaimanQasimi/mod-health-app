@@ -157,15 +157,6 @@ class SidebarMenuService
 
             if (
                 $user->hasRole(['admin', 'super_admin'])
-                || $user->hasActivePharmacyRole(['manager'])
-            ) {
-                $pharmacyChildren[] = $this->item('incomes', 'global.medicine_purchases', null, 'incomes.index');
-                $pharmacyChildren[] = $this->item('outcomes', 'global.pharmacy_outcomes', null, 'outcomes.index');
-                $pharmacyChildren[] = $this->item('outcomes-report', 'global.pharmacy_outcomes_report', null, 'outcomes.report');
-            }
-
-            if (
-                $user->hasRole(['admin', 'super_admin'])
                 || $user->can('Medicine.Show')
                 || $user->hasActivePharmacyRole(['manager', 'procurement', 'staff'])
             ) {
@@ -178,8 +169,6 @@ class SidebarMenuService
                     'prescription-stocks.*',
                     'pharmacy-fulfillments.*',
                     'pharmacy-stock.*',
-                    'incomes.*',
-                    'outcomes.*',
                     'medicine-types.*',
                 ], $pharmacyChildren);
             }
@@ -217,6 +206,8 @@ class SidebarMenuService
                 'finance.*',
             ], [
                 $this->item('finance-invoices', 'global.finance_invoices', null, 'finance.invoices.index'),
+                $this->item('finance-counters', 'global.finance_counters', null, 'finance.counters.index'),
+                $this->item('finance-blood-prices', 'global.blood_component_prices', null, 'finance.blood-prices.index'),
             ]);
         }
 

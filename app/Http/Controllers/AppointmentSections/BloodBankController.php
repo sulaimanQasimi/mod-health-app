@@ -8,6 +8,7 @@ use App\Jobs\SendNewBloodBankNotification;
 use App\Models\Appointment;
 use App\Models\BloodBank;
 use App\Models\BloodBankTest;
+use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,12 @@ class BloodBankController extends Controller
 
             return $bloodBank;
         });
+
+        try {
+            app(InvoiceService::class)->syncBloodRequestCharge($bloodBank);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         SendNewBloodBankNotification::dispatch($bloodBank->created_by, $bloodBank->id);
 

@@ -91,6 +91,7 @@ export interface UserFormData {
     roles: UserFormOption[];
     permissions: UserFormOption[];
     clinicTypes: Array<{ value: string; label_key: string }>;
+    financeCounters: Array<{ id: number; name: string; code: string; branch_id: number }>;
     defaultAvatar: string;
 }
 
@@ -105,6 +106,7 @@ export interface UserFormValues {
     category_id: string;
     is_doctor: boolean;
     clinic_type: string;
+    finance_counter_id?: string;
     avatar_url: string;
     roles: string[];
     permissions: string[];

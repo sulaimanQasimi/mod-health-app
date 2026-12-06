@@ -22,12 +22,29 @@ class Invoice extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const SCOPE_APPOINTMENT_FEE = 'appointment_fee';
+
+    public const SCOPE_LAB = 'lab';
+
+    public const SCOPE_PHARMACY = 'pharmacy';
+
+    public const SCOPE_BLOOD = 'blood';
+
+    public const SCOPE_OPERATION = 'operation';
+
+    public const SCOPE_HOSPITALIZATION_ROOM = 'hospitalization_room';
+
+    public const SCOPE_HOSPITALIZATION_SERVICES = 'hospitalization_services';
+
+    public const SCOPE_LEGACY = 'legacy';
+
     protected $fillable = [
         'uuid',
         'patient_id',
         'invoiceable_type',
         'invoiceable_id',
         'branch_id',
+        'billing_scope',
         'status',
         'subtotal',
         'total',
@@ -114,5 +131,34 @@ class Invoice extends Model
             'subtotal' => $subtotal,
             'total' => $subtotal,
         ])->save();
+    }
+
+    public static function scopeForItemType(string $itemType): string
+    {
+        return match ($itemType) {
+            InvoiceItem::TYPE_APPOINTMENT_FEE => self::SCOPE_APPOINTMENT_FEE,
+            InvoiceItem::TYPE_LAB_TEST => self::SCOPE_LAB,
+            InvoiceItem::TYPE_PHARMACY_MEDICINE => self::SCOPE_PHARMACY,
+            InvoiceItem::TYPE_BLOOD_REQUEST => self::SCOPE_BLOOD,
+            InvoiceItem::TYPE_OPERATION_FEE => self::SCOPE_OPERATION,
+            InvoiceItem::TYPE_HOSPITALIZATION_ROOM_DAY => self::SCOPE_HOSPITALIZATION_ROOM,
+            default => self::SCOPE_HOSPITALIZATION_SERVICES,
+        };
+    }
+
+    public static function scopeLabel(string $scope): string
+    {
+        $key = match ($scope) {
+            self::SCOPE_APPOINTMENT_FEE => 'global.billing_scope_appointment_fee',
+            self::SCOPE_LAB => 'global.billing_scope_lab',
+            self::SCOPE_PHARMACY => 'global.billing_scope_pharmacy',
+            self::SCOPE_BLOOD => 'global.billing_scope_blood',
+            self::SCOPE_OPERATION => 'global.billing_scope_operation',
+            self::SCOPE_HOSPITALIZATION_ROOM => 'global.billing_scope_hospitalization_room',
+            self::SCOPE_HOSPITALIZATION_SERVICES => 'global.billing_scope_hospitalization_services',
+            default => 'global.billing_scope_legacy',
+        };
+
+        return localize($key);
     }
 }

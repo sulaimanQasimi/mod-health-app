@@ -16,6 +16,12 @@ class InvoiceItem extends Model
 
     public const TYPE_CUSTOM = 'custom';
 
+    public const TYPE_BLOOD_REQUEST = 'blood_request';
+
+    public const TYPE_OPERATION_FEE = 'operation_fee';
+
+    public const TYPE_HOSPITALIZATION_ROOM_DAY = 'hospitalization_room_day';
+
     public const PAYMENT_UNPAID = 'unpaid';
 
     public const PAYMENT_PAID = 'paid';

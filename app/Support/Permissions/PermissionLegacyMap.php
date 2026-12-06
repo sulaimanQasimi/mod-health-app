@@ -342,6 +342,8 @@ final class PermissionLegacyMap
             'access-finance' => 'Finance.Show',
             'manage-finance' => 'Finance.Manage',
             'pay-invoices' => 'Invoice.Pay',
+            'manage-finance-counters' => 'FinanceCounter.Edit',
+            'assign-finance-counter' => 'FinanceCounter.Assign',
 
             // Late leftovers
             'view-prescriptions' => 'Prescription.Show',

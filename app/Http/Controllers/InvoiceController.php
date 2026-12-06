@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\PaginatesInertiaIndex;
+use App\Models\FinanceCounter;
 use App\Models\Invoice;
 use App\Models\PaymentReceipt;
 use App\Services\InvoiceService;
+use App\Support\FinanceCounterSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,7 +18,7 @@ class InvoiceController extends Controller
 {
     use PaginatesInertiaIndex;
 
-    private const FILTER_KEYS = ['search', 'status', 'per_page'];
+    private const FILTER_KEYS = ['search', 'status', 'billing_scope', 'per_page'];
 
     public function __construct(private readonly InvoiceService $invoices)
     {
@@ -27,13 +29,28 @@ class InvoiceController extends Controller
         $this->authorizeFinance($request);
 
         $user = $request->user();
+        $activeCounter = FinanceCounterSession::activeCounter($user);
+
         $query = Invoice::query()
             ->with([
                 'patient:id,name,last_name',
                 'invoiceable',
+                'receipts:id,uuid,invoice_id',
             ])
             ->where('branch_id', $user->branch_id)
+            ->where('billing_scope', '!=', Invoice::SCOPE_LEGACY)
             ->latest('id');
+
+        if ($activeCounter) {
+            $scopes = $activeCounter->allowed_scopes ?? [];
+            if (! empty($scopes)) {
+                $query->whereIn('billing_scope', $scopes);
+            }
+        }
+
+        if ($request->filled('billing_scope')) {
+            $query->where('billing_scope', $request->billing_scope);
+        }
 
         if ($request->filled('status')) {
             if ($request->status === 'unpaid') {
@@ -57,11 +74,21 @@ class InvoiceController extends Controller
         $paginator = $this->paginateQuery($query, $request);
 
         return Inertia::render('Finance/Invoices/Index', [
-            'invoices' => $this->paginationPayload($paginator, function (Invoice $invoice) {
+            'invoices' => $this->paginationPayload($paginator, function (Invoice $invoice) use ($user) {
                 $appointment = $invoice->appointment();
                 if ($appointment && ! $appointment->relationLoaded('department')) {
                     $appointment->load('department:id,name');
                 }
+
+                $canPay = $this->canPay($user)
+                    && $invoice->status !== Invoice::STATUS_PAID
+                    && $invoice->status !== Invoice::STATUS_CANCELLED
+                    && $activeCounter
+                    && $activeCounter->allowsScope((string) $invoice->billing_scope);
+
+                $latestReceiptUuid = $invoice->status === Invoice::STATUS_PAID
+                    ? $invoice->receipts->sortByDesc('id')->first()?->uuid
+                    : null;
 
                 return [
                     'id' => $invoice->id,
@@ -69,12 +96,19 @@ class InvoiceController extends Controller
                     'patient_name' => trim(($invoice->patient?->name ?? '').' '.($invoice->patient?->last_name ?? '')),
                     'source' => class_basename((string) $invoice->invoiceable_type),
                     'department_name' => $appointment?->department?->name,
+                    'billing_scope' => $invoice->billing_scope,
+                    'billing_scope_label' => Invoice::scopeLabel((string) $invoice->billing_scope),
                     'status' => $invoice->status,
                     'total' => $invoice->total,
                     'paid_amount' => $invoice->paid_amount,
                     'issued_at' => $invoice->issued_at?->format('Y-m-d H:i'),
                     'paid_at' => $invoice->paid_at?->format('Y-m-d H:i'),
+                    'can_pay' => $canPay,
                     'show_url' => route('finance.invoices.show', $invoice),
+                    'pay_url' => route('finance.invoices.pay', $invoice),
+                    'receipt_url' => $latestReceiptUuid
+                        ? route('finance.receipts.print', $latestReceiptUuid)
+                        : null,
                 ];
             }),
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
@@ -87,12 +121,19 @@ class InvoiceController extends Controller
                 'pay' => $this->canPay($user),
                 'issue' => $this->canPay($user),
             ],
+            'financeCounter' => $this->counterPayload($user, $activeCounter),
+            'scopeOptions' => collect(FinanceCounter::allBillingScopes())
+                ->map(fn (string $scope) => ['value' => $scope, 'label' => Invoice::scopeLabel($scope)])
+                ->values()
+                ->all(),
             'urls' => [
                 'index' => route('finance.invoices.index'),
+                'selectCounter' => route('finance.counters.select'),
             ],
             'flash' => [
                 'success' => session('success'),
                 'error' => session('error'),
+                'receipt_print_url' => session('receipt_print_url'),
             ],
         ]);
     }
@@ -118,12 +159,15 @@ class InvoiceController extends Controller
         }
 
         $latestReceipt = $invoice->receipts->sortByDesc('id')->first();
+        $activeCounter = FinanceCounterSession::activeCounter($request->user());
 
         return Inertia::render('Finance/Invoices/Show', [
             'invoice' => [
                 'id' => $invoice->id,
                 'uuid' => $invoice->uuid,
                 'status' => $invoice->status,
+                'billing_scope' => $invoice->billing_scope,
+                'billing_scope_label' => Invoice::scopeLabel((string) $invoice->billing_scope),
                 'source' => class_basename((string) $invoice->invoiceable_type),
                 'subtotal' => $invoice->subtotal,
                 'total' => $invoice->total,
@@ -154,18 +198,25 @@ class InvoiceController extends Controller
             'receiptUrl' => $latestReceipt
                 ? route('finance.receipts.print', $latestReceipt)
                 : null,
+            'financeCounter' => $this->counterPayload($request->user(), $activeCounter),
             'permissions' => [
-                'pay' => $this->canPay($request->user()) && $invoice->status !== Invoice::STATUS_PAID && $invoice->status !== Invoice::STATUS_CANCELLED,
+                'pay' => $this->canPay($request->user())
+                    && $invoice->status !== Invoice::STATUS_PAID
+                    && $invoice->status !== Invoice::STATUS_CANCELLED
+                    && $activeCounter
+                    && $activeCounter->allowsScope((string) $invoice->billing_scope),
                 'issue' => $this->canPay($request->user()) && $invoice->status === Invoice::STATUS_DRAFT,
             ],
             'urls' => [
                 'index' => route('finance.invoices.index'),
                 'issue' => route('finance.invoices.issue', $invoice),
                 'pay' => route('finance.invoices.pay', $invoice),
+                'selectCounter' => route('finance.counters.select'),
             ],
             'flash' => [
                 'success' => session('success'),
                 'error' => session('error'),
+                'receipt_print_url' => session('receipt_print_url'),
             ],
         ]);
     }
@@ -197,7 +248,11 @@ class InvoiceController extends Controller
             'method' => 'nullable|in:cash,card,other',
             'notes' => 'nullable|string|max:1000',
             'amount' => 'nullable|numeric|min:0',
+            'finance_counter_id' => 'nullable|integer|exists:finance_counters,id',
         ]);
+
+        $counterId = (int) ($data['finance_counter_id'] ?? FinanceCounterSession::activeCounterId($request->user()));
+        $data['finance_counter_id'] = $counterId;
 
         try {
             $receipt = $this->invoices->markPaid($invoice, $data);
@@ -206,9 +261,9 @@ class InvoiceController extends Controller
         }
 
         return redirect()
-            ->route('finance.invoices.show', $invoice)
+            ->back()
             ->with('success', localize('global.invoice_paid_successfully'))
-            ->with('receipt_uuid', $receipt->uuid);
+            ->with('receipt_print_url', route('finance.receipts.print', $receipt));
     }
 
     public function printReceipt(Request $request, PaymentReceipt $receipt): SymfonyResponse
@@ -253,5 +308,33 @@ class InvoiceController extends Controller
         }
 
         abort_unless((int) $invoice->branch_id === (int) $user->branch_id, 403);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function counterPayload($user, ?FinanceCounter $activeCounter): array
+    {
+        $counters = FinanceCounter::query()
+            ->where('branch_id', $user->branch_id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code', 'current_balance', 'allowed_scopes']);
+
+        return [
+            'active' => $activeCounter ? [
+                'id' => $activeCounter->id,
+                'name' => $activeCounter->name,
+                'code' => $activeCounter->code,
+                'current_balance' => $activeCounter->current_balance,
+                'allowed_scopes' => $activeCounter->allowed_scopes ?? [],
+            ] : null,
+            'options' => $counters->map(fn (FinanceCounter $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'code' => $c->code,
+                'current_balance' => $c->current_balance,
+            ])->values()->all(),
+        ];
     }
 }

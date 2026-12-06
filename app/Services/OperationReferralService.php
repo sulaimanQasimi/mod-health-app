@@ -6,6 +6,7 @@ use App\Jobs\SendNewOperationNotification;
 use App\Models\Anesthesia;
 use App\Models\Appointment;
 use App\Models\Hospitalization;
+use App\Services\InvoiceService;
 use Hekmatinasser\Verta\Verta;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,12 @@ class OperationReferralService
             $this->anesthesiaReferralService->clearBedForReferral($anesthesia);
 
             SendNewOperationNotification::dispatch($anesthesia->created_by, $anesthesia->id);
+
+            try {
+                app(InvoiceService::class)->syncOperationCharge($anesthesia);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             return $anesthesia->fresh(['operationType:id,name', 'patient:id,name']);
         });

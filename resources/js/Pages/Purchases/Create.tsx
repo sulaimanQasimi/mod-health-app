@@ -24,6 +24,9 @@ type Line = {
     packs: string;
     units: string;
     units_per_pack: string;
+    purchase_price: string;
+    company_price: string;
+    discount_percent: string;
     unit_sale_price: string;
     pack_price: string;
 };
@@ -34,17 +37,33 @@ const emptyLine = (): Line => ({
     packs: '1',
     units: '0',
     units_per_pack: '1',
+    purchase_price: '0',
+    company_price: '0',
+    discount_percent: '0',
     unit_sale_price: '0',
     pack_price: '0',
 });
 
-const unitPriceFromPack = (packPrice: number, perUnit: number): string => {
-    const upp = Math.max(1, perUnit || 1);
-    if (upp <= 1 || packPrice <= 0) {
-        return packPrice > 0 ? String(packPrice) : '0';
-    }
-    return String(Math.round((packPrice / upp) * 100) / 100);
+const roundMoney = (value: number): number => Math.round(value * 100) / 100;
+
+const num = (value: string | number | null | undefined): number => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
 };
+
+/** Company price is per unit; sale unit = company after discount %, pack = unit × UPP. */
+const saleFromCompany = (companyPrice: number, discountPercent: number, unitsPerPack: number) => {
+    const discount = Math.min(100, Math.max(0, discountPercent || 0));
+    const upp = Math.max(1, unitsPerPack || 1);
+    const saleUnit = roundMoney(Math.max(0, companyPrice) * (1 - discount / 100));
+    return {
+        unit_sale_price: String(saleUnit),
+        pack_price: String(roundMoney(saleUnit * upp)),
+    };
+};
+
+const moneyInputClass =
+    'w-full min-w-[4.5rem] rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs tabular-nums text-gray-900 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white';
 
 export default function CreatePurchase({
     formData,
@@ -70,7 +89,7 @@ export default function CreatePurchase({
 }) {
     const { t } = useTranslation();
     const { csrfToken } = usePage<SharedPageProps>().props;
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, clearErrors, transform } = useForm({
         depot_id: formData.depots[0] ? String(formData.depots[0].id) : '',
         supplier_id: '',
         supplier: '',
@@ -85,6 +104,7 @@ export default function CreatePurchase({
     const [medicineModal, setMedicineModal] = useState(false);
     const [modalSaving, setModalSaving] = useState(false);
     const [modalError, setModalError] = useState('');
+    const [formError, setFormError] = useState('');
     const [supplierForm, setSupplierForm] = useState({ name: '', phone: '' });
     const [medicineForm, setMedicineForm] = useState({
         name: '',
@@ -102,33 +122,107 @@ export default function CreatePurchase({
     }, [medicines]);
 
     const totalUnits = (line: Line) => {
-        const upp = Math.max(1, Number(line.units_per_pack) || 1);
-        return Math.max(0, Number(line.packs) || 0) * upp + Math.max(0, Number(line.units) || 0);
+        const upp = Math.max(1, num(line.units_per_pack) || 1);
+        return Math.max(0, num(line.packs)) * upp + Math.max(0, num(line.units));
     };
 
+    const totals = useMemo(() => {
+        let lines = 0;
+        let units = 0;
+        let cost = 0;
+        let sale = 0;
+        data.items.forEach((line) => {
+            const qty = totalUnits(line);
+            if (!line.medicine_id && qty <= 0) {
+                return;
+            }
+            lines += 1;
+            units += qty;
+            cost += qty * num(line.purchase_price);
+            sale += qty * num(line.unit_sale_price);
+        });
+        return {
+            lines,
+            units,
+            cost: roundMoney(cost),
+            sale: roundMoney(sale),
+        };
+    }, [data.items]);
+
+    const setItems = (items: Line[]) => setData('items', items);
+
     const updateLine = (index: number, patch: Partial<Line>) => {
-        setData(
-            'items',
-            data.items.map((line, i) => (i === index ? { ...line, ...patch } : line)),
-        );
+        setItems(data.items.map((line, i) => (i === index ? { ...line, ...patch } : line)));
     };
 
     const onMedicineChange = (index: number, medicineId: string) => {
         const medicine = medicineMap.get(Number(medicineId));
         const line = data.items[index];
         const upp = Math.max(1, medicine?.units_per_pack ?? 1);
-        const packPrice = Number(line.pack_price) || 0;
+        const companyPrice = num(line.company_price);
+        const discount = num(line.discount_percent);
         updateLine(index, {
             medicine_id: medicineId,
             units_per_pack: String(upp),
-            unit_sale_price:
-                packPrice > 0 ? unitPriceFromPack(packPrice, upp) : line.unit_sale_price,
+            ...(companyPrice > 0
+                ? saleFromCompany(companyPrice, discount, upp)
+                : {
+                      pack_price: String(roundMoney(num(line.unit_sale_price) * upp)),
+                  }),
+        });
+    };
+
+    const applyCompanyPricing = (
+        index: number,
+        patch: Partial<Pick<Line, 'company_price' | 'discount_percent' | 'units_per_pack'>>,
+    ) => {
+        const line = data.items[index];
+        const next = { ...line, ...patch };
+        const upp = Math.max(1, num(next.units_per_pack) || 1);
+        const companyPrice = num(next.company_price);
+        const discount = num(next.discount_percent);
+        updateLine(index, {
+            ...patch,
+            units_per_pack: String(upp),
+            ...(companyPrice > 0
+                ? saleFromCompany(companyPrice, discount, upp)
+                : {
+                      pack_price: String(roundMoney(num(next.unit_sale_price) * upp)),
+                  }),
+        });
+    };
+
+    const onUnitSaleChange = (index: number, value: string) => {
+        const line = data.items[index];
+        const upp = Math.max(1, num(line.units_per_pack) || 1);
+        updateLine(index, {
+            unit_sale_price: value,
+            pack_price: String(roundMoney(num(value) * upp)),
         });
     };
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        post(urls.store);
+        setFormError('');
+        clearErrors();
+
+        if (!data.depot_id) {
+            setFormError(t('global.depot.name'));
+            return;
+        }
+
+        const validItems = data.items.filter((line) => line.medicine_id && totalUnits(line) > 0);
+        if (validItems.length === 0) {
+            setFormError(t('global.purchase_items_required'));
+            return;
+        }
+
+        setData('items', validItems);
+        transform((current) => ({ ...current, items: validItems }));
+        post(urls.store, {
+            preserveScroll: true,
+            onFinish: () => transform((current) => current),
+        });
     };
 
     const jsonPost = async (url: string, body: Record<string, unknown>) => {
@@ -194,20 +288,25 @@ export default function CreatePurchase({
             const created = payload.medicine as MedicineOption;
             const upp = Math.max(1, created.units_per_pack ?? 1);
             setMedicines((prev) => [...prev, created].sort((a, b) => a.label.localeCompare(b.label)));
-            setData({
-                ...data,
-                items: data.items.map((line, i) => {
+            setItems(
+                data.items.map((line, i) => {
                     if (i !== medicineTargetIndex) return line;
-                    const packPrice = Number(line.pack_price) || 0;
+                    const companyPrice = num(line.company_price);
+                    const discount = num(line.discount_percent);
+                    const priced =
+                        companyPrice > 0
+                            ? saleFromCompany(companyPrice, discount, upp)
+                            : {
+                                  pack_price: String(roundMoney(num(line.unit_sale_price) * upp)),
+                              };
                     return {
                         ...line,
                         medicine_id: String(created.id),
                         units_per_pack: String(upp),
-                        unit_sale_price:
-                            packPrice > 0 ? unitPriceFromPack(packPrice, upp) : line.unit_sale_price,
+                        ...priced,
                     };
                 }),
-            });
+            );
             setMedicineForm({
                 name: '',
                 medicine_type_id: '',
@@ -223,6 +322,8 @@ export default function CreatePurchase({
         }
     };
 
+    const fieldError = (key: string) => (errors as Record<string, string>)[key];
+
     return (
         <InventoryShell
             title={t('global.new_purchase')}
@@ -232,261 +333,361 @@ export default function CreatePurchase({
                 <button
                     type="button"
                     onClick={() => router.visit(urls.index)}
-                    className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
                     <i className="bx bx-arrow-back" />
                     {t('global.back')}
                 </button>
             }
         >
-            <form onSubmit={submit} className="space-y-1">
-                <div className="grid grid-cols-2 gap-1 lg:grid-cols-4">
-                    <div>
-                        <Label className="mb-0 block text-[10px] font-medium leading-none text-gray-500">
-                            {t('global.depot.name')} *
-                        </Label>
-                        <SearchableSelect
-                            compact
-                            value={data.depot_id}
-                            onChange={(v) => setData('depot_id', v)}
-                            options={formData.depots.map((d) => ({ value: String(d.id), label: d.name }))}
-                        />
-                        {errors.depot_id && <p className="text-[10px] text-red-600">{errors.depot_id}</p>}
+            <form onSubmit={submit} className="min-w-0 max-w-full space-y-3 overflow-x-hidden">
+                {(formError || errors.items) && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                        {formError || String(errors.items)}
                     </div>
+                )}
 
-                    <div>
-                        <Label className="mb-0 block text-[10px] font-medium leading-none text-gray-500">
-                            {t('global.supplier')}
-                        </Label>
-                        <div className="flex gap-0.5">
-                            <div className="min-w-0 flex-1">
-                                <SearchableSelect
-                                    compact
-                                    value={data.supplier_id}
-                                    onChange={(v) => {
-                                        const s = suppliers.find((x) => String(x.id) === v);
-                                        setData({
-                                            ...data,
-                                            supplier_id: v,
-                                            supplier: s?.name ?? '',
-                                        });
+                <section className="min-w-0 max-w-full rounded-xl border border-gray-200 bg-gradient-to-br from-white to-teal-50/40 p-3 shadow-sm dark:border-gray-700 dark:from-gray-800 dark:to-teal-950/20">
+                    <div className="mb-2 flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
+                            <i className="bx bx-file" />
+                        </span>
+                        <span className="truncate">{t('global.purchase_details')}</span>
+                    </div>
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div>
+                            <Label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {t('global.depot.name')} *
+                            </Label>
+                            <SearchableSelect
+                                value={data.depot_id}
+                                onChange={(v) => setData('depot_id', v)}
+                                options={formData.depots.map((d) => ({ value: String(d.id), label: d.name }))}
+                            />
+                            {fieldError('depot_id') && (
+                                <p className="mt-1 text-xs text-red-600">{fieldError('depot_id')}</p>
+                            )}
+                        </div>
+
+                        <div>
+                            <Label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {t('global.supplier')}
+                            </Label>
+                            <div className="flex min-w-0 gap-1.5">
+                                <div className="min-w-0 flex-1 overflow-hidden">
+                                    <SearchableSelect
+                                        value={data.supplier_id}
+                                        onChange={(v) => {
+                                            const s = suppliers.find((x) => String(x.id) === v);
+                                            setData({
+                                                ...data,
+                                                supplier_id: v,
+                                                supplier: s?.name ?? '',
+                                            });
+                                        }}
+                                        options={[
+                                            { value: '', label: t('global.select_supplier') },
+                                            ...suppliers.map((s) => ({ value: String(s.id), label: s.name })),
+                                        ]}
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    title={t('global.add_supplier')}
+                                    onClick={() => {
+                                        setModalError('');
+                                        setSupplierModal(true);
                                     }}
-                                    options={[
-                                        { value: '', label: t('global.select_supplier') },
-                                        ...suppliers.map((s) => ({ value: String(s.id), label: s.name })),
-                                    ]}
-                                />
+                                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
+                                >
+                                    <i className="bx bx-plus text-lg" />
+                                </button>
                             </div>
-                            <button
-                                type="button"
-                                title={t('global.add_supplier')}
-                                onClick={() => {
-                                    setModalError('');
-                                    setSupplierModal(true);
-                                }}
-                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
-                            >
-                                <i className="bx bx-plus text-base" />
-                            </button>
+                        </div>
+
+                        <div>
+                            <Label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {t('global.date')} *
+                            </Label>
+                            <TextInput
+                                sizing="sm"
+                                type="date"
+                                value={data.purchase_date}
+                                onChange={(e) => setData('purchase_date', e.target.value)}
+                            />
+                        </div>
+
+                        <div>
+                            <Label className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {t('global.notes')}
+                            </Label>
+                            <TextInput
+                                sizing="sm"
+                                value={data.notes}
+                                onChange={(e) => setData('notes', e.target.value)}
+                                placeholder={t('global.notes')}
+                            />
                         </div>
                     </div>
+                </section>
 
-                    <div>
-                        <Label className="mb-0 block text-[10px] font-medium leading-none text-gray-500">
-                            {t('global.date')} *
-                        </Label>
-                        <TextInput
-                            sizing="sm"
-                            type="date"
-                            className="!py-1 !text-xs"
-                            value={data.purchase_date}
-                            onChange={(e) => setData('purchase_date', e.target.value)}
-                        />
+                <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50/80 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                            <i className="bx bx-package shrink-0 text-teal-600" />
+                            <span className="truncate">{t('global.purchase_items')}</span>
+                            <span className="shrink-0 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-medium text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">
+                                {data.items.length}
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            size="xs"
+                            color="light"
+                            className="shrink-0"
+                            onClick={() => setItems([...data.items, emptyLine()])}
+                        >
+                            <i className="bx bx-plus me-1" />
+                            {t('global.add_line')}
+                        </Button>
                     </div>
 
-                    <div>
-                        <Label className="mb-0 block text-[10px] font-medium leading-none text-gray-500">
-                            {t('global.notes')}
-                        </Label>
-                        <TextInput
-                            sizing="sm"
-                            className="!py-1 !text-xs"
-                            value={data.notes}
-                            onChange={(e) => setData('notes', e.target.value)}
-                        />
-                    </div>
-                </div>
+                    <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+                        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+                            <thead className="sticky top-0 z-10 bg-white text-[11px] uppercase tracking-wide text-gray-500 shadow-sm dark:bg-gray-800 dark:text-gray-400">
+                                <tr>
+                                    <th className="px-2 py-2.5 font-semibold">#</th>
+                                    <th className="min-w-[160px] px-2 py-2.5 font-semibold">{t('global.medicine')}</th>
+                                    <th className="w-20 px-2 py-2.5 font-semibold">{t('global.packs')}</th>
+                                    <th className="w-16 px-2 py-2.5 font-semibold" title={t('global.units_per_pack')}>
+                                        U/P
+                                    </th>
+                                    <th className="w-24 px-2 py-2.5 font-semibold text-amber-700 dark:text-amber-400">
+                                        {t('global.finished_price')}
+                                    </th>
+                                    <th className="w-24 px-2 py-2.5 font-semibold text-sky-700 dark:text-sky-400">
+                                        {t('global.company_price')}
+                                    </th>
+                                    <th className="w-20 px-2 py-2.5 font-semibold">{t('global.discount_percent')}</th>
+                                    <th className="w-24 px-2 py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                                        {t('global.unit_sale')}
+                                    </th>
+                                    <th className="w-24 px-2 py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                                        {t('global.pack_price')}
+                                    </th>
+                                    <th className="w-32 px-2 py-2.5 font-semibold">{t('global.expiry_date')}</th>
+                                    <th className="w-16 px-2 py-2.5 font-semibold">{t('global.total')}</th>
+                                    <th className="w-10 px-2 py-2.5" />
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {data.items.map((line, index) => {
+                                    const qty = totalUnits(line);
+                                    const companyDriven = num(line.company_price) > 0;
 
-                <div className="overflow-x-auto rounded border border-gray-100 dark:border-gray-700">
-                    <table className="min-w-full text-left text-[11px]">
-                        <thead className="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
-                            <tr>
-                                <th className="px-1 py-1 font-medium">{t('global.medicine')}</th>
-                                <th className="w-16 px-1 py-1 font-medium">{t('global.quantity')}</th>
-                                <th className="w-14 px-1 py-1 font-medium" title={t('global.units_per_pack')}>
-                                    {t('global.units_per_pack')}
-                                </th>
-                                <th className="w-20 px-1 py-1 font-medium">{t('global.pack_price')}</th>
-                                <th className="w-20 px-1 py-1 font-medium">{t('global.unit_sale')}</th>
-                                <th className="px-1 py-1 font-medium">{t('global.expiry_date')}</th>
-                                <th className="w-12 px-1 py-1 font-medium">{t('global.total')}</th>
-                                <th className="w-7 px-1 py-1" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.items.map((line, index) => {
-                                const upp = Math.max(1, Number(line.units_per_pack) || 1);
-
-                                return (
-                                    <tr key={index} className="border-t border-gray-100 dark:border-gray-700">
-                                        <td className="min-w-[180px] px-1 py-0.5">
-                                            <div className="flex gap-0.5">
-                                                <div className="min-w-0 flex-1">
-                                                    <SearchableSelect
-                                                        compact
-                                                        value={line.medicine_id}
-                                                        onChange={(v) => onMedicineChange(index, v)}
-                                                        options={medicines.map((m) => ({
-                                                            value: String(m.id),
-                                                            label: m.label || m.name,
-                                                        }))}
-                                                    />
+                                    return (
+                                        <tr
+                                            key={index}
+                                            className="border-t border-gray-100 align-top odd:bg-gray-50/40 dark:border-gray-700 dark:odd:bg-gray-900/20"
+                                        >
+                                            <td className="px-2 py-2 text-gray-400">{index + 1}</td>
+                                            <td className="max-w-[220px] px-2 py-2">
+                                                <div className="flex min-w-0 gap-1">
+                                                    <div className="min-w-0 flex-1 overflow-hidden">
+                                                        <SearchableSelect
+                                                            compact
+                                                            value={line.medicine_id}
+                                                            onChange={(v) => onMedicineChange(index, v)}
+                                                            options={medicines.map((m) => ({
+                                                                value: String(m.id),
+                                                                label: m.label || m.name,
+                                                            }))}
+                                                        />
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        title={t('global.add_medicine')}
+                                                        onClick={() => {
+                                                            setMedicineTargetIndex(index);
+                                                            setModalError('');
+                                                            setMedicineModal(true);
+                                                        }}
+                                                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
+                                                    >
+                                                        <i className="bx bx-plus" />
+                                                    </button>
                                                 </div>
+                                                {fieldError(`items.${index}.medicine_id`) && (
+                                                    <p className="mt-1 text-[11px] text-red-600">
+                                                        {fieldError(`items.${index}.medicine_id`)}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    className={moneyInputClass}
+                                                    value={line.packs}
+                                                    onChange={(e) =>
+                                                        updateLine(index, { packs: e.target.value, units: '0' })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    className={moneyInputClass}
+                                                    value={line.units_per_pack}
+                                                    onChange={(e) =>
+                                                        applyCompanyPricing(index, {
+                                                            units_per_pack: e.target.value,
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    step="0.01"
+                                                    className={moneyInputClass}
+                                                    value={line.purchase_price}
+                                                    onChange={(e) =>
+                                                        updateLine(index, { purchase_price: e.target.value })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    step="0.01"
+                                                    className={moneyInputClass}
+                                                    value={line.company_price}
+                                                    onChange={(e) =>
+                                                        applyCompanyPricing(index, {
+                                                            company_price: e.target.value,
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    max={100}
+                                                    step="0.01"
+                                                    className={moneyInputClass}
+                                                    value={line.discount_percent}
+                                                    onChange={(e) =>
+                                                        applyCompanyPricing(index, {
+                                                            discount_percent: e.target.value,
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    step="0.01"
+                                                    className={`${moneyInputClass} ${companyDriven ? 'bg-emerald-50/80 dark:bg-emerald-950/20' : ''}`}
+                                                    value={line.unit_sale_price}
+                                                    onChange={(e) => onUnitSaleChange(index, e.target.value)}
+                                                    title={
+                                                        companyDriven
+                                                            ? t('global.sale_auto_from_company')
+                                                            : undefined
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    step="0.01"
+                                                    readOnly
+                                                    className={`${moneyInputClass} cursor-default bg-gray-50 text-gray-600 dark:bg-gray-900/60 dark:text-gray-300`}
+                                                    value={line.pack_price}
+                                                    title={t('global.pack_price_auto')}
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="date"
+                                                    className={moneyInputClass}
+                                                    value={line.expiry_date}
+                                                    onChange={(e) =>
+                                                        updateLine(index, { expiry_date: e.target.value })
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <span className="inline-flex min-w-[2rem] justify-center rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold tabular-nums text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
+                                                    {qty}
+                                                </span>
+                                            </td>
+                                            <td className="px-2 py-2">
                                                 <button
                                                     type="button"
-                                                    title={t('global.add_medicine')}
-                                                    onClick={() => {
-                                                        setMedicineTargetIndex(index);
-                                                        setModalError('');
-                                                        setMedicineModal(true);
-                                                    }}
-                                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
+                                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-900/20"
+                                                    disabled={data.items.length <= 1}
+                                                    onClick={() =>
+                                                        setItems(data.items.filter((_, i) => i !== index))
+                                                    }
+                                                    title={t('global.remove')}
                                                 >
-                                                    <i className="bx bx-plus text-base" />
+                                                    <i className="bx bx-trash" />
                                                 </button>
-                                            </div>
-                                            {(errors as any)[`items.${index}.medicine_id`] && (
-                                                <p className="text-[10px] text-red-600">
-                                                    {(errors as any)[`items.${index}.medicine_id`]}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <TextInput
-                                                sizing="sm"
-                                                type="number"
-                                                min={0}
-                                                className="!py-1 !text-xs"
-                                                value={line.packs}
-                                                onChange={(e) =>
-                                                    updateLine(index, { packs: e.target.value, units: '0' })
-                                                }
-                                            />
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <TextInput
-                                                sizing="sm"
-                                                type="number"
-                                                min={1}
-                                                className="!py-1 !text-xs"
-                                                value={line.units_per_pack}
-                                                onChange={(e) => {
-                                                    const nextUpp = Math.max(1, Number(e.target.value) || 1);
-                                                    const packPrice = Number(line.pack_price) || 0;
-                                                    updateLine(index, {
-                                                        units_per_pack: e.target.value,
-                                                        unit_sale_price:
-                                                            packPrice > 0
-                                                                ? unitPriceFromPack(packPrice, nextUpp)
-                                                                : line.unit_sale_price,
-                                                    });
-                                                }}
-                                            />
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <TextInput
-                                                sizing="sm"
-                                                type="number"
-                                                min={0}
-                                                step="0.01"
-                                                className="!py-1 !text-xs"
-                                                value={line.pack_price}
-                                                onChange={(e) => {
-                                                    const packPrice = Number(e.target.value) || 0;
-                                                    updateLine(index, {
-                                                        pack_price: e.target.value,
-                                                        unit_sale_price: unitPriceFromPack(packPrice, upp),
-                                                    });
-                                                }}
-                                            />
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <TextInput
-                                                sizing="sm"
-                                                type="number"
-                                                min={0}
-                                                step="0.01"
-                                                className="!py-1 !text-xs"
-                                                value={line.unit_sale_price}
-                                                onChange={(e) =>
-                                                    updateLine(index, { unit_sale_price: e.target.value })
-                                                }
-                                            />
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <TextInput
-                                                sizing="sm"
-                                                type="date"
-                                                className="!py-1 !text-xs"
-                                                value={line.expiry_date}
-                                                onChange={(e) => updateLine(index, { expiry_date: e.target.value })}
-                                            />
-                                        </td>
-                                        <td className="px-1 py-0.5 text-xs font-semibold text-teal-700">
-                                            {totalUnits(line)}
-                                        </td>
-                                        <td className="px-1 py-0.5">
-                                            <button
-                                                type="button"
-                                                className="inline-flex h-6 w-6 items-center justify-center rounded text-red-600 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-900/20"
-                                                disabled={data.items.length <= 1}
-                                                onClick={() =>
-                                                    setData(
-                                                        'items',
-                                                        data.items.filter((_, i) => i !== index),
-                                                    )
-                                                }
-                                                title={t('global.remove')}
-                                            >
-                                                <i className="bx bx-trash text-sm" />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
 
-                <div className="flex flex-wrap items-center gap-1">
-                    <Button
-                        type="button"
-                        size="xs"
-                        color="light"
-                        onClick={() => setData('items', [...data.items, emptyLine()])}
-                    >
-                        <i className="bx bx-plus me-1" />
-                        {t('global.line')}
-                    </Button>
-                    <Button type="submit" size="xs" color="success" disabled={processing}>
-                        {processing ? <Spinner size="sm" className="me-1" /> : <i className="bx bx-save me-1" />}
-                        {t('global.save_draft')}
-                    </Button>
-                    <span className="text-[10px] text-gray-400">
-                        <i className="bx bx-info-circle me-0.5" />
-                        {t('global.purchase_draft_hint')}
-                    </span>
-                </div>
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/90 px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900/40">
+                        <div className="flex min-w-0 flex-wrap gap-3 text-xs text-gray-600 dark:text-gray-300">
+                            <span>
+                                <strong className="text-gray-900 dark:text-white">{totals.lines}</strong>{' '}
+                                {t('global.lines')}
+                            </span>
+                            <span>
+                                <strong className="text-gray-900 dark:text-white">{totals.units}</strong>{' '}
+                                {t('global.units')}
+                            </span>
+                            <span>
+                                {t('global.finished_price')}:{' '}
+                                <strong className="tabular-nums text-amber-700 dark:text-amber-300">
+                                    {totals.cost.toFixed(2)}
+                                </strong>
+                            </span>
+                            <span>
+                                {t('global.sale_total')}:{' '}
+                                <strong className="tabular-nums text-emerald-700 dark:text-emerald-300">
+                                    {totals.sale.toFixed(2)}
+                                </strong>
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="hidden text-[11px] text-gray-400 sm:block">
+                                <i className="bx bx-info-circle me-0.5" />
+                                {t('global.purchase_draft_hint')}
+                            </p>
+                            <Button type="submit" size="sm" color="success" disabled={processing}>
+                                {processing ? (
+                                    <Spinner size="sm" className="me-1" />
+                                ) : (
+                                    <i className="bx bx-save me-1" />
+                                )}
+                                {t('global.save_draft')}
+                            </Button>
+                        </div>
+                    </div>
+                </section>
             </form>
 
             <Modal
@@ -498,33 +699,37 @@ export default function CreatePurchase({
             >
                 <form onSubmit={saveSupplier}>
                     <ModalHeader>{t('global.add_supplier')}</ModalHeader>
-                    <ModalBody className="space-y-1.5 py-2">
-                        {modalError && <p className="text-xs text-red-600">{modalError}</p>}
+                    <ModalBody className="space-y-3">
+                        {modalError && <p className="text-sm text-red-600">{modalError}</p>}
                         <div>
-                            <Label className="mb-0 text-[10px]">{t('global.name')} *</Label>
+                            <Label className="mb-1 text-xs">{t('global.name')} *</Label>
                             <TextInput
                                 sizing="sm"
-                                className="!py-1 !text-xs"
                                 value={supplierForm.name}
                                 onChange={(e) => setSupplierForm((s) => ({ ...s, name: e.target.value }))}
                                 required
                             />
                         </div>
                         <div>
-                            <Label className="mb-0 text-[10px]">{t('global.phone')}</Label>
+                            <Label className="mb-1 text-xs">{t('global.phone')}</Label>
                             <TextInput
                                 sizing="sm"
-                                className="!py-1 !text-xs"
                                 value={supplierForm.phone}
                                 onChange={(e) => setSupplierForm((s) => ({ ...s, phone: e.target.value }))}
                             />
                         </div>
                     </ModalBody>
                     <ModalFooter>
-                        <Button type="button" color="light" size="xs" disabled={modalSaving} onClick={() => setSupplierModal(false)}>
+                        <Button
+                            type="button"
+                            color="light"
+                            size="sm"
+                            disabled={modalSaving}
+                            onClick={() => setSupplierModal(false)}
+                        >
                             {t('global.cancel')}
                         </Button>
-                        <Button type="submit" color="success" size="xs" disabled={modalSaving}>
+                        <Button type="submit" color="success" size="sm" disabled={modalSaving}>
                             {modalSaving ? <Spinner size="sm" className="me-1" /> : <i className="bx bx-save me-1" />}
                             {t('global.save')}
                         </Button>
@@ -541,23 +746,21 @@ export default function CreatePurchase({
             >
                 <form onSubmit={saveMedicine}>
                     <ModalHeader>{t('global.add_medicine')}</ModalHeader>
-                    <ModalBody className="space-y-1.5 py-2">
-                        {modalError && <p className="text-xs text-red-600">{modalError}</p>}
+                    <ModalBody className="space-y-3">
+                        {modalError && <p className="text-sm text-red-600">{modalError}</p>}
                         <div>
-                            <Label className="mb-0 text-[10px]">{t('global.name')} *</Label>
+                            <Label className="mb-1 text-xs">{t('global.name')} *</Label>
                             <TextInput
                                 sizing="sm"
-                                className="!py-1 !text-xs"
                                 value={medicineForm.name}
                                 onChange={(e) => setMedicineForm((s) => ({ ...s, name: e.target.value }))}
                                 required
                             />
                         </div>
-                        <div className="grid gap-1.5 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-2">
                             <div>
-                                <Label className="mb-0 text-[10px]">{t('global.medicine_gram_ml')}</Label>
+                                <Label className="mb-1 text-xs">{t('global.medicine_gram_ml')}</Label>
                                 <SearchableSelect
-                                    compact
                                     value={medicineForm.medicine_gram_ml_id}
                                     onChange={(v) => setMedicineForm((s) => ({ ...s, medicine_gram_ml_id: v }))}
                                     options={[
@@ -570,9 +773,8 @@ export default function CreatePurchase({
                                 />
                             </div>
                             <div>
-                                <Label className="mb-0 text-[10px]">{t('global.medicine_type')}</Label>
+                                <Label className="mb-1 text-xs">{t('global.medicine_type')}</Label>
                                 <SearchableSelect
-                                    compact
                                     value={medicineForm.medicine_type_id}
                                     onChange={(v) => setMedicineForm((s) => ({ ...s, medicine_type_id: v }))}
                                     options={[
@@ -585,9 +787,8 @@ export default function CreatePurchase({
                                 />
                             </div>
                             <div>
-                                <Label className="mb-0 text-[10px]">{t('global.unit')}</Label>
+                                <Label className="mb-1 text-xs">{t('global.unit')}</Label>
                                 <SearchableSelect
-                                    compact
                                     value={medicineForm.unit_id}
                                     onChange={(v) => setMedicineForm((s) => ({ ...s, unit_id: v }))}
                                     options={[
@@ -602,12 +803,11 @@ export default function CreatePurchase({
                                 />
                             </div>
                             <div>
-                                <Label className="mb-0 text-[10px]">{t('global.units_per_pack')}</Label>
+                                <Label className="mb-1 text-xs">{t('global.units_per_pack')}</Label>
                                 <TextInput
                                     sizing="sm"
                                     type="number"
                                     min={1}
-                                    className="!py-1 !text-xs"
                                     value={medicineForm.units_per_pack}
                                     onChange={(e) =>
                                         setMedicineForm((s) => ({ ...s, units_per_pack: e.target.value }))
@@ -617,10 +817,16 @@ export default function CreatePurchase({
                         </div>
                     </ModalBody>
                     <ModalFooter>
-                        <Button type="button" color="light" size="xs" disabled={modalSaving} onClick={() => setMedicineModal(false)}>
+                        <Button
+                            type="button"
+                            color="light"
+                            size="sm"
+                            disabled={modalSaving}
+                            onClick={() => setMedicineModal(false)}
+                        >
                             {t('global.cancel')}
                         </Button>
-                        <Button type="submit" color="success" size="xs" disabled={modalSaving}>
+                        <Button type="submit" color="success" size="sm" disabled={modalSaving}>
                             {modalSaving ? <Spinner size="sm" className="me-1" /> : <i className="bx bx-save me-1" />}
                             {t('global.save')}
                         </Button>

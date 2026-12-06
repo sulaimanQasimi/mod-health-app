@@ -23,9 +23,9 @@ export default function InventoryShell({
         <DashboardLayout>
             <Head title={title} />
             {/* Cancel DashboardLayout main padding for a full-page inventory workspace */}
-            <div className="-m-2 flex min-h-[calc(100vh-3.5rem)] flex-col sm:-m-3">
-                <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-200 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800">
-                    <div className="flex min-w-0 items-center gap-1.5">
+            <div className="-m-2 flex min-h-[calc(100vh-3.5rem)] min-w-0 max-w-full flex-col overflow-x-hidden sm:-m-3">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-gray-200 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white">
                             <i className="bx bx-store-alt text-base" />
                         </span>
@@ -37,14 +37,18 @@ export default function InventoryShell({
                             </h1>
                         </div>
                     </div>
-                    {action ? <div className="flex flex-wrap items-center gap-1">{action}</div> : null}
+                    {action ? (
+                        <div className="flex max-w-full flex-wrap items-center justify-end gap-1">{action}</div>
+                    ) : null}
                 </div>
 
-                <div className="border-b border-gray-200 bg-white px-1 py-1 dark:border-gray-700 dark:bg-gray-800">
+                <div className="min-w-0 border-b border-gray-200 bg-white px-1 py-1 dark:border-gray-700 dark:bg-gray-800">
                     <InventoryModuleNav active={active} urls={urls} />
                 </div>
 
-                <div className="flex-1 bg-white p-1.5 dark:bg-gray-800 sm:p-2">{children}</div>
+                <div className="min-w-0 max-w-full flex-1 overflow-x-hidden bg-white p-1.5 dark:bg-gray-800 sm:p-2">
+                    <div className="min-w-0 max-w-full">{children}</div>
+                </div>
             </div>
         </DashboardLayout>
     );

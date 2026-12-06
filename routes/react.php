@@ -68,7 +68,10 @@ use App\Http\Controllers\ICUController;
 use App\Http\Controllers\ICUSections\DailyProgressController as IcuDailyProgressController;
 use App\Http\Controllers\ICUSections\ProcedureController as IcuProcedureController;
 use App\Http\Controllers\ICUSections\VisitController as IcuVisitController;
+use App\Http\Controllers\BloodComponentPriceController;
+use App\Http\Controllers\FinanceCounterController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PatientBillingController;
 use App\Http\Controllers\LabTypeController;
 use App\Http\Controllers\LaboratoryController;
 use App\Http\Controllers\MedicineController;
@@ -332,7 +335,19 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->name('invoices.issue');
         Route::post('/invoices/{invoice}/pay', [InvoiceController::class, 'pay'])->name('invoices.pay');
         Route::get('/receipts/{receipt}', [InvoiceController::class, 'printReceipt'])->name('receipts.print');
+        Route::get('/counters', [FinanceCounterController::class, 'index'])->name('counters.index');
+        Route::get('/counters/create', [FinanceCounterController::class, 'create'])->name('counters.create');
+        Route::post('/counters', [FinanceCounterController::class, 'store'])->name('counters.store');
+        Route::post('/counters/select', [FinanceCounterController::class, 'select'])->name('counters.select');
+        Route::get('/counters/{counter}', [FinanceCounterController::class, 'show'])->name('counters.show');
+        Route::get('/counters/{counter}/edit', [FinanceCounterController::class, 'edit'])->name('counters.edit');
+        Route::match(['put', 'post'], '/counters/{counter}', [FinanceCounterController::class, 'update'])->name('counters.update');
+        Route::get('/blood-prices', [BloodComponentPriceController::class, 'index'])->name('blood-prices.index');
+        Route::post('/blood-prices', [BloodComponentPriceController::class, 'update'])->name('blood-prices.update');
     });
+
+    Route::get('/appointments/{appointment}/billing-summary', [PatientBillingController::class, 'forAppointment'])
+        ->name('appointments.billing.summary');
 
     Route::prefix('dental-charts')->name('dental-charts.')->group(function () {
         Route::get('/{dentistRegistration}', [DentalChartController::class, 'index'])->name('index');
@@ -669,6 +684,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{hospitalization}/visits/{visit}', [HospitalizationVisitController::class, 'destroy'])->name('visits.destroy');
         Route::get('/{hospitalization}/room-bed/meta', [HospitalizationRoomBedController::class, 'meta'])->name('room-bed.meta');
         Route::put('/{hospitalization}/room-bed', [HospitalizationRoomBedController::class, 'update'])->name('room-bed.update');
+        Route::get('/{hospitalization}/billing', [HospitalizationController::class, 'billing'])->name('billing');
+        Route::post('/{hospitalization}/billing/sync-room', [HospitalizationController::class, 'syncRoomBilling'])->name('billing.sync-room');
+        Route::get('/{hospitalization}/billing-summary', [PatientBillingController::class, 'forHospitalization'])->name('billing.summary');
         Route::get('/{hospitalization}/edit', [HospitalizationController::class, 'edit'])->name('edit');
         Route::get('/{hospitalization}', [HospitalizationController::class, 'show'])->name('show');
         Route::match(['put', 'post'], '/{hospitalization}', [HospitalizationController::class, 'update'])->name('update');

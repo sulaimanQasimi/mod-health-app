@@ -15,6 +15,7 @@ class Payment extends Model
         'notes',
         'paid_at',
         'paid_by',
+        'finance_counter_id',
     ];
 
     protected $casts = [
@@ -35,5 +36,10 @@ class Payment extends Model
     public function receipt(): HasOne
     {
         return $this->hasOne(PaymentReceipt::class);
+    }
+
+    public function financeCounter(): BelongsTo
+    {
+        return $this->belongsTo(FinanceCounter::class);
     }
 }

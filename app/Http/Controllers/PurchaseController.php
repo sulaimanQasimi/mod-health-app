@@ -111,6 +111,9 @@ class PurchaseController extends Controller
                     'units' => $item->units,
                     'qty_units' => $item->qty_units,
                     'units_per_pack' => $item->units_per_pack,
+                    'purchase_price' => $item->purchase_price,
+                    'company_price' => $item->company_price,
+                    'discount_percent' => $item->discount_percent,
                     'unit_sale_price' => $item->unit_sale_price,
                     'pack_price' => $item->pack_price,
                     'medicine' => $item->medicine ? [

@@ -15,7 +15,9 @@ use App\Models\NutritionCare;
 use App\Models\Relation;
 use App\Models\Room;
 use App\Models\User;
+use App\Models\Invoice;
 use App\Models\VitalSign;
+use App\Services\HospitalizationBillingService;
 use Hekmatinasser\Verta\Verta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -227,6 +229,7 @@ class HospitalizationController extends Controller
                 'appointment' => $hospitalization->appointment_id
                     ? route('appointments.show', $hospitalization->appointment_id)
                     : null,
+                'billing' => route('hospitalizations.billing', $hospitalization),
             ],
         ]);
     }
@@ -318,9 +321,69 @@ class HospitalizationController extends Controller
             'companion_card_type' => $validated['companion_card_type'] ?? null,
         ]);
 
+        try {
+            app(HospitalizationBillingService::class)->syncRoomCharges($hospitalization->fresh());
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()
             ->route('hospitalizations.show', $hospitalization)
             ->with('success', localize('global.hospitalization_updated_successfully.'));
+    }
+
+    public function billing(Request $request, Hospitalization $hospitalization): Response
+    {
+        $this->authorizeMenu();
+        $this->ensureAccessible($hospitalization);
+
+        $hospitalization->load(['patient:id,name,last_name,father_name,id_card', 'room:id,name,daily_rate']);
+
+        $invoices = Invoice::query()
+            ->where('invoiceable_type', $hospitalization->getMorphClass())
+            ->where('invoiceable_id', $hospitalization->id)
+            ->where('branch_id', $hospitalization->branch_id)
+            ->latest('id')
+            ->get()
+            ->map(fn (Invoice $invoice) => [
+                'id' => $invoice->id,
+                'uuid' => $invoice->uuid,
+                'billing_scope' => $invoice->billing_scope,
+                'billing_scope_label' => Invoice::scopeLabel((string) $invoice->billing_scope),
+                'status' => $invoice->status,
+                'total' => $invoice->total,
+                'show_url' => route('finance.invoices.show', $invoice),
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Hospitalizations/Billing', [
+            'hospitalization' => [
+                'id' => $hospitalization->id,
+                'patient_name' => $hospitalization->patient?->name,
+                'room_name' => $hospitalization->room?->name,
+                'daily_rate' => $hospitalization->room?->daily_rate,
+            ],
+            'invoices' => $invoices,
+            'urls' => [
+                'show' => route('hospitalizations.show', $hospitalization),
+                'syncRoom' => route('hospitalizations.billing.sync-room', $hospitalization),
+                'billingSummary' => route('hospitalizations.billing.summary', $hospitalization),
+            ],
+        ]);
+    }
+
+    public function syncRoomBilling(Hospitalization $hospitalization): RedirectResponse
+    {
+        $this->authorizeMenu();
+        $this->ensureAccessible($hospitalization);
+        abort_unless(request()->user()->can('Hospitalization.Edit'), 403);
+
+        app(HospitalizationBillingService::class)->syncRoomCharges($hospitalization);
+
+        return redirect()
+            ->back()
+            ->with('success', localize('global.updated_successfully'));
     }
 
     public function discharge(Request $request, Hospitalization $hospitalization): RedirectResponse
@@ -345,6 +408,12 @@ class HospitalizationController extends Controller
 
             $this->releaseBed($hospitalization->bed_id);
         });
+
+        try {
+            app(HospitalizationBillingService::class)->syncRoomCharges($hospitalization->fresh());
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()
             ->route('hospitalizations.show', $hospitalization)

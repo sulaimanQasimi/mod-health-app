@@ -13,7 +13,11 @@ class Room extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $fillable = ['name','branch_id','floor_id','department_id'];
+    protected $fillable = ['name', 'branch_id', 'floor_id', 'department_id', 'daily_rate'];
+
+    protected $casts = [
+        'daily_rate' => 'decimal:2',
+    ];
 
     public function beds()
     {

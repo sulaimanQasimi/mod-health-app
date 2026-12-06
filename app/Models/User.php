@@ -34,6 +34,7 @@ class User extends Authenticatable implements WirechatUser
         'category_id',
         'is_doctor',
         'clinic_type',
+        'finance_counter_id',
     ];
 
     /**
@@ -60,6 +61,11 @@ class User extends Authenticatable implements WirechatUser
     public function branch()
     {
         return $this->hasOne(Branch::class, 'id', 'branch_id');
+    }
+
+    public function financeCounter()
+    {
+        return $this->belongsTo(FinanceCounter::class);
     }
 
     public function department()

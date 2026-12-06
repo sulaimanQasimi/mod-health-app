@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasBillableInvoiceItems;
+use App\Models\Concerns\HasInvoices;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -9,7 +11,9 @@ use Illuminate\Support\Facades\Auth;
 
 class Hospitalization extends Model
 {
+    use HasBillableInvoiceItems;
     use HasFactory;
+    use HasInvoices;
     use SoftDeletes;
 
     protected $fillable = ['reason','remarks','appointment_id','doctor_id','patient_id','room_id','bed_id',

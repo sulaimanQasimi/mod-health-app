@@ -197,6 +197,9 @@ final class PermissionCatalog
             'Invoice' => self::entry('بل', null, false, false, [
                 'Pay' => ['تادیه بل', null],
             ]),
+            'FinanceCounter' => self::entry('صندوق مالی', null, true, false, [
+                'Assign' => ['انتساب صندوق به کاربر', null],
+            ]),
         ];
     }
 

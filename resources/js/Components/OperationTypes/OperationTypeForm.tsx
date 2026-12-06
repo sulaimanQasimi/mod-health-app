@@ -14,6 +14,7 @@ interface OperationTypeFormProps {
         name: string;
         branch_id: string;
         department_id: string;
+        price?: string;
     };
 }
 
@@ -29,6 +30,7 @@ export default function OperationTypeForm({
         name: operationType?.name ?? '',
         branch_id: operationType?.branch_id ?? '',
         department_id: operationType?.department_id ?? '',
+        price: operationType?.price ?? '0',
     });
 
     return (
@@ -78,6 +80,18 @@ export default function OperationTypeForm({
                 {errors.department_id && (
                     <p className="mt-1 text-sm text-red-600">{errors.department_id}</p>
                 )}
+            </div>
+            <div>
+                <Label htmlFor="price">{t('global.price')}</Label>
+                <TextInput
+                    id="price"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={data.price}
+                    onChange={(event) => setData('price', event.target.value)}
+                />
+                {errors.price && <p className="mt-1 text-sm text-red-600">{errors.price}</p>}
             </div>
             <div className="flex justify-end gap-2 border-t pt-4">
                 <Button color="light" type="button" as="a" href={urls.back} disabled={processing}>

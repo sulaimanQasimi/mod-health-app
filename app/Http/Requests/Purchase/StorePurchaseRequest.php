@@ -25,6 +25,9 @@ class StorePurchaseRequest extends FormRequest
             'items.*.packs' => ['nullable', 'integer', 'min:0'],
             'items.*.units' => ['nullable', 'integer', 'min:0'],
             'items.*.units_per_pack' => ['nullable', 'integer', 'min:1'],
+            'items.*.purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'items.*.company_price' => ['nullable', 'numeric', 'min:0'],
+            'items.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.unit_sale_price' => ['nullable', 'numeric', 'min:0'],
             'items.*.pack_price' => ['nullable', 'numeric', 'min:0'],
         ];

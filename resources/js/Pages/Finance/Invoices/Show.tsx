@@ -1,14 +1,18 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Alert, Badge, Button, Label, Select, Spinner, Textarea } from 'flowbite-react';
+import { useEffect, useRef } from 'react';
+import FinanceCounterBar, { FinanceCounterPayload } from '../../../Components/Finance/FinanceCounterBar';
 import DashboardLayout from '../../../Components/Layout/DashboardLayout';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../Components/ui/Table';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { openReceiptSlip } from '../../../utils/openReceiptSlip';
 
 interface InvoiceShowProps {
     invoice: {
         id: number;
         uuid: string;
         status: string;
+        billing_scope_label?: string;
         source: string | null;
         subtotal: number | string;
         total: number | string;
@@ -38,8 +42,9 @@ interface InvoiceShowProps {
     };
     receiptUrl: string | null;
     permissions: { pay: boolean; issue: boolean };
-    urls: { index: string; issue: string; pay: string };
-    flash?: { success?: string | null; error?: string | null };
+    financeCounter: FinanceCounterPayload;
+    urls: { index: string; issue: string; pay: string; selectCounter: string };
+    flash?: { success?: string | null; error?: string | null; receipt_print_url?: string | null };
 }
 
 function statusBadgeColor(status: string): 'gray' | 'warning' | 'success' | 'failure' | 'info' {
@@ -63,6 +68,7 @@ export default function FinanceInvoiceShow({
     receiptUrl,
     permissions,
     urls,
+    financeCounter,
     flash,
 }: InvoiceShowProps) {
     const { t, direction } = useTranslation();
@@ -70,12 +76,22 @@ export default function FinanceInvoiceShow({
         method: 'cash',
         notes: '',
     });
+    const openedReceiptUrl = useRef<string | null>(null);
 
     const isPaid = invoice.status === 'paid';
     const canIssue = permissions.issue && invoice.status === 'draft';
     const canPay = permissions.pay && !isPaid && invoice.status !== 'cancelled';
     const remaining = Math.max(0, toNumber(invoice.total) - toNumber(invoice.paid_amount));
     const unpaidItems = invoice.items.filter((item) => item.payment_status !== 'paid').length;
+
+    useEffect(() => {
+        const url = flash?.receipt_print_url ?? null;
+        if (!url || openedReceiptUrl.current === url) {
+            return;
+        }
+        openedReceiptUrl.current = url;
+        openReceiptSlip(url);
+    }, [flash?.receipt_print_url]);
 
     const statusLabel = (status: string) => {
         if (status === 'draft') return t('global.invoice_status_draft');
@@ -98,6 +114,7 @@ export default function FinanceInvoiceShow({
         { label: t('global.department'), value: invoice.department_name ?? '—', icon: 'bx-buildings' },
         { label: t('global.branch'), value: invoice.branch_name ?? '—', icon: 'bx-map' },
         { label: t('global.invoice_source'), value: invoice.source ?? '—', icon: 'bx-git-branch' },
+        { label: t('global.billing_scope'), value: invoice.billing_scope_label ?? '—', icon: 'bx-layer' },
         { label: t('global.paid_at'), value: invoice.paid_at ?? '—', icon: 'bx-calendar-check' },
     ];
 
@@ -190,7 +207,11 @@ export default function FinanceInvoiceShow({
                                     </Button>
                                 )}
                                 {receiptUrl && (
-                                    <Button color="light" as={Link} href={receiptUrl} target="_blank" className="flex-1">
+                                    <Button
+                                        color="light"
+                                        className="flex-1"
+                                        onClick={() => openReceiptSlip(receiptUrl)}
+                                    >
                                         <i className="bx bx-printer" />
                                         <span className="ms-1">{t('global.print_receipt')}</span>
                                     </Button>
@@ -206,6 +227,8 @@ export default function FinanceInvoiceShow({
                 {flash?.error && (
                     <Alert color="failure">{flash.error}</Alert>
                 )}
+
+                <FinanceCounterBar financeCounter={financeCounter} selectUrl={urls.selectCounter} />
 
                 <div className="grid gap-5 xl:grid-cols-12">
                     <div className="space-y-5 xl:col-span-8">
@@ -385,7 +408,24 @@ export default function FinanceInvoiceShow({
                                 className="space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-gray-900"
                                 onSubmit={(event) => {
                                     event.preventDefault();
-                                    payForm.post(urls.pay, { preserveScroll: true });
+                                    payForm.transform((data) => ({
+                                        ...data,
+                                        finance_counter_id: financeCounter.active?.id ?? '',
+                                    }));
+                                    payForm.post(urls.pay, {
+                                        preserveScroll: true,
+                                        onSuccess: (page) => {
+                                            const printUrl = (
+                                                page.props as {
+                                                    flash?: { receipt_print_url?: string | null };
+                                                }
+                                            )?.flash?.receipt_print_url;
+                                            if (printUrl) {
+                                                openedReceiptUrl.current = printUrl;
+                                                openReceiptSlip(printUrl);
+                                            }
+                                        },
+                                    });
                                 }}
                             >
                                 <div>
@@ -441,7 +481,7 @@ export default function FinanceInvoiceShow({
                         )}
 
                         {isPaid && receiptUrl && (
-                            <Button color="blue" as={Link} href={receiptUrl} target="_blank" className="w-full">
+                            <Button color="blue" className="w-full" onClick={() => openReceiptSlip(receiptUrl)}>
                                 <i className="bx bx-printer" />
                                 <span className="ms-1">{t('global.print_receipt')}</span>
                             </Button>

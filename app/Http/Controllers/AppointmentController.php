@@ -736,13 +736,18 @@ class AppointmentController extends Controller
         $provinces = Province::orderBy('name_dr')->get();
         $districts = District::orderBy('name_dr')->get();
         $relations = Relation::orderBy('name')->get();
+        $departments = Department::query()
+            ->when(auth()->user()?->branch_id, fn ($query, $branchId) => $query->where('branch_id', $branchId))
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         $items = null;
 
         // Only query if there are search parameters
         if ($request->hasAny(['patient_name', 'doctor_id', 'processed_by', 'start', 'end',
                               'date', 'time', 'is_completed', 'per_page', 'clinic_type', 'registered_by',
-                              'job', 'job_type', 'gender', 'rank', 'relation_id', 'province_id', 'district_id'])) {
+                              'job', 'job_type', 'gender', 'rank', 'relation_id', 'province_id', 'district_id',
+                              'department_id'])) {
             $perPage = $request->get('per_page', 15);
             
             $query = Appointment::with(['patient.relation', 'patient.province', 'patient.district', 'creator', 'doctor', 'processedBy', 'branch'])
@@ -775,7 +780,7 @@ class AppointmentController extends Controller
             }
         }
 
-        return view('pages.appointments.reports.index', compact('doctors', 'users', 'provinces', 'districts', 'relations', 'items'));
+        return view('pages.appointments.reports.index', compact('doctors', 'users', 'provinces', 'districts', 'relations', 'departments', 'items'));
     }
 
     /**
@@ -828,6 +833,11 @@ class AppointmentController extends Controller
         // Clinic type filter (appointment)
         if ($request->filled('clinic_type')) {
             $query->where('appointments.clinic_type', $request->clinic_type);
+        }
+
+        // Department filter
+        if ($request->filled('department_id')) {
+            $query->where('appointments.department_id', $request->department_id);
         }
 
         // Doctor filter
@@ -952,6 +962,11 @@ class AppointmentController extends Controller
             // Clinic type filter
             if ($request->filled('clinic_type')) {
                 $query->where('a.clinic_type', $request->clinic_type);
+            }
+
+            // Department filter
+            if ($request->filled('department_id')) {
+                $query->where('a.department_id', $request->department_id);
             }
 
             // Doctor filter

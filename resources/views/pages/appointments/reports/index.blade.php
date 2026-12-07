@@ -27,6 +27,17 @@
                                             placeholder="{{ localize('global.patient_name') }}" />
                                     </div>
                                     <div class="col-md-3">
+                                        <label for="department_id" class="form-label">{{ localize('global.department') }}</label>
+                                        <select class="form-control pager-search select2" name="department_id" id="department_id">
+                                            <option value="">{{ localize('global.select') }}</option>
+                                            @foreach($departments ?? [] as $department)
+                                                <option value="{{ $department->id }}" {{ (string) old('department_id', request('department_id')) === (string) $department->id ? 'selected' : '' }}>
+                                                    {{ $department->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
                                         <label for="doctor_id" class="form-label">{{ localize('global.doctor') }}</label>
                                         <select class="form-control pager-search select2" name="doctor_id" id="doctor_id">
                                             <option value="">{{ localize('global.select') }}</option>

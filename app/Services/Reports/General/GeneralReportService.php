@@ -188,7 +188,7 @@ class GeneralReportService
             ->leftJoin('patients', 'appointments.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id');
+        $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id', 'appointments.department_id');
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
@@ -203,7 +203,7 @@ class GeneralReportService
             ->leftJoin('patients', 'appointments.patient_id', '=', 'patients.id')
             ->leftJoin('militery_types', 'patients.militery_type_id', '=', 'militery_types.id');
 
-        $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id');
+        $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id', 'appointments.department_id');
 
         $rows = $query
             ->select([
@@ -234,7 +234,7 @@ class GeneralReportService
             ->leftJoin('patients', 'hospitalizations.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'hospitalizations.created_at', 'hospitalizations.branch_id');
+        $this->applyScope($query, $filters, 'hospitalizations.created_at', 'hospitalizations.branch_id', 'appointments.department_id');
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
@@ -267,7 +267,7 @@ class GeneralReportService
             ->leftJoin('patients', "{$table}.patient_id", '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, "{$table}.created_at", "{$table}.branch_id");
+        $this->applyScope($query, $filters, "{$table}.created_at", "{$table}.branch_id", 'appointments.department_id');
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
@@ -281,7 +281,7 @@ class GeneralReportService
             ->leftJoin('patients', 'under_reviews.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'under_reviews.created_at', 'under_reviews.branch_id');
+        $this->applyScope($query, $filters, 'under_reviews.created_at', 'under_reviews.branch_id', 'appointments.department_id');
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }
@@ -321,12 +321,13 @@ class GeneralReportService
             'patient_test_registrations.branch_id',
         );
 
-        $query->when($filters->departmentId, function (Builder $query, int $departmentId) {
-            $query->where(function (Builder $department) use ($departmentId) {
+        $query->when($filters->departmentId, function (Builder $query, int $departmentId) use ($icuTable) {
+            $query->where(function (Builder $department) use ($departmentId, $icuTable) {
                 $department
                     ->where('appointments.department_id', $departmentId)
                     ->orWhereIn('hospitalizations.appointment_id', $this->departmentAppointments($departmentId))
-                    ->orWhereIn('under_reviews.appointment_id', $this->departmentAppointments($departmentId));
+                    ->orWhereIn('under_reviews.appointment_id', $this->departmentAppointments($departmentId))
+                    ->orWhereIn("{$icuTable}.appointment_id", $this->departmentAppointments($departmentId));
             });
         });
 
@@ -342,7 +343,7 @@ class GeneralReportService
             ->leftJoin('appointments', 'prescriptions.appointment_id', '=', 'appointments.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'prescriptions.created_at', 'prescriptions.branch_id');
+        $this->applyScope($query, $filters, 'prescriptions.created_at', 'prescriptions.branch_id', 'appointments.department_id');
 
         return $this->demographicTable($query, 'prescription_items.medicine_id', 'medicines.name');
     }
@@ -359,7 +360,7 @@ class GeneralReportService
             ->leftJoin('patients', 'anesthesias.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'anesthesias.created_at', 'anesthesias.branch_id');
+        $this->applyScope($query, $filters, 'anesthesias.created_at', 'anesthesias.branch_id', 'appointments.department_id');
 
         return $query;
     }
@@ -384,18 +385,26 @@ class GeneralReportService
     }
 
     /**
-     * Apply the date range and branch filters to a query.
+     * Apply the date range, branch and department filters to a query.
+     *
+     * $departmentColumn is optional: the lab widget has its own department
+     * filter because a test can belong to several parent types.
      */
     private function applyScope(
         Builder $query,
         GeneralReportFilters $filters,
         string $dateColumn,
         string $branchColumn,
+        ?string $departmentColumn = null,
     ): void {
         $query
             ->when($filters->dateFrom, fn (Builder $q, $from) => $q->where($dateColumn, '>=', $from))
             ->when($filters->dateTo, fn (Builder $q, $to) => $q->where($dateColumn, '<=', $to))
             ->when($filters->branchId, fn (Builder $q, int $branch) => $q->where($branchColumn, $branch));
+
+        if ($filters->departmentId !== null && $departmentColumn !== null) {
+            $query->where($departmentColumn, $filters->departmentId);
+        }
     }
 
     /**

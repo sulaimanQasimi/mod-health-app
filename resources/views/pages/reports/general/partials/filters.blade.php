@@ -42,6 +42,7 @@
                             </option>
                         @endforeach
                     </select>
+                    <div class="form-text">{{ localize('global.general_report_department_hint') }}</div>
                 </div>
 
                 <div class="col-md-3">
@@ -72,10 +73,19 @@
                     <div class="row g-2">
                         @foreach ($widgetCatalog as $key => $widgetInfo)
                             <div class="col-md-4 col-lg-3">
-                                <label class="form-check d-flex align-items-center gap-2 border rounded px-3 py-2 mb-0">
-                                    <input class="form-check-input mt-0 ms-0" type="checkbox" name="widgets[]"
+                                <label class="form-check d-flex align-items-start gap-2 border rounded px-3 py-2 mb-0">
+                                    <input class="form-check-input mt-1 ms-0" type="checkbox" name="widgets[]"
                                         value="{{ $key }}" @checked(in_array($key, $checkedWidgets, true))>
-                                    <span><i class="bx {{ $widgetInfo['icon'] }} me-1"></i>{{ localize($widgetInfo['label']) }}</span>
+                                    <span>
+                                        <span class="d-block">
+                                            <i class="bx {{ $widgetInfo['icon'] }} me-1"></i>{{ localize($widgetInfo['label']) }}
+                                        </span>
+                                        @if ($key === 'patient-test-registrations')
+                                            <span class="d-block text-muted small mt-1">
+                                                {{ localize('global.general_report_lab_hint') }}
+                                            </span>
+                                        @endif
+                                    </span>
                                 </label>
                             </div>
                         @endforeach

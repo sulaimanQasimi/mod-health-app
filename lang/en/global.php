@@ -4729,6 +4729,8 @@ return [
     'general_report_branch' => 'Branch',
     'general_report_all_branches' => 'All branches',
     'general_report_department' => 'Department',
+    'general_report_department_hint' => 'Leave empty for all departments. Selecting one department limits every section, including lab test types for that department.',
+    'general_report_lab_hint' => 'Rows are the lab test types that were done. Leave department empty for all types, or pick a department to see only that department’s tests.',
     'general_report_all_departments' => 'All departments',
     'general_report_date_from' => 'From date',
     'general_report_date_to' => 'To date',

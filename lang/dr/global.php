@@ -4832,6 +4832,8 @@ return [
     'general_report_branch' => 'شفاخانه',
     'general_report_all_branches' => 'همه شفاخانه ها',
     'general_report_department' => 'دیپارتمنت',
+    'general_report_department_hint' => 'خالی بگذارید تا همه دیپارتمنت ها بیاید. با انتخاب یک دیپارتمنت، همه بخش ها از جمله انواع تست لابراتوار همان دیپارتمنت محدود می شوند.',
+    'general_report_lab_hint' => 'سطرها انواع تست انجام شده هستند. برای همه انواع دیپارتمنت را خالی بگذارید؛ برای تست های یک دیپارتمنت، دیپارتمنت را انتخاب کنید.',
     'general_report_all_departments' => 'همه دیپارتمنت ها',
     'general_report_date_from' => 'از تاریخ',
     'general_report_date_to' => 'تا تاریخ',

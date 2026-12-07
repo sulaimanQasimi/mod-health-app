@@ -41,7 +41,18 @@ class GeneralReportService
     private const BREAKDOWNS = [
         'gender' => ['title' => 'global.gender', 'value' => 'gender'],
         'job_category' => ['title' => 'global.job_category', 'value' => 'job_category'],
-        'job_type' => ['title' => 'global.job_type', 'value' => 'job_type'],
+        'job_type' => [
+            'title' => 'global.job_type',
+            'value' => 'job_type',
+            // Fixed order: نظامی / ملکی / متقاعد / ثبت‌نشده, then a group مجموع column.
+            'fixed' => [
+                'militant' => 'global.militant',
+                'civilian' => 'global.civilian',
+                'retired' => 'global.retired',
+                'unknown' => 'global.general_report_not_recorded',
+            ],
+            'with_total' => true,
+        ],
         'patient_type' => ['title' => 'global.type', 'value' => 'patient_type'],
         'clinic_type' => [
             'title' => 'global.clinic_type',
@@ -497,6 +508,14 @@ class GeneralReportService
                 }
             }
 
+            foreach ($definitions as $groupKey => $definition) {
+                if (! ($definition['with_total'] ?? false)) {
+                    continue;
+                }
+
+                $cells["{$groupKey}:_total"] = $this->groupCellSum($cells, $groupKey);
+            }
+
             $tableRows[] = [
                 'id' => $first->row_id,
                 'name' => filled($first->row_name) ? $first->row_name : localize('global.general_report_not_recorded'),
@@ -551,6 +570,13 @@ class GeneralReportService
                 $columns[] = ['id' => "{$groupKey}:{$itemKey}", 'name' => $name];
             }
 
+            if ($definition['with_total'] ?? false) {
+                $columns[] = [
+                    'id' => "{$groupKey}:_total",
+                    'name' => localize('global.total'),
+                ];
+            }
+
             $groups[] = [
                 'key' => $groupKey,
                 'title' => localize($definition['title']),
@@ -559,6 +585,28 @@ class GeneralReportService
         }
 
         return $groups;
+    }
+
+    /**
+     * Sum of the value columns inside one demographic group (excludes the group total itself).
+     *
+     * @param  array<string, int>  $cells
+     */
+    private function groupCellSum(array $cells, string $groupKey): int
+    {
+        $prefix = "{$groupKey}:";
+        $totalId = "{$groupKey}:_total";
+        $sum = 0;
+
+        foreach ($cells as $columnId => $count) {
+            if ($columnId === $totalId || ! str_starts_with($columnId, $prefix)) {
+                continue;
+            }
+
+            $sum += (int) $count;
+        }
+
+        return $sum;
     }
 
     private function itemKey(mixed $value): string

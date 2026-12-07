@@ -34,7 +34,7 @@
 
                 <div class="col-md-3">
                     <label for="gr-department" class="form-label">{{ localize('global.general_report_department') }}</label>
-                    <select id="gr-department" name="department_id" class="form-select">
+                    <select id="gr-department" name="department_id" class="form-select select2">
                         <option value="">{{ localize('global.general_report_all_departments') }}</option>
                         @foreach ($departments as $department)
                             <option value="{{ $department->id }}" @selected((string) old('department_id', $filters['department_id']) === (string) $department->id)>

@@ -46,7 +46,7 @@ class GeneralReportController extends Controller
             'widgetCatalog' => config('general_report.widgets', []),
             'headerFields' => array_keys(config('general_report.header.lines', [])),
             'totalLabel' => localize('global.total'),
-            'unknownLabel' => localize('global.general_report_unknown'),
+            'unknownLabel' => localize('global.general_report_not_recorded'),
             'rowLabelKeys' => collect(array_keys($results))
                 ->mapWithKeys(fn (string $widget) => [$widget => $this->reports->rowLabelKey($widget)])
                 ->all(),
@@ -85,7 +85,7 @@ class GeneralReportController extends Controller
         $sections = $this->sections($request);
         $title = (string) $request->input('title', '');
         $totalLabel = localize('global.total');
-        $unknownLabel = localize('global.general_report_unknown');
+        $unknownLabel = localize('global.general_report_not_recorded');
 
         $name = 'general-report'
             .($request->filled('widget') ? '-'.$request->input('widget') : '')

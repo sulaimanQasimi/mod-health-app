@@ -4763,6 +4763,7 @@ return [
     'general_report_rows_visible' => 'Rows',
     'general_report_columns_visible' => 'Columns',
     'general_report_unknown' => 'Unknown',
+    'general_report_not_recorded' => 'Not recorded',
     'general_report_invalid_date' => 'The date is not a valid Jalali date (example: 1405/01/15).',
     'general_report_date_range_invalid' => 'The "from" date must be before or equal to the "to" date.',
     'general_report_select_at_least_one_widget' => 'Select at least one report section.',

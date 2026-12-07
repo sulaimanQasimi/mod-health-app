@@ -35,7 +35,7 @@ class GeneralReportService
      *
      * value:      attribute of the aggregated row holding the raw value
      * label:      attribute holding a human readable name (optional)
-     * skip_blank: ignore empty values instead of counting them as "unknown"
+     * skip_blank: ignore empty values instead of counting them as "not recorded"
      * fixed:      columns that are always displayed, even with a zero count
      */
     private const BREAKDOWNS = [
@@ -46,7 +46,12 @@ class GeneralReportService
         'clinic_type' => [
             'title' => 'global.clinic_type',
             'value' => 'clinic_type',
-            'fixed' => ['hospital' => 'global.hospital', 'clinic' => 'global.clinic'],
+            // Always show hospital / clinic / not-recorded columns.
+            'fixed' => [
+                'hospital' => 'global.hospital',
+                'clinic' => 'global.clinic',
+                'unknown' => 'global.general_report_not_recorded',
+            ],
         ],
         'militery_type' => [
             'title' => 'global.militery_types',
@@ -62,7 +67,6 @@ class GeneralReportService
             'title' => 'global.commanded_by',
             'value' => 'commanded_by',
             'label' => 'commanded_by',
-            'skip_blank' => true,
         ],
     ];
 
@@ -467,7 +471,13 @@ class GeneralReportService
         $labels = [];
         $tableRows = [];
 
-        foreach ($rows->groupBy('row_id') as $groupRows) {
+        foreach ($rows->groupBy('row_id') as $rowId => $groupRows) {
+            // Skip rows with no department / medicine / test id so the table
+            // does not show a "نامعلوم" line for unassigned records.
+            if ($rowId === null || $rowId === '' || $rowId === 'unknown') {
+                continue;
+            }
+
             $first = $groupRows->first();
             $cells = [];
 
@@ -489,7 +499,7 @@ class GeneralReportService
 
             $tableRows[] = [
                 'id' => $first->row_id,
-                'name' => $first->row_name,
+                'name' => filled($first->row_name) ? $first->row_name : localize('global.general_report_not_recorded'),
                 'total' => (int) $groupRows->sum('count'),
                 'cells' => $cells,
             ];
@@ -565,31 +575,39 @@ class GeneralReportService
         }
 
         if ($value === null || $value === '') {
-            return localize('global.general_report_unknown');
+            return localize('global.general_report_not_recorded');
         }
 
         $value = (string) $value;
 
         return match ($groupKey) {
-            'gender' => localize($value === '1' ? 'global.female' : 'global.male'),
-            'job_category' => localize($value === '0' ? 'global.military' : 'global.civilian'),
+            'gender' => match ($value) {
+                '0' => localize('global.male'),
+                '1' => localize('global.female'),
+                default => localize('global.general_report_not_recorded'),
+            },
+            'job_category' => match ($value) {
+                '0' => localize('global.military'),
+                '1' => localize('global.civilian'),
+                default => localize('global.general_report_not_recorded'),
+            },
             'job_type' => match ($value) {
                 'militant' => localize('global.militant'),
                 'civilian' => localize('global.civilian'),
                 'retired' => localize('global.retired'),
-                default => $value,
+                default => localize('global.general_report_not_recorded'),
             },
             'patient_type' => match ($value) {
                 '0' => localize('global.mod'),
                 '1' => localize('global.recipient'),
                 '2' => localize('global.family'),
                 '3' => localize('global.extraordinary'),
-                default => $value,
+                default => localize('global.general_report_not_recorded'),
             },
             'clinic_type' => match ($value) {
                 'hospital' => localize('global.hospital'),
                 'clinic' => localize('global.clinic'),
-                default => $value,
+                default => localize('global.general_report_not_recorded'),
             },
             default => $value,
         };

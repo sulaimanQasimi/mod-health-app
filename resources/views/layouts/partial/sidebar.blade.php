@@ -655,7 +655,7 @@
 
         @can('show-labs-menu')
             <li
-                class="menu-item {{ Route::is('lab_tests.completed') || Route::is('lab_tests.report') || Route::is('laboratory.*') ? 'active open' : '' }}">
+                class="menu-item {{ Route::is('lab_tests.completed') || Route::is('lab_tests.report') || Route::is('laboratory.*') || Route::is('lab_types.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-hard-hat"></i>
                     <div>{{ localize('global.checkups') }}</div>
@@ -706,14 +706,14 @@
 
                     <!-- System Management -->
                     @can('show-categories-menu')
-                        <li class="menu-item {{ Route::is('categories.index') ? 'active' : '' }}">
-                            <a href="{{ route('categories.index') }}" class="menu-link">
+                        <li class="menu-item {{ Route::is('lab_types.categories.*') ? 'active' : '' }}">
+                            <a href="{{ route('lab_types.categories.index') }}" class="menu-link">
                                 <div>{{ localize('global.categories') }}</div>
                             </a>
                         </li>
                     @endcan
                     @can('show-test-types-menu')
-                        <li class="menu-item {{ Route::is('lab_types.*') ? 'active' : '' }}">
+                        <li class="menu-item {{ Route::is('lab_types.index') || Route::is('lab_types.create') || Route::is('lab_types.edit') ? 'active' : '' }}">
                             <a href="{{ route('lab_types.index') }}" class="menu-link">
                                 <div>{{ localize('global.lab_types') }}</div>
                             </a>

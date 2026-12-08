@@ -389,4 +389,98 @@ class LabTypeController extends Controller
 
         $query->update(['is_primary' => false]);
     }
+
+    /**
+     * Lab categories management page (under laboratory routes).
+     */
+    public function categoriesIndex(Request $request)
+    {
+        $query = Category::query()->withCount('labTypes');
+
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        $categories = $query->orderBy('name')->paginate(15)->withQueryString();
+
+        return view('pages.lab_types.categories', compact('categories'));
+    }
+
+    public function storeCategory(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255|unique:categories,name',
+        ]);
+
+        $category = Category::create($data);
+        Cache::forget('lab_types_categories');
+
+        if ($request->wantsJson() || $request->is('api/*') || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => localize('global.category_created_successfully.'),
+                'data' => $category,
+            ], 201);
+        }
+
+        return redirect()
+            ->route('lab_types.categories.index')
+            ->with('success', localize('global.category_created_successfully.'));
+    }
+
+    public function updateCategory(Request $request, Category $category)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
+        ]);
+
+        $category->update($data);
+        Cache::forget('lab_types_categories');
+
+        if ($request->wantsJson() || $request->is('api/*') || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => localize('global.category_updated_successfully.'),
+                'data' => $category,
+            ]);
+        }
+
+        return redirect()
+            ->route('lab_types.categories.index')
+            ->with('success', localize('global.category_updated_successfully.'));
+    }
+
+    public function destroyCategory(Request $request, Category $category)
+    {
+        if ($category->labTypes()->exists()) {
+            $message = localize('global.category_cannot_delete_with_lab_types')
+                ?: localize('global.category_cannot_delete')
+                ?: 'Cannot delete category that has lab types.';
+
+            if ($request->wantsJson() || $request->is('api/*') || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                ], 422);
+            }
+
+            return redirect()
+                ->route('lab_types.categories.index')
+                ->with('error', $message);
+        }
+
+        $category->delete();
+        Cache::forget('lab_types_categories');
+
+        if ($request->wantsJson() || $request->is('api/*') || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => localize('global.category_deleted_successfully.'),
+            ]);
+        }
+
+        return redirect()
+            ->route('lab_types.categories.index')
+            ->with('success', localize('global.category_deleted_successfully.'));
+    }
 }

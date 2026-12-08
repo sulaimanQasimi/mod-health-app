@@ -444,6 +444,13 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('/', [LabTypeController::class, 'index'])->name('index');
         Route::get('create', [LabTypeController::class, 'create'])->name('create');
         Route::post('store', [LabTypeController::class, 'store'])->name('store');
+
+        // Lab categories (must be registered before {labType} routes)
+        Route::get('categories', [LabTypeController::class, 'categoriesIndex'])->name('categories.index');
+        Route::post('categories', [LabTypeController::class, 'storeCategory'])->name('categories.store');
+        Route::put('categories/{category}', [LabTypeController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('categories/{category}', [LabTypeController::class, 'destroyCategory'])->name('categories.destroy');
+
         Route::get('{labType}/edit', [LabTypeController::class, 'edit'])->name('edit');
         Route::put('{labType}', [LabTypeController::class, 'update'])->name('update');
         Route::delete('{labType}', [LabTypeController::class, 'destroy'])->name('destroy');

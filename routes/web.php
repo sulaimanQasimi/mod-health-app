@@ -460,12 +460,14 @@ Route::group(['middleware' => ['auth']], function () {
     Route::prefix('api/lab-types')->name('api.lab-types.')->group(function () {
         Route::get('/', [LabTypeController::class, 'index'])->name('index');
         Route::post('/', [LabTypeController::class, 'store'])->name('store');
+        Route::get('select/dropdown', [LabTypeController::class, 'getLabTypesForSelect'])->name('select');
+        Route::post('{id}/restore', [LabTypeController::class, 'restore'])->name('restore');
+        Route::get('{labType}/parameters', [LabTestParameterController::class, 'apiIndexByLabType'])->name('parameters.index');
+        Route::post('{labType}/parameters', [LabTestParameterController::class, 'apiStoreByLabType'])->name('parameters.store');
+        Route::delete('parameters/{parameter}', [LabTestParameterController::class, 'apiDestroy'])->name('parameters.destroy');
         Route::get('{labType}', [LabTypeController::class, 'show'])->name('show');
         Route::put('{labType}', [LabTypeController::class, 'update'])->name('update');
         Route::delete('{labType}', [LabTypeController::class, 'destroy'])->name('destroy');
-        Route::post('{id}/restore', [LabTypeController::class, 'restore'])->name('restore');
-        Route::get('select/dropdown', [LabTypeController::class, 'getLabTypesForSelect'])->name('select');
-        Route::get('{labType}/parameters', [LabTestParameterController::class, 'apiIndexByLabType'])->name('parameters');
     });
 
     // Categories API routes

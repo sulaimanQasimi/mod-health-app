@@ -2,7 +2,9 @@ import { Head } from '@inertiajs/react';
 import { Card } from 'flowbite-react';
 import CounterForm from './CounterForm';
 import DashboardLayout from '../../../Components/Layout/DashboardLayout';
+import SettingsPageHeader from '../../../Components/Settings/SettingsPageHeader';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { SETTINGS_FORM_WIDTH } from '../../../utils/settingsUi';
 
 export default function FinanceCounterCreate({
     scopeOptions,
@@ -15,9 +17,16 @@ export default function FinanceCounterCreate({
     return (
         <DashboardLayout>
             <Head title={t('global.finance_counters')} />
-            <div className="mx-auto max-w-lg p-4">
-                <Card>
-                    <h1 className="mb-4 text-lg font-semibold">{t('global.create')}</h1>
+            <div className={`mx-auto ${SETTINGS_FORM_WIDTH}`}>
+                <Card className="shadow-sm">
+                    <SettingsPageHeader
+                        title={t('global.create')}
+                        subtitle={t('global.finance_counters')}
+                        icon="bx-calculator"
+                        accent="from-emerald-500 to-teal-600"
+                        backHref={urls.back}
+                        backLabel={t('global.back')}
+                    />
                     <CounterForm mode="create" scopeOptions={scopeOptions} urls={urls} />
                 </Card>
             </div>

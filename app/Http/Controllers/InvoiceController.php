@@ -74,7 +74,7 @@ class InvoiceController extends Controller
         $paginator = $this->paginateQuery($query, $request);
 
         return Inertia::render('Finance/Invoices/Index', [
-            'invoices' => $this->paginationPayload($paginator, function (Invoice $invoice) use ($user) {
+            'invoices' => $this->paginationPayload($paginator, function (Invoice $invoice) use ($user, $activeCounter) {
                 $appointment = $invoice->appointment();
                 if ($appointment && ! $appointment->relationLoaded('department')) {
                     $appointment->load('department:id,name');

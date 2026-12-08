@@ -5,244 +5,196 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ localize('global.payment_receipt') }}</title>
     <style>
-        :root {
-            --ink: #0f172a;
-            --muted: #64748b;
-            --line: #cbd5e1;
-            --soft: #f8fafc;
-            --accent: #0f766e;
-            --accent-soft: #ccfbf1;
+        * {
+            box-sizing: border-box;
         }
-
-        * { box-sizing: border-box; }
 
         @page {
-            size: A5;
-            margin: 10mm;
+            size: 80mm auto;
+            margin: 3mm;
         }
 
-        html, body {
+        html,
+        body {
             margin: 0;
             padding: 0;
-            background: #e2e8f0;
-            color: var(--ink);
-            font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+            background: #fff;
+            color: #000;
+            font-family: Tahoma, Arial, sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
         }
 
         body {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px 16px 28px;
+            padding: 12px;
         }
 
         .toolbar {
-            width: min(100%, 520px);
+            width: 80mm;
+            max-width: 100%;
+            margin: 0 auto 12px;
             display: flex;
-            flex-wrap: wrap;
             gap: 8px;
             justify-content: center;
-            margin-bottom: 14px;
         }
 
         .toolbar button {
             appearance: none;
-            border: 0;
-            border-radius: 999px;
-            padding: 10px 18px;
-            font-size: 13px;
+            border: 1px solid #000;
+            background: #fff;
+            color: #000;
+            padding: 8px 14px;
+            font-size: 12px;
             font-weight: 700;
-            cursor: pointer;
             font-family: inherit;
+            cursor: pointer;
         }
 
         .toolbar .print {
-            background: var(--accent);
+            background: #000;
             color: #fff;
         }
 
-        .toolbar .close {
+        .receipt {
+            width: 80mm;
+            max-width: 100%;
+            margin: 0 auto;
             background: #fff;
-            color: var(--ink);
-            border: 1px solid var(--line);
+            color: #000;
         }
 
-        .slip {
-            width: min(100%, 520px);
-            background: #fff;
-            border: 1px solid var(--line);
-            border-radius: 18px;
-            overflow: hidden;
-            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
-        }
-
-        .slip-header {
-            background: linear-gradient(135deg, #0f766e 0%, #0e7490 55%, #155e75 100%);
-            color: #fff;
-            padding: 22px 22px 18px;
+        .receipt-header {
             text-align: center;
-        }
-
-        .slip-header .eyebrow {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.16);
-            font-size: 11px;
-            letter-spacing: 0.04em;
+            padding-bottom: 10px;
             margin-bottom: 10px;
+            border-bottom: 1px dashed #000;
         }
 
-        .slip-header h1 {
+        .receipt-title {
             margin: 0;
-            font-size: 22px;
-            font-weight: 800;
+            font-size: 16px;
+            font-weight: 700;
         }
 
-        .slip-header .uuid {
-            margin-top: 10px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        .receipt-subtitle {
+            margin-top: 4px;
             font-size: 11px;
-            letter-spacing: 0.02em;
-            word-break: break-all;
-            opacity: 0.92;
-            background: rgba(0, 0, 0, 0.16);
-            border-radius: 10px;
-            padding: 8px 10px;
         }
 
-        .slip-body {
-            padding: 18px 20px 22px;
+        .receipt-id {
+            margin-top: 8px;
+            font-size: 10px;
+            word-break: break-all;
+            border: 1px solid #000;
+            padding: 4px 6px;
+            display: inline-block;
+            max-width: 100%;
         }
 
         .meta {
-            display: grid;
-            gap: 8px;
-            margin-bottom: 16px;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #000;
         }
 
         .meta-row {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 12px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            background: var(--soft);
-            border: 1px solid #e2e8f0;
+            gap: 10px;
+            padding: 2px 0;
         }
 
         .meta-row .label {
-            color: var(--muted);
-            font-size: 12px;
-            white-space: nowrap;
+            flex: 0 0 auto;
+            font-weight: 700;
         }
 
         .meta-row .value {
-            font-size: 13px;
-            font-weight: 700;
             text-align: left;
             word-break: break-word;
         }
 
-        table {
+        .items {
             width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            font-size: 12px;
-            overflow: hidden;
-            border: 1px solid var(--line);
-            border-radius: 12px;
+            border-collapse: collapse;
+            margin-bottom: 10px;
         }
 
-        th, td {
-            padding: 10px 12px;
-            text-align: center;
-            border-bottom: 1px solid #e2e8f0;
+        .items th,
+        .items td {
+            padding: 6px 0;
+            vertical-align: top;
+            border-bottom: 1px dashed #000;
         }
 
-        th {
-            background: var(--accent-soft);
-            color: #115e59;
-            font-weight: 800;
-        }
-
-        tr:last-child td {
-            border-bottom: 0;
-        }
-
-        td.desc {
-            text-align: right;
-            font-weight: 600;
-        }
-
-        td.amount {
-            font-variant-numeric: tabular-nums;
+        .items th {
+            font-size: 11px;
             font-weight: 700;
+            border-bottom: 1px solid #000;
+        }
+
+        .items th.desc,
+        .items td.desc {
+            text-align: right;
+        }
+
+        .items th.amount,
+        .items td.amount {
+            text-align: left;
             white-space: nowrap;
+            padding-right: 8px;
         }
 
         .total {
-            margin-top: 16px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #ecfdf5, #f0fdfa);
-            border: 1px solid #99f6e4;
-            padding: 14px 16px;
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .total .label {
-            font-size: 13px;
-            color: #0f766e;
+            align-items: baseline;
+            gap: 10px;
+            padding: 8px 0;
+            border-top: 1px solid #000;
+            border-bottom: 3px double #000;
             font-weight: 700;
         }
 
+        .total .label {
+            font-size: 12px;
+        }
+
         .total .value {
-            font-size: 22px;
-            font-weight: 800;
-            font-variant-numeric: tabular-nums;
-            color: #134e4a;
+            font-size: 16px;
+            white-space: nowrap;
         }
 
         .footer-note {
-            margin-top: 14px;
+            margin-top: 10px;
             text-align: center;
-            color: var(--muted);
-            font-size: 11px;
+            font-size: 10px;
+            word-break: break-all;
+        }
+
+        .footer-note:empty {
+            display: none;
         }
 
         @media print {
-            html, body {
+            html,
+            body {
                 background: #fff;
-                min-height: auto;
             }
 
             body {
                 padding: 0;
-                display: block;
             }
 
             .toolbar {
                 display: none !important;
             }
 
-            .slip {
+            .receipt {
                 width: 100%;
                 max-width: none;
-                border: 1px solid #111;
-                border-radius: 0;
-                box-shadow: none;
-            }
-
-            .slip-header {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+                margin: 0;
             }
         }
     </style>
@@ -253,85 +205,74 @@
         <button type="button" class="close" onclick="window.close()">{{ localize('global.close') }}</button>
     </div>
 
-    <article class="slip">
-        <header class="slip-header">
-            <div class="eyebrow">{{ localize('global.payment_receipt') }}</div>
-            <h1>{{ localize('global.payment_receipt') }}</h1>
-            <div class="uuid">{{ $receipt->uuid }}</div>
+    <main class="receipt">
+        <header class="receipt-header">
+            <h1 class="receipt-title">{{ localize('global.payment_receipt') }}</h1>
+            <div class="receipt-subtitle">{{ $snapshot['branch_name'] ?? config('app.name') }}</div>
+            <div class="receipt-id">{{ $receipt->uuid }}</div>
         </header>
 
-        <div class="slip-body">
-            <div class="meta">
-                <div class="meta-row">
-                    <span class="label">{{ localize('global.patient_name') }}</span>
-                    <span class="value">{{ $snapshot['patient_name'] ?? '—' }}</span>
-                </div>
-                <div class="meta-row">
-                    <span class="label">{{ localize('global.branch') }}</span>
-                    <span class="value">{{ $snapshot['branch_name'] ?? '—' }}</span>
-                </div>
-                <div class="meta-row">
-                    <span class="label">{{ localize('global.department') }}</span>
-                    <span class="value">{{ $snapshot['department_name'] ?? '—' }}</span>
-                </div>
-                <div class="meta-row">
-                    <span class="label">{{ localize('global.payment_method') }}</span>
-                    <span class="value">{{ $snapshot['method'] ?? 'cash' }}</span>
-                </div>
-                <div class="meta-row">
-                    <span class="label">{{ localize('global.paid_at') }}</span>
-                    <span class="value">{{ $snapshot['paid_at'] ?? '—' }}</span>
-                </div>
+        <section class="meta">
+            <div class="meta-row">
+                <span class="label">{{ localize('global.patient_name') }}</span>
+                <span class="value">{{ $snapshot['patient_name'] ?? '—' }}</span>
             </div>
+            <div class="meta-row">
+                <span class="label">{{ localize('global.department') }}</span>
+                <span class="value">{{ $snapshot['department_name'] ?? '—' }}</span>
+            </div>
+            <div class="meta-row">
+                <span class="label">{{ localize('global.payment_method') }}</span>
+                <span class="value">{{ $snapshot['method'] ?? 'cash' }}</span>
+            </div>
+            <div class="meta-row">
+                <span class="label">{{ localize('global.paid_at') }}</span>
+                <span class="value">{{ $snapshot['paid_at'] ?? '—' }}</span>
+            </div>
+        </section>
 
-            @if (!empty($snapshot['items']))
-                <table>
-                    <thead>
+        @if (!empty($snapshot['items']))
+            <table class="items">
+                <thead>
+                    <tr>
+                        <th class="desc">{{ localize('global.description') }}</th>
+                        <th class="amount">{{ localize('global.price') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($snapshot['items'] as $item)
                         <tr>
-                            <th>{{ localize('global.description') }}</th>
-                            <th>{{ localize('global.price') }}</th>
+                            <td class="desc">{{ $item['description'] ?? '—' }}</td>
+                            <td class="amount">{{ number_format((float) ($item['amount'] ?? 0), 2) }}</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($snapshot['items'] as $item)
-                            <tr>
-                                <td class="desc">{{ $item['description'] ?? '—' }}</td>
-                                <td class="amount">{{ number_format((float) ($item['amount'] ?? 0), 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
 
-            <div class="total">
-                <span class="label">{{ localize('global.paid_amount') }}</span>
-                <span class="value">
-                    {{ number_format((float) ($snapshot['amount'] ?? $receipt->payment?->amount ?? 0), 2) }}
-                </span>
-            </div>
-
-            <div class="footer-note">
-                {{ $snapshot['invoice_uuid'] ?? '' }}
-            </div>
+        <div class="total">
+            <span class="label">{{ localize('global.paid_amount') }}</span>
+            <span class="value">{{ number_format((float) ($snapshot['amount'] ?? $receipt->payment?->amount ?? 0), 2) }}</span>
         </div>
-    </article>
+
+        <div class="footer-note">{{ $snapshot['invoice_uuid'] ?? '' }}</div>
+    </main>
 
     <script>
         (function () {
             var printed = false;
 
             function triggerPrint() {
-                if (printed) return;
+                if (printed) {
+                    return;
+                }
+
                 printed = true;
                 window.print();
             }
 
             window.addEventListener('load', function () {
                 setTimeout(triggerPrint, 300);
-            });
-
-            window.addEventListener('afterprint', function () {
-                // Keep the slip open so cashiers can reprint if needed.
             });
         })();
     </script>

@@ -18,6 +18,8 @@ class PermissionSeeder extends Seeder
 
         DB::table('role_has_permissions')->delete();
         DB::table('model_has_permissions')->delete();
+        // parent_id references permissions.id; clear it before the wipe.
+        DB::table('permissions')->update(['parent_id' => null]);
         DB::table('permissions')->delete();
 
         $parentIds = [];

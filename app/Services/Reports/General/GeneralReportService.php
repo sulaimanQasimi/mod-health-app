@@ -37,21 +37,16 @@ class GeneralReportService
      * label:      attribute holding a human readable name (optional)
      * skip_blank: ignore empty values instead of counting them as "not recorded"
      * fixed:      columns that are always displayed, even with a zero count
+     * total_only: one "مجموع" column instead of a value breakdown
      */
     private const BREAKDOWNS = [
         'gender' => ['title' => 'global.gender', 'value' => 'gender'],
         'job_category' => ['title' => 'global.job_category', 'value' => 'job_category'],
+        // Only one column (مجموع): no separate نظامی / ملکی / متقاعد columns.
         'job_type' => [
             'title' => 'global.job_type',
             'value' => 'job_type',
-            // Fixed order: نظامی / ملکی / متقاعد / ثبت‌نشده, then a group مجموع column.
-            'fixed' => [
-                'militant' => 'global.militant',
-                'civilian' => 'global.civilian',
-                'retired' => 'global.retired',
-                'unknown' => 'global.general_report_not_recorded',
-            ],
-            'with_total' => true,
+            'total_only' => true,
         ],
         'patient_type' => ['title' => 'global.type', 'value' => 'patient_type'],
         'clinic_type' => [
@@ -493,6 +488,14 @@ class GeneralReportService
             $cells = [];
 
             foreach ($definitions as $groupKey => $definition) {
+                if ($definition['total_only'] ?? false) {
+                    foreach ($groupRows as $row) {
+                        $cells["{$groupKey}:_total"] = ($cells["{$groupKey}:_total"] ?? 0) + (int) $row->count;
+                    }
+
+                    continue;
+                }
+
                 foreach ($groupRows as $row) {
                     $value = $row->{$definition['value']};
 
@@ -509,7 +512,7 @@ class GeneralReportService
             }
 
             foreach ($definitions as $groupKey => $definition) {
-                if (! ($definition['with_total'] ?? false)) {
+                if (($definition['total_only'] ?? false) || ! ($definition['with_total'] ?? false)) {
                     continue;
                 }
 
@@ -554,6 +557,21 @@ class GeneralReportService
         $groups = [];
 
         foreach ($definitions as $groupKey => $definition) {
+            if ($definition['total_only'] ?? false) {
+                $groups[] = [
+                    'key' => $groupKey,
+                    'title' => localize($definition['title']),
+                    'columns' => [
+                        [
+                            'id' => "{$groupKey}:_total",
+                            'name' => localize('global.total'),
+                        ],
+                    ],
+                ];
+
+                continue;
+            }
+
             if (isset($definition['fixed'])) {
                 $items = array_map(fn (string $key) => localize($key), $definition['fixed']);
             } else {

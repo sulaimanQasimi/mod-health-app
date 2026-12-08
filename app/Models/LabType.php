@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,7 +13,17 @@ class LabType extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $fillable = ['name','category_id'];
+    protected $fillable = [
+        'name',
+        'category_id',
+        'branch_id',
+        'department_id',
+        'is_primary',
+    ];
+
+    protected $casts = [
+        'is_primary' => 'boolean',
+    ];
 
     public static function boot()
     {
@@ -34,11 +45,6 @@ class LabType extends Model
         });
     }
 
-
-    /**
-     * Get the lab tests for this lab type
-     */
-
     /**
      * Get the lab test parameters directly linked to this lab type
      */
@@ -55,11 +61,54 @@ class LabType extends Model
         return $this->belongsTo(Category::class);
     }
 
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
     /**
      * Get the patient test registrations for this lab type
      */
     public function patientTestRegistrations()
     {
         return $this->hasMany(PatientTestRegistration::class);
+    }
+
+    /**
+     * Scope lab types for the current laboratory user.
+     *
+     * Branch managers / admins see all tests for their branch.
+     * Lab staff see tests for their laboratory department plus
+     * branch-level tests that have no department assigned yet.
+     *
+     * @param  Builder<LabType>  $query
+     * @return Builder<LabType>
+     */
+    public function scopeForLaboratoryUser(Builder $query, User $user): Builder
+    {
+        if ($user->branch_id) {
+            $query->where('branch_id', $user->branch_id);
+        }
+
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests')) {
+            return $query;
+        }
+
+        $departmentId = $user->laboratoryDepartmentId();
+
+        if (! $departmentId) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->where(function (Builder $departmentQuery) use ($departmentId) {
+            $departmentQuery
+                ->where('department_id', $departmentId)
+                ->orWhereNull('department_id');
+        });
     }
 }

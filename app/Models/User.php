@@ -309,4 +309,21 @@ class User extends Authenticatable
     {
         return $this->hasMany(PharmacyFulfillment::class);
     }
+
+    /**
+     * Laboratory department for the current user.
+     * Prefer users.department_id; fall back to the user's section department.
+     */
+    public function laboratoryDepartmentId(): ?int
+    {
+        if ($this->department_id) {
+            return (int) $this->department_id;
+        }
+
+        if ($this->relationLoaded('section')) {
+            return $this->section?->department_id ? (int) $this->section->department_id : null;
+        }
+
+        return $this->section()->value('department_id');
+    }
 }

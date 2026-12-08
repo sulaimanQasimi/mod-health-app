@@ -3,24 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Department;
 use App\Models\LabType;
 use App\Models\LabTestParameter;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 
 /**
  * LabTypeController
- * 
+ *
  * Handles both web and API requests for lab types management.
- * 
- * API Endpoints:
- * GET    /api/lab-types              - List all lab types
- * POST   /api/lab-types              - Create new lab type
- * GET    /api/lab-types/{id}         - Show specific lab type
- * PUT    /api/lab-types/{id}         - Update lab type
- * DELETE /api/lab-types/{id}         - Delete lab type
- * GET    /api/lab-types/select/dropdown - Get lab types for select dropdown
- * GET    /api/categories             - Get categories for select dropdown
  */
 class LabTypeController extends Controller
 {
@@ -29,10 +23,8 @@ class LabTypeController extends Controller
      */
     public function index(Request $request)
     {
-        // Build query with only necessary relationships
-        $query = LabType::with(['category']);
-        
-        // Status filter - show deleted items if requested
+        $query = $this->scopedQuery($request)->with(['category', 'department', 'branch']);
+
         if ($request->filled('status')) {
             if ($request->status === 'deleted') {
                 $query->onlyTrashed();
@@ -40,59 +32,59 @@ class LabTypeController extends Controller
                 $query->whereNull('deleted_at');
             }
         } else {
-            // Default: show only active items
             $query->whereNull('deleted_at');
         }
-        
-        // Optimized search - search in name and category name
+
         if ($request->filled('search')) {
             $search = trim($request->search);
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')
-                  ->orWhereHas('category', function($categoryQuery) use ($search) {
-                      $categoryQuery->where('name', 'like', '%' . $search . '%');
-                  });
+                    ->orWhereHas('category', function ($categoryQuery) use ($search) {
+                        $categoryQuery->where('name', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('department', function ($departmentQuery) use ($search) {
+                        $departmentQuery->where('name', 'like', '%' . $search . '%');
+                    });
             });
         }
-        
-        // Category filter
+
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
-        
-        // Order by name for consistent results
-        $query->orderBy('name');
-        
-        // Check if this is an API request
+
+        if ($request->filled('department_id')) {
+            $query->where('department_id', $request->department_id);
+        }
+
+        $query->orderByDesc('is_primary')->orderBy('name');
+
         if ($request->wantsJson() || $request->is('api/*')) {
-            $labTypes = $query->get();
             return response()->json([
                 'success' => true,
-                'data' => $labTypes
+                'data' => $query->get(),
             ]);
         }
-        
-        // Paginate with optimized page size for web requests
-        $labTypes = $query->paginate(20);
-        
-        // Cache categories for better performance
+
+        $labTypes = $query->paginate(20)->appends($request->query());
         $categories = Cache::remember('lab_types_categories', 300, function () {
             return Category::select('id', 'name')->orderBy('name')->get();
         });
-        
-        return view('pages.lab_types.index', compact('labTypes', 'categories'));
+        $departments = $this->departmentsForUser($request->user());
+
+        return view('pages.lab_types.index', compact('labTypes', 'categories', 'departments'));
     }
 
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
-        // Only load necessary data for the create form
         $categories = Cache::remember('lab_types_categories', 300, function () {
             return Category::select('id', 'name')->orderBy('name')->get();
         });
-        return view('pages.lab_types.create', compact('categories'));
+        $departments = $this->departmentsForUser($request->user());
+
+        return view('pages.lab_types.create', compact('categories', 'departments'));
     }
 
     /**
@@ -100,23 +92,20 @@ class LabTypeController extends Controller
      */
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name' => 'required|unique:lab_types,name',
-            'category_id' => 'required|exists:categories,id',
-        ]);
+        $data = $this->validateLabType($request);
+        $this->clearOtherPrimaryIfNeeded($data);
 
         $labType = LabType::create($data);
-        $labType->load(['category']);
+        $labType->load(['category', 'department', 'branch']);
 
-        // Clear categories cache when new lab type is created
         Cache::forget('lab_types_categories');
+        Cache::forget('lab_types_select');
 
-        // Check if this is an API request
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'success' => true,
                 'message' => localize('global.lab_type_created_successfully'),
-                'data' => $labType
+                'data' => $labType,
             ], 201);
         }
 
@@ -126,27 +115,30 @@ class LabTypeController extends Controller
     /**
      * Display the specified resource (API).
      */
-    public function show(LabType $labType)
+    public function show(Request $request, LabType $labType)
     {
-        // Load relationships for API response
-        $labType->load(['category', 'directLabTestParameters']);
-        
+        $this->ensureLabTypeAccess($labType);
+        $labType->load(['category', 'department', 'branch', 'directLabTestParameters']);
+
         return response()->json([
             'success' => true,
-            'data' => $labType
+            'data' => $labType,
         ]);
     }
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(LabType $labType)
+    public function edit(Request $request, LabType $labType)
     {
-        // Load categories for the edit form
+        $this->ensureLabTypeAccess($labType);
+
         $categories = Cache::remember('lab_types_categories', 300, function () {
             return Category::select('id', 'name')->orderBy('name')->get();
         });
-        return view('pages.lab_types.edit', compact('labType', 'categories'));
+        $departments = $this->departmentsForUser($request->user());
+
+        return view('pages.lab_types.edit', compact('labType', 'categories', 'departments'));
     }
 
     /**
@@ -154,28 +146,24 @@ class LabTypeController extends Controller
      */
     public function update(Request $request, LabType $labType)
     {
-        $data = $request->validate([
-            'name' => 'required|unique:lab_types,name,' . $labType->id,
-            'category_id' => 'required|exists:categories,id',
-        ]);
+        $this->ensureLabTypeAccess($labType);
+
+        $data = $this->validateLabType($request, $labType);
+        $this->clearOtherPrimaryIfNeeded($data, $labType->id);
 
         $labType->update($data);
-        
-        // Handle parameters if provided (for API requests)
+
         if ($request->wantsJson() || $request->is('api/*')) {
             if ($request->has('parameters')) {
-                $parameters = json_decode($request->parameters, true);
-                $deletedParameterIds = json_decode($request->deleted_parameter_ids ?? '[]', true);
-                
-                // Delete removed parameters
-                if (!empty($deletedParameterIds)) {
+                $parameters = json_decode($request->parameters, true) ?: [];
+                $deletedParameterIds = json_decode($request->deleted_parameter_ids ?? '[]', true) ?: [];
+
+                if (! empty($deletedParameterIds)) {
                     LabTestParameter::whereIn('id', $deletedParameterIds)->delete();
                 }
-                
-                // Update or create parameters
+
                 foreach ($parameters as $parameterData) {
                     if (isset($parameterData['id'])) {
-                        // Update existing parameter
                         LabTestParameter::where('id', $parameterData['id'])
                             ->update([
                                 'parameter_name' => $parameterData['parameter_name'],
@@ -183,7 +171,6 @@ class LabTypeController extends Controller
                                 'normal_range' => $parameterData['normal_range'] ?? null,
                             ]);
                     } else {
-                        // Create new parameter
                         LabTestParameter::create([
                             'lab_type_id' => $labType->id,
                             'parameter_name' => $parameterData['parameter_name'],
@@ -194,18 +181,17 @@ class LabTypeController extends Controller
                 }
             }
         }
-        
-        $labType->load(['category', 'directLabTestParameters']);
 
-        // Clear categories cache when lab type is updated
+        $labType->load(['category', 'department', 'branch', 'directLabTestParameters']);
+
         Cache::forget('lab_types_categories');
+        Cache::forget('lab_types_select');
 
-        // Check if this is an API request
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'success' => true,
                 'message' => localize('global.lab_type_updated_successfully'),
-                'data' => $labType
+                'data' => $labType,
             ]);
         }
 
@@ -217,16 +203,16 @@ class LabTypeController extends Controller
      */
     public function destroy(Request $request, LabType $labType)
     {
+        $this->ensureLabTypeAccess($labType);
         $labType->delete();
 
-        // Clear categories cache when lab type is deleted
         Cache::forget('lab_types_categories');
+        Cache::forget('lab_types_select');
 
-        // Check if this is an API request
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'success' => true,
-                'message' => localize('global.lab_type_deleted_successfully')
+                'message' => localize('global.lab_type_deleted_successfully'),
             ]);
         }
 
@@ -239,16 +225,16 @@ class LabTypeController extends Controller
     public function restore(Request $request, $id)
     {
         $labType = LabType::withTrashed()->findOrFail($id);
+        $this->ensureLabTypeAccess($labType);
         $labType->restore();
 
-        // Clear categories cache when lab type is restored
         Cache::forget('lab_types_categories');
+        Cache::forget('lab_types_select');
 
-        // Check if this is an API request
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
                 'success' => true,
-                'message' => localize('global.lab_type_restored_successfully')
+                'message' => localize('global.lab_type_restored_successfully'),
             ]);
         }
 
@@ -258,24 +244,149 @@ class LabTypeController extends Controller
     /**
      * Get lab types for select dropdown (API)
      */
-    public function getLabTypesForSelect()
+    public function getLabTypesForSelect(Request $request)
     {
         try {
-            $labTypes = Cache::remember('lab_types_select', 300, function () {
-                return LabType::select('id', 'name')->orderBy('name')->get();
-            });
-            
+            $labTypes = $this->scopedQuery($request)
+                ->select('id', 'name', 'department_id', 'is_primary')
+                ->orderByDesc('is_primary')
+                ->orderBy('name')
+                ->get();
+
             return response()->json([
                 'success' => true,
-                'data' => $labTypes
+                'data' => $labTypes,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to fetch lab types',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
+    private function scopedQuery(Request $request)
+    {
+        $user = $request->user() ?? auth()->user();
+
+        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests'))) {
+            $query = LabType::query();
+
+            if ($user->branch_id) {
+                $query->where('branch_id', $user->branch_id);
+            }
+
+            return $query;
+        }
+
+        return LabType::query()->forLaboratoryUser($user);
+    }
+
+    private function ensureLabTypeAccess(LabType $labType): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            abort(404);
+        }
+
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests')) {
+            if ($user->branch_id && (int) $labType->branch_id !== (int) $user->branch_id) {
+                abort(404);
+            }
+
+            return;
+        }
+
+        $accessible = LabType::query()
+            ->whereKey($labType->id)
+            ->forLaboratoryUser($user)
+            ->exists();
+
+        if (! $accessible) {
+            abort(404);
+        }
+    }
+
+    private function branchId(Request $request, ?LabType $labType = null): ?int
+    {
+        $branchId = $request->user()?->branch_id ?? $labType?->branch_id;
+
+        return $branchId ? (int) $branchId : null;
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Department>
+     */
+    private function departmentsForUser(?User $user)
+    {
+        $query = Department::query()->orderBy('name');
+
+        if ($user?->branch_id) {
+            $query->where('branch_id', $user->branch_id);
+        }
+
+        if ($user && ($user->hasRole(['super_admin', 'admin']) || $user->can('manage-lab-tests'))) {
+            return $query->get(['id', 'name']);
+        }
+
+        $departmentId = $user?->laboratoryDepartmentId();
+
+        if (! $departmentId) {
+            return $query->whereRaw('0 = 1')->get(['id', 'name']);
+        }
+
+        return $query->where('id', $departmentId)->get(['id', 'name']);
+    }
+
+    private function validateLabType(Request $request, ?LabType $labType = null): array
+    {
+        $branchId = $this->branchId($request, $labType);
+        if (! $branchId) {
+            abort(422, 'Branch ID is required. Please contact administrator.');
+        }
+
+        $data = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('lab_types', 'name')
+                    ->where(fn ($query) => $query->where('branch_id', $branchId))
+                    ->ignore($labType?->id),
+            ],
+            'category_id' => 'required|exists:categories,id',
+            'department_id' => [
+                'required',
+                Rule::exists('departments', 'id')->where(fn ($query) => $query->where('branch_id', $branchId)),
+            ],
+            'is_primary' => 'nullable|boolean',
+        ]);
+
+        $data['branch_id'] = $branchId;
+        $data['is_primary'] = $request->boolean('is_primary');
+
+        return $data;
+    }
+
+    private function clearOtherPrimaryIfNeeded(array $data, ?int $ignoreId = null): void
+    {
+        if (empty($data['is_primary']) || empty($data['department_id'])) {
+            return;
+        }
+
+        $query = LabType::query()
+            ->where('department_id', $data['department_id'])
+            ->where('is_primary', true);
+
+        if (! empty($data['branch_id'])) {
+            $query->where('branch_id', $data['branch_id']);
+        }
+
+        if ($ignoreId) {
+            $query->where('id', '!=', $ignoreId);
+        }
+
+        $query->update(['is_primary' => false]);
+    }
 }

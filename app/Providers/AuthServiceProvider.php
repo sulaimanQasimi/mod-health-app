@@ -25,6 +25,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\Category::class => \App\Policies\CategoryPolicy::class,
         \App\Models\Doctor::class => \App\Policies\DoctorPolicy::class,
         \App\Models\Patient::class => \App\Policies\PatientPolicy::class,
+        \App\Models\PatientTestRegistration::class => \App\Policies\LaboratoryPolicy::class,
     ];
 
     /**

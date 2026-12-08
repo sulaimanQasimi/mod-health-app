@@ -74,7 +74,11 @@ class LabTestParameterController extends Controller
     public function edit($id)
     {
         $parameter = LabTestParameter::findOrFail($id);
-        $labTypes = LabType::all();
+        $labTypes = LabType::query()
+            ->forLaboratoryUser(auth()->user())
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get();
 
         return view('pages.laboratory.parameters.edit', compact('parameter', 'labTypes'));
     }
@@ -221,7 +225,9 @@ class LabTestParameterController extends Controller
     public function apiIndexByLabType(Request $request, $labType)
     {
         try {
-            $labTypeModel = LabType::findOrFail($labType);
+            $labTypeModel = LabType::query()
+                ->forLaboratoryUser(auth()->user())
+                ->findOrFail($labType);
             $query = $labTypeModel->directLabTestParameters();
 
             // Search functionality
@@ -250,8 +256,10 @@ class LabTestParameterController extends Controller
     public function apiStoreByLabType(Request $request, $labType)
     {
         try {
-            $labTypeModel = LabType::findOrFail($labType);
-            
+            $labTypeModel = LabType::query()
+                ->forLaboratoryUser(auth()->user())
+                ->findOrFail($labType);
+
             $request->validate([
                 'parameter_name' => 'required|string|max:255',
                 'unit' => 'nullable|string|max:50',

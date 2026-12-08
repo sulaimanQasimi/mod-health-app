@@ -47,11 +47,14 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label for="test_type_filter" class="form-label">{{ localize('global.test_type') }}</label>
-                                <select class="form-select" id="test_type_filter" name="test_type">
-                                    <option value="">{{ localize('global.all_test_types') }}</option>
-                                    <option value="parametered">{{ localize('global.parametered') }}</option>
-                                    <option value="text_based">{{ localize('global.text_based') }}</option>
+                                <label for="department_filter" class="form-label">{{ localize('global.department') }}</label>
+                                <select class="form-select" id="department_filter" name="department_id">
+                                    <option value="">{{ localize('global.all_departments') }}</option>
+                                    @foreach($departments as $department)
+                                        <option value="{{ $department->id }}" {{ request('department_id') == $department->id ? 'selected' : '' }}>
+                                            {{ $department->name }}
+                                        </option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="col-md-3">
@@ -81,12 +84,13 @@
                             <thead>
                                 <tr>
                                     <th width="5%">#</th>
-                                    <th width="18%">{{ localize('global.lab_type') }}</th>
+                                    <th width="16%">{{ localize('global.lab_type') }}</th>
                                     <th width="12%">{{ localize('global.category') }}</th>
-                                    <th width="8%">{{ localize('global.tests_count') }}</th>
+                                    <th width="12%">{{ localize('global.department') }}</th>
+                                    <th width="8%">{{ localize('global.primary') }}</th>
                                     <th width="8%">{{ localize('global.parameters_count') }}</th>
                                     <th width="10%">{{ localize('global.created_date') }}</th>
-                                    <th width="15%">{{ localize('global.actions') }}</th>
+                                    <th width="14%">{{ localize('global.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody id="labTypesTableBody">
@@ -107,7 +111,14 @@
                                             <span class="badge bg-secondary">{{ $labType->category->name ?? 'N/A' }}</span>
                                         </td>
                                         <td>
-                                            <span class="badge bg-primary">{{ $labType->directLabTestParameters->count() }}</span>
+                                            <span class="badge bg-primary">{{ $labType->department->name ?? '—' }}</span>
+                                        </td>
+                                        <td>
+                                            @if($labType->is_primary)
+                                                <span class="badge bg-warning text-dark">{{ localize('global.primary') }}</span>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
                                         </td>
                                         <td>
                                             <span class="badge bg-info">{{ $labType->directLabTestParameters->count() }}</span>
@@ -140,7 +151,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="text-center">
+                                        <td colspan="8" class="text-center">
                                             <div class="py-4">
                                                 <i class="bx bx-test-tube text-muted" style="font-size: 2rem;"></i>
                                                 <h6 class="mt-2 text-muted">{{ localize('global.no_lab_types_found') }}</h6>
@@ -178,13 +189,28 @@
                             <input type="text" class="form-control" id="lab_type_name" name="name" required>
                         </div>
                         <div class="col-md-6">
-                            <label for="lab_type_category_id" class="form-label">{{ localize('global.category') }}</label>
-                            <select class="form-select select2" id="lab_type_category_id" name="category_id">
+                            <label for="lab_type_category_id" class="form-label">{{ localize('global.category') }} <span class="text-danger">*</span></label>
+                            <select class="form-select select2" id="lab_type_category_id" name="category_id" required>
                                 <option value="">{{ localize('global.select_category') }}</option>
                                 @foreach($categories as $category)
                                     <option value="{{ $category->id }}">{{ $category->name }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lab_type_department_id" class="form-label">{{ localize('global.department') }} <span class="text-danger">*</span></label>
+                            <select class="form-select select2" id="lab_type_department_id" name="department_id" required>
+                                <option value="">{{ localize('global.select_department') }}</option>
+                                @foreach($departments as $department)
+                                    <option value="{{ $department->id }}">{{ $department->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" value="1" id="lab_type_is_primary" name="is_primary">
+                                <label class="form-check-label" for="lab_type_is_primary">{{ localize('global.primary') }}</label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -257,13 +283,28 @@
                             <input type="text" class="form-control" id="edit_lab_type_name" name="name" required>
                         </div>
                         <div class="col-md-6">
-                            <label for="edit_lab_type_category_id" class="form-label">{{ localize('global.category') }}</label>
-                            <select class="form-select select2" id="edit_lab_type_category_id" name="category_id">
+                            <label for="edit_lab_type_category_id" class="form-label">{{ localize('global.category') }} <span class="text-danger">*</span></label>
+                            <select class="form-select select2" id="edit_lab_type_category_id" name="category_id" required>
                                 <option value="">{{ localize('global.select_category') }}</option>
                                 @foreach($categories as $category)
                                     <option value="{{ $category->id }}">{{ $category->name }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit_lab_type_department_id" class="form-label">{{ localize('global.department') }} <span class="text-danger">*</span></label>
+                            <select class="form-select select2" id="edit_lab_type_department_id" name="department_id" required>
+                                <option value="">{{ localize('global.select_department') }}</option>
+                                @foreach($departments as $department)
+                                    <option value="{{ $department->id }}">{{ $department->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" value="1" id="edit_lab_type_is_primary" name="is_primary">
+                                <label class="form-check-label" for="edit_lab_type_is_primary">{{ localize('global.primary') }}</label>
+                            </div>
                         </div>
                     </div>
                     
@@ -352,13 +393,13 @@ window.viewLabType = function(labTypeId) {
                     '<table class="table table-sm">' +
                         '<tr><td><strong>{{ localize("global.name") }}:</strong></td><td>' + labType.name + '</td></tr>' +
                         '<tr><td><strong>{{ localize("global.category") }}:</strong></td><td>' + (labType.category ? labType.category.name : '—') + '</td></tr>' +
-                        '<tr><td><strong>{{ localize("global.parent") }}:</strong></td><td>' + (labType.parent ? labType.parent.name : '—') + '</td></tr>' +
+                        '<tr><td><strong>{{ localize("global.department") }}:</strong></td><td>' + (labType.department ? labType.department.name : '—') + '</td></tr>' +
+                        '<tr><td><strong>{{ localize("global.primary") }}:</strong></td><td>' + (labType.is_primary ? '{{ localize("global.yes") }}' : '{{ localize("global.no") }}') + '</td></tr>' +
                     '</table>' +
                 '</div>' +
                 '<div class="col-md-6">' +
                     '<h6>{{ localize("global.statistics") }}</h6>' +
                     '<table class="table table-sm">' +
-                        '<tr><td><strong>{{ localize("global.tests_count") }}:</strong></td><td><span class="badge bg-primary">0</span></td></tr>' +
                         '<tr><td><strong>{{ localize("global.parameters_count") }}:</strong></td><td><span class="badge bg-info">' + (labType.direct_lab_test_parameters ? labType.direct_lab_test_parameters.length : 0) + '</span></td></tr>' +
                     '</table>' +
                 '</div>' +
@@ -405,6 +446,7 @@ window.editLabType = function(labTypeId) {
             // Set basic fields
             $('#edit_lab_type_id').val(labType.id);
             $('#edit_lab_type_name').val(labType.name);
+            $('#edit_lab_type_is_primary').prop('checked', !!labType.is_primary);
             
             // Populate and initialize Select2 dropdowns
             populateEditDropdowns(labType);
@@ -423,6 +465,14 @@ function populateEditDropdowns(labType) {
     $('#edit_lab_type_category_id').val(labType.category_id);
     $('#edit_lab_type_category_id').select2({
         placeholder: '{{ localize("global.select_category") }}',
+        allowClear: true,
+        width: '100%',
+        dropdownParent: $('#editLabTypeModal')
+    });
+
+    $('#edit_lab_type_department_id').val(labType.department_id);
+    $('#edit_lab_type_department_id').select2({
+        placeholder: '{{ localize("global.select_department") }}',
         allowClear: true,
         width: '100%',
         dropdownParent: $('#editLabTypeModal')
@@ -667,7 +717,7 @@ $(document).ready(function() {
 // Initialize Select2 for dropdowns
 function initializeSelect2() {
     // Initialize Select2 for create modal dropdowns
-    $('#create_lab_type_category_id').select2({
+    $('#lab_type_category_id, #lab_type_department_id').select2({
         placeholder: function() {
             return $(this).find('option:first').text();
         },
@@ -688,7 +738,12 @@ function initializeSelect2() {
     // Handle modal events for Select2 cleanup
     $('#editLabTypeModal').on('hidden.bs.modal', function() {
         // Destroy Select2 instances to prevent conflicts
-        $('#edit_lab_type_category_id').select2('destroy');
+        if ($('#edit_lab_type_category_id').hasClass('select2-hidden-accessible')) {
+            $('#edit_lab_type_category_id').select2('destroy');
+        }
+        if ($('#edit_lab_type_department_id').hasClass('select2-hidden-accessible')) {
+            $('#edit_lab_type_department_id').select2('destroy');
+        }
     });
     
     $('#editLabTypeModal').on('shown.bs.modal', function() {
@@ -701,15 +756,27 @@ function initializeSelect2() {
             width: '100%',
             dropdownParent: $('#editLabTypeModal')
         });
+        $('#edit_lab_type_department_id').select2({
+            placeholder: '{{ localize("global.select_department") }}',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#editLabTypeModal')
+        });
     });
     
     // Also handle create modal
     $('#createLabTypeModal').on('shown.bs.modal', function() {
         // Reinitialize Select2 for create modal with proper z-index
-        $('#create_lab_type_category_id').select2({
+        $('#lab_type_category_id').select2({
             placeholder: function() {
                 return $(this).find('option:first').text();
             },
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('#createLabTypeModal')
+        });
+        $('#lab_type_department_id').select2({
+            placeholder: '{{ localize("global.select_department") }}',
             allowClear: true,
             width: '100%',
             dropdownParent: $('#createLabTypeModal')
@@ -760,6 +827,9 @@ function setupEventListeners() {
 // Create lab type
 window.createLabType = function() {
     const formData = new FormData($('#createLabTypeForm')[0]);
+    if (!$('#lab_type_is_primary').is(':checked')) {
+        formData.set('is_primary', '0');
+    }
     
     $.ajax({
         url: '/api/lab-types',
@@ -787,6 +857,10 @@ window.createLabType = function() {
 window.updateLabType = function() {
     const labTypeId = $('#edit_lab_type_id').val();
     const formData = new FormData($('#editLabTypeForm')[0]);
+
+    if (!$('#edit_lab_type_is_primary').is(':checked')) {
+        formData.set('is_primary', '0');
+    }
     
     // Collect parameter data
     const parameters = [];
@@ -818,9 +892,6 @@ window.updateLabType = function() {
     // Add parameter data to form
     formData.append('parameters', JSON.stringify(parameters));
     formData.append('deleted_parameter_ids', JSON.stringify(deletedParameterIds));
-    
-    console.log('Sending parameters:', parameters);
-    console.log('Sending deleted parameter IDs:', deletedParameterIds);
     
     $.ajax({
         url: `/api/lab-types/${labTypeId}`,

@@ -27,13 +27,28 @@ class TestResultController extends Controller
     }
 
     /**
-     * Base registration scope for branch and creator clinic visibility.
+     * Base registration scope for branch, clinic, and laboratory department.
      */
     private function scopedRegistrationQuery($user)
     {
-        return PatientTestRegistration::query()
-            ->where('branch_id', $user->branch_id)
+        $query = PatientTestRegistration::query()
+            ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
             ->visibleToClinicType($user->clinic_type);
+
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('view-all-sections') || $user->can('manage-lab-tests')) {
+            return $query;
+        }
+
+        $departmentId = $user->laboratoryDepartmentId();
+
+        if (! $departmentId) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->whereHas(
+            'labType',
+            fn ($q) => $q->where('department_id', $departmentId)
+        );
     }
 
     /**

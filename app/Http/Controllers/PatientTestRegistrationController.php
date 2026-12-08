@@ -32,9 +32,26 @@ class PatientTestRegistrationController extends Controller
 
     private function scopedRegistrationQuery()
     {
-        return PatientTestRegistration::query()
-            ->where('branch_id', auth()->user()->branch_id)
-            ->visibleToClinicType(auth()->user()->clinic_type);
+        $user = auth()->user();
+
+        $query = PatientTestRegistration::query()
+            ->when($user->branch_id, fn ($q) => $q->where('branch_id', $user->branch_id))
+            ->visibleToClinicType($user->clinic_type);
+
+        if ($user->hasRole(['super_admin', 'admin']) || $user->can('view-all-sections') || $user->can('manage-lab-tests')) {
+            return $query;
+        }
+
+        $departmentId = $user->laboratoryDepartmentId();
+
+        if (! $departmentId) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->whereHas(
+            'labType',
+            fn ($q) => $q->where('department_id', $departmentId)
+        );
     }
 
 
@@ -101,8 +118,12 @@ class PatientTestRegistrationController extends Controller
     {
         $items = null;
         
-        // Get all lab types for dropdown
-        $labTypes = LabType::orderBy('name')->get();
+        // Get department-scoped lab types for dropdown
+        $labTypes = LabType::query()
+            ->forLaboratoryUser(auth()->user())
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get();
         
         // Only query if there are search parameters
         if ($request->hasAny(['from', 'to', 'test_type', 'per_page', 'patient_id'])) {
@@ -270,7 +291,7 @@ class PatientTestRegistrationController extends Controller
             $query->where('branch_id', $request->branch_id);
         }
         if ($request->filled('department_id')) {
-            $query->whereHas('assignedSection', function ($q) use ($request) {
+            $query->whereHas('labType', function ($q) use ($request) {
                 $q->where('department_id', $request->department_id);
             });
         }
@@ -364,7 +385,11 @@ class PatientTestRegistrationController extends Controller
      */
     public function reportDetailed(Request $request)
     {
-        $labTypes = LabType::orderBy('name')->get();
+        $labTypes = LabType::query()
+            ->forLaboratoryUser(auth()->user())
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get();
         $branches = Branch::orderBy('name')->get(['id', 'name']);
         $departments = Department::orderBy('name')->get(['id', 'name']);
         $doctors = Doctor::where('active_status', true)->orderBy('name')->get(['id', 'name']);

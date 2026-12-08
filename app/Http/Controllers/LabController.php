@@ -83,8 +83,12 @@ class LabController extends Controller
             ]);
         }
 
-        // Get lab types for filter dropdown
-        $labTypes = \App\Models\LabType::orderBy('name')->get();
+        // Get department-scoped lab types for filter dropdown
+        $labTypes = \App\Models\LabType::query()
+            ->forLaboratoryUser(auth()->user())
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get();
 
         return view('pages.labs.index', compact('labs', 'labTypes'));
     }

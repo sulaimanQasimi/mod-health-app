@@ -23,8 +23,42 @@ class LabTestRegistrationAjaxController extends Controller
     public function getAllLabTypes()
     {
         try {
-            $labTypes = \App\Models\LabType::with(['category', 'directLabTestParameters'])->get();
-            
+            $user = auth()->user();
+            $labTypes = \App\Models\LabType::query()
+                ->forLaboratoryUser($user)
+                ->with(['category', 'department', 'directLabTestParameters'])
+                ->orderByDesc('is_primary')
+                ->orderBy('name')
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => $labTypes
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch lab types',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get lab types by category, scoped to the laboratory user's department.
+     */
+    public function getLabTypesByCategory($categoryId)
+    {
+        try {
+            $user = auth()->user();
+            $labTypes = \App\Models\LabType::query()
+                ->forLaboratoryUser($user)
+                ->where('category_id', $categoryId)
+                ->with(['category', 'department', 'directLabTestParameters'])
+                ->orderByDesc('is_primary')
+                ->orderBy('name')
+                ->get();
+
             return response()->json([
                 'success' => true,
                 'data' => $labTypes
@@ -94,8 +128,12 @@ class LabTestRegistrationAjaxController extends Controller
                 ], 422);
             }
 
-            // Validate that all lab type IDs exist
-            $validLabTypes = \App\Models\LabType::whereIn('id', $labTypeIds)->pluck('id')->toArray();
+            // Validate that all lab type IDs exist and are visible to this laboratory user
+            $validLabTypes = \App\Models\LabType::query()
+                ->forLaboratoryUser(auth()->user())
+                ->whereIn('id', $labTypeIds)
+                ->pluck('id')
+                ->toArray();
             if (count($validLabTypes) !== count($labTypeIds)) {
                 return response()->json([
                     'success' => false,

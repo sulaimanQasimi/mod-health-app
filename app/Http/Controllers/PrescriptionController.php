@@ -4,17 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendNewPrescriptionNotification;
 use App\Models\Appointment;
+use App\Models\Department;
+use App\Models\Doctor;
 use App\Models\Outcome;
 use App\Models\Pharmacy;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Excel;
+use Mpdf\Config\ConfigVariables;
+use Mpdf\Config\FontVariables;
+use Mpdf\Mpdf;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as WriterXlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Mpdf\Mpdf;
 use Hekmatinasser\Verta\Verta; 
 
 class PrescriptionController extends Controller
@@ -359,9 +368,58 @@ class PrescriptionController extends Controller
         return redirect()->route('prescriptions.delivered')->with('success', localize('global.prescription_updated_successfully'));
     }
 
-    public function report()
+    /**
+     * Prescriptions report: filters + Laravel pagination (same pattern as appointments report).
+     */
+    public function report(Request $request)
     {
-        return view('pages.prescriptions.reports.index');
+        $branchId = auth()->user()?->branch_id;
+
+        $pharmacies = Pharmacy::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $departments = Department::query()
+            ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $doctors = Doctor::query()
+            ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->where('active_status', true)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $users = User::query()
+            ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->where('status', 1)
+            ->orderBy('name')
+            ->get(['id', 'name', 'last_name']);
+
+        $items = null;
+        $hasFilters = $request->hasAny([
+            'patient_name', 'father_name', 'is_completed', 'pharmacy_id', 'processed_by_user_id',
+            'department_id', 'doctor_id', 'start', 'end', 'per_page',
+        ]);
+
+        if ($hasFilters) {
+            $perPage = $request->get('per_page', 15);
+            $query = $this->buildPrescriptionReportQuery($request);
+
+            if ($perPage === 'all') {
+                $items = $query->get();
+            } else {
+                $items = $query->paginate((int) $perPage)->withQueryString();
+            }
+        }
+
+        return view('pages.prescriptions.reports.index', compact(
+            'pharmacies',
+            'departments',
+            'doctors',
+            'users',
+            'items',
+        ));
     }
 
     /**
@@ -375,18 +433,20 @@ class PrescriptionController extends Controller
             ->map(function ($user) {
                 return [
                     'id' => $user->id,
-                    'name' => trim($user->name . ' ' . ($user->last_name ?? '')),
+                    'name' => trim($user->name.' '.($user->last_name ?? '')),
                 ];
             });
+
         return response()->json($users);
     }
 
     /**
-     * Build the prescriptions report query with filters (shared by report search and export).
+     * Build the prescriptions report query with filters (shared by report page and export).
      */
     private function buildPrescriptionReportQuery(Request $request)
     {
         $viewerClinicType = auth()->user()->clinic_type;
+        $branchId = auth()->user()?->branch_id;
 
         $query = DB::table('prescriptions as a')
             ->leftJoin('patients as p', 'a.patient_id', '=', 'p.id')
@@ -413,16 +473,20 @@ class PrescriptionController extends Controller
                 DB::raw("TRIM(CONCAT(COALESCE(processor.name,''), ' ', COALESCE(processor.last_name,''))) as processor_name")
             );
 
+        if ($branchId) {
+            $query->where('a.branch_id', $branchId);
+        }
+
         if ($viewerClinicType && $viewerClinicType !== 'both') {
             $query->whereIn('creator.clinic_type', [$viewerClinicType, 'both']);
         }
 
         if ($request->filled('patient_name')) {
-            $query->where('p.name', 'like', '%' . $request->patient_name . '%');
+            $query->where('p.name', 'like', '%'.$request->patient_name.'%');
         }
 
         if ($request->filled('father_name')) {
-            $query->where('p.father_name', 'like', '%' . $request->father_name . '%');
+            $query->where('p.father_name', 'like', '%'.$request->father_name.'%');
         }
 
         if ($request->filled('is_completed')) {
@@ -437,116 +501,184 @@ class PrescriptionController extends Controller
             $query->where('a.updated_by', $request->processed_by_user_id);
         }
 
+        if ($request->filled('department_id')) {
+            $query->where('app.department_id', $request->department_id);
+        }
+
+        if ($request->filled('doctor_id')) {
+            $query->where('a.doctor_id', $request->doctor_id);
+        }
+
         if ($request->filled('start') && $request->filled('end')) {
-            $fromDate = Verta::parse($request->start)->datetime();
-            $toDate = Verta::parse($request->end)->datetime();
-            $query->whereDate('a.created_at', '>=', $fromDate)
-                  ->whereDate('a.created_at', '<=', $toDate);
+            try {
+                $fromDate = Verta::parse($request->start)->datetime();
+                $toDate = Verta::parse($request->end)->datetime();
+                $query->whereDate('a.created_at', '>=', $fromDate)
+                    ->whereDate('a.created_at', '<=', $toDate);
+            } catch (\Throwable $e) {
+                // Invalid Jalali date: skip date filter.
+            }
         }
 
         return $query->orderBy('a.created_at', 'desc');
     }
 
+    /**
+     * Kept for backwards compatibility with the old AJAX search endpoint.
+     */
     public function reportSearch(Request $request)
     {
-        $items = $this->buildPrescriptionReportQuery($request)->get();
-        return view('pages.prescriptions.reports.report', ['items' => $items]);
+        return redirect()->route('prescriptions.report', $request->except('_token'));
     }
 
+    /**
+     * mPDF with the same Persian app font used by other reports.
+     */
+    private function createAppFontMpdf(array $options = []): Mpdf
+    {
+        $fontDirs = (new ConfigVariables())->getDefaults()['fontDir'];
+        $fontData = (new FontVariables())->getDefaults()['fontdata'];
+
+        return new Mpdf(array_merge([
+            'mode' => 'utf-8',
+            'format' => 'A4-L',
+            'directionality' => 'rtl',
+            'autoScriptToLang' => true,
+            'autoLangToFont' => true,
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 8,
+            'margin_bottom' => 8,
+            'fontDir' => array_merge($fontDirs, [public_path('assets/fonts')]),
+            'fontdata' => $fontData + [
+                'persian_font' => ['R' => 'mod_font.ttf'],
+            ],
+            'default_font' => 'persian_font',
+        ], $options));
+    }
 
     /**
-     * Write HTML to mPDF in chunks to avoid pcre.backtrack_limit error
+     * Write HTML to mPDF in chunks to avoid pcre.backtrack_limit errors.
      */
-    private function writeHtmlInChunks($mpdf, $items, $departmentCounts = [])
+    private function writeHtmlInChunks($mpdf, $items, $departmentCounts = []): void
     {
-        // Ensure items is a collection
-        if (!($items instanceof \Illuminate\Support\Collection)) {
+        if (! ($items instanceof \Illuminate\Support\Collection)) {
             $items = collect($items);
         }
-        
-        // Write HTML header and opening tags with department counts
-        $header = view('pages.prescriptions.reports.pdf_report_header', [
-            'departmentCounts' => $departmentCounts
-        ])->render();
-        $mpdf->WriteHTML($header);
-        
-        // Write table rows in chunks (50 rows at a time)
-        $chunkSize = 50;
-        $chunks = $items->chunk($chunkSize);
+
+        $mpdf->WriteHTML(view('pages.prescriptions.reports.pdf_report_header', [
+            'departmentCounts' => $departmentCounts,
+        ])->render());
+
         $rowNumber = 0;
-        
-        foreach ($chunks as $chunk) {
-            $rowsHtml = view('pages.prescriptions.reports.pdf_report_rows', [
+        foreach ($items->chunk(50) as $chunk) {
+            $mpdf->WriteHTML(view('pages.prescriptions.reports.pdf_report_rows', [
                 'items' => $chunk,
-                'startIndex' => $rowNumber
-            ])->render();
-            $mpdf->WriteHTML($rowsHtml);
+                'startIndex' => $rowNumber,
+            ])->render());
             $rowNumber += $chunk->count();
         }
-        
-        // Write closing tags
-        $footer = view('pages.prescriptions.reports.pdf_report_footer')->render();
-        $mpdf->WriteHTML($footer);
+
+        $mpdf->WriteHTML(view('pages.prescriptions.reports.pdf_report_footer')->render());
     }
 
     public function exportReport(Request $request)
     {
-        // Use same filters as report search (patient_name, is_completed, pharmacy_id, processed_by_user_id, start, end)
         $items = $this->buildPrescriptionReportQuery($request)->get();
 
-        // Calculate department counts
-        $departmentCounts = $items->groupBy(function ($item) {
-            return $item->department_id ?? 'unknown';
-        })->map(function ($group) {
-            return [
-                'name' => $group->first()->department_name ?? 'Unknown',
-                'count' => $group->count()
-            ];
-        })->values()->toArray();
+        $departmentCounts = $items->groupBy(fn ($item) => $item->department_id ?? 'unknown')
+            ->map(fn ($group) => [
+                'name' => $group->first()->department_name ?? localize('global.general_report_not_recorded'),
+                'count' => $group->count(),
+            ])
+            ->values()
+            ->all();
 
-        if ($request->get('type') == 'pdf') {
-            $mpdf = new Mpdf(['format' => 'A4-L']);
+        if ($request->get('type') === 'pdf') {
+            $mpdf = $this->createAppFontMpdf();
             $this->writeHtmlInChunks($mpdf, $items, $departmentCounts);
             $mpdf->Output('prescriptions_report.pdf', 'D');
+
             return null;
         }
 
-        // Excel
-        $reader = new Xlsx();
-        $spreadsheet = $reader->load("report_templates/prescription_report.xlsx");
+        $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $row = 3;
+        $sheet->setRightToLeft(true);
+        $sheet->setTitle(localize('global.prescriptions_report_title'));
 
+        $headers = [
+            localize('global.number'),
+            localize('global.patient_name'),
+            localize('global.father_name'),
+            localize('global.patient_id_card'),
+            localize('global.doctor_name'),
+            localize('global.department'),
+            localize('global.branch'),
+            localize('global.pharmacy'),
+            localize('global.processed_by'),
+            localize('global.date'),
+            localize('global.status'),
+        ];
+
+        $sheet->setCellValue('A1', localize('global.prescriptions_report_title'));
+        $sheet->mergeCells('A1:K1');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $col = 'A';
+        foreach ($headers as $header) {
+            $sheet->setCellValue($col.'3', $header);
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+            $col++;
+        }
+
+        $sheet->getStyle('A3:K3')->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'E7E7FF'],
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN],
+            ],
+        ]);
+
+        $row = 4;
         foreach ($items as $index => $item) {
-            $sheet->getStyle('A2:L' . $sheet->getHighestRow())->getAlignment()->setWrapText(true);
-            $sheet->getColumnDimension('A')->setWidth(5);
-            $sheet->getColumnDimension('B')->setWidth(30);
-            $sheet->getColumnDimension('C')->setWidth(25);
-            $sheet->getColumnDimension('D')->setWidth(15);
-            $sheet->getColumnDimension('E')->setWidth(20);
-            $sheet->getColumnDimension('F')->setWidth(20);
-            $sheet->getColumnDimension('G')->setWidth(20);
-            $sheet->getColumnDimension('H')->setWidth(20);
-            $sheet->getColumnDimension('I')->setWidth(18);
-            $sheet->getColumnDimension('J')->setWidth(22);
-            $sheet->getColumnDimension('K')->setWidth(18);
-
-            $status = $item->is_completed == '0' ? 'نسخه های نا اجرأ' : 'نسخه های اجرأ شده';
+            $status = $item->is_completed == '0'
+                ? localize('global.undelivered_prescriptions')
+                : localize('global.delivered_prescriptions');
             $dateStr = $item->created_at ? Verta::instance($item->created_at)->format('Y/m/d H:i') : '-';
 
-            $sheet->setCellValue('A' . $row, $index + 1);
-            $sheet->setCellValue('B' . $row, $item->patient_name ?? '-');
-            $sheet->setCellValue('C' . $row, $item->patient_father_name ?? '-');
-            $sheet->setCellValue('D' . $row, $item->patient_id_card ?? '-');
-            $sheet->setCellValue('E' . $row, $item->doctor_name ?? '-');
-            $sheet->setCellValue('F' . $row, $item->department_name ?? '-');
-            $sheet->setCellValue('G' . $row, $item->branch_name ?? '-');
-            $sheet->setCellValue('H' . $row, $item->pharmacy_name ?? '-');
-            $sheet->setCellValue('I' . $row, $item->processor_name ?? '-');
-            $sheet->setCellValue('J' . $row, $dateStr);
-            $sheet->setCellValue('K' . $row, $status);
-
+            $sheet->setCellValue('A'.$row, $index + 1);
+            $sheet->setCellValue('B'.$row, $item->patient_name ?? '-');
+            $sheet->setCellValue('C'.$row, $item->patient_father_name ?? '-');
+            $sheet->setCellValue('D'.$row, $item->patient_id_card ?? '-');
+            $sheet->setCellValue('E'.$row, $item->doctor_name ?? '-');
+            $sheet->setCellValue('F'.$row, $item->department_name ?? '-');
+            $sheet->setCellValue('G'.$row, $item->branch_name ?? '-');
+            $sheet->setCellValue('H'.$row, $item->pharmacy_name ?? '-');
+            $sheet->setCellValue('I'.$row, $item->processor_name ?? '-');
+            $sheet->setCellValue('J'.$row, $dateStr);
+            $sheet->setCellValue('K'.$row, $status);
             $row++;
+        }
+
+        if ($row > 4) {
+            $sheet->getStyle('A4:K'.($row - 1))->applyFromArray([
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_CENTER,
+                    'vertical' => Alignment::VERTICAL_CENTER,
+                ],
+                'borders' => [
+                    'allBorders' => ['borderStyle' => Border::BORDER_THIN],
+                ],
+            ]);
         }
 
         return $this->exportResponse($spreadsheet);
@@ -780,7 +912,7 @@ class PrescriptionController extends Controller
             }
         );
         $response->headers->set('Content-Type', 'application/vnd.ms-excel');
-        $response->headers->set('Content-Disposition', 'attachment;filename="item_report.xls"');
+        $response->headers->set('Content-Disposition', 'attachment;filename="prescriptions_report.xlsx"');
         $response->headers->set('Cache-Control', 'max-age=0');
         return $response;
     }

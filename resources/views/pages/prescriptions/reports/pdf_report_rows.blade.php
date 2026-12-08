@@ -9,17 +9,15 @@
         <td>{{ $item->branch_name ?? '-' }}</td>
         <td>{{ $item->pharmacy_name ?? '-' }}</td>
         <td>{{ $item->processor_name ?? '-' }}</td>
-        <td>{{ $item->created_at ? \Hekmatinasser\Verta\Verta::instance($item->created_at)->format('Y/m/d H:i') : '-' }}</td>
         <td>
-        @if ($item->is_completed == '0')
-            <span class="badge rounded-pill bg-primary">
+            {{ $item->created_at ? \Hekmatinasser\Verta\Verta::instance($item->created_at)->format('Y/m/d H:i') : '-' }}
+        </td>
+        <td>
+            @if ((string) $item->is_completed === '0')
                 {{ localize('global.undelivered_prescriptions') }}
-            </span>
-        @else
-            <span class="badge rounded-pill bg-success">
+            @else
                 {{ localize('global.delivered_prescriptions') }}
-            </span>
-        @endif
+            @endif
         </td>
     </tr>
 @endforeach

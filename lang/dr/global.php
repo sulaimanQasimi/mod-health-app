@@ -4866,6 +4866,7 @@ return [
     'general_report_rows_visible' => 'سطرها',
     'general_report_columns_visible' => 'ستون ها',
     'general_report_unknown' => 'نامعلوم',
+    'general_report_registration_type' => 'نوع ثبت',
     'general_report_not_recorded' => 'ثبت‌نشده',
     'general_report_invalid_date' => 'تاریخ معتبر شمسی نیست (مثال: 1405/01/15).',
     'general_report_date_range_invalid' => 'تاریخ «از» باید قبل یا مساوی تاریخ «تا» باشد.',

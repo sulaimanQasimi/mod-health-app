@@ -48,7 +48,7 @@ class GeneralReportService
             'value' => 'job_type',
             'total_only' => true,
         ],
-        'patient_type' => ['title' => 'global.type', 'value' => 'patient_type'],
+        'patient_type' => ['title' => 'global.general_report_registration_type', 'value' => 'patient_type'],
         'clinic_type' => [
             'title' => 'global.clinic_type',
             'value' => 'clinic_type',

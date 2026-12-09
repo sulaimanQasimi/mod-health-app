@@ -52,11 +52,11 @@ class GeneralReportService
         'clinic_type' => [
             'title' => 'global.clinic_type',
             'value' => 'clinic_type',
-            // Always show hospital / clinic / not-recorded columns.
+            'skip_blank' => true,
+            'allowed' => ['hospital', 'clinic'],
             'fixed' => [
                 'hospital' => 'global.hospital',
                 'clinic' => 'global.clinic',
-                'unknown' => 'global.general_report_not_recorded',
             ],
         ],
         'militery_type' => [
@@ -500,6 +500,10 @@ class GeneralReportService
                     $value = $row->{$definition['value']};
 
                     if (($definition['skip_blank'] ?? false) && blank($value)) {
+                        continue;
+                    }
+
+                    if (isset($definition['allowed']) && ! in_array((string) $value, $definition['allowed'], true)) {
                         continue;
                     }
 

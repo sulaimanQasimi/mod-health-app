@@ -48,7 +48,11 @@ class GeneralReportService
             'value' => 'job_type',
             'total_only' => true,
         ],
-        'patient_type' => ['title' => 'global.general_report_registration_type', 'value' => 'patient_type'],
+        'patient_type' => [
+            'title' => 'global.general_report_registration_type',
+            'value' => 'patient_type',
+            'skip_blank' => true,
+        ],
         'clinic_type' => [
             'title' => 'global.clinic_type',
             'value' => 'clinic_type',
@@ -214,6 +218,7 @@ class GeneralReportService
             ->leftJoin('militery_types', 'patients.militery_type_id', '=', 'militery_types.id');
 
         $this->applyScope($query, $filters, 'appointments.created_at', 'appointments.branch_id', 'appointments.department_id');
+        $this->scopePatientsWithRegistrationType($query);
 
         $rows = $query
             ->select([
@@ -392,6 +397,16 @@ class GeneralReportService
         $query
             ->leftJoin('militery_types', 'patients.militery_type_id', '=', 'militery_types.id')
             ->leftJoin('relations', 'patients.relation_id', '=', 'relations.id');
+
+        $this->scopePatientsWithRegistrationType($query);
+    }
+
+    /**
+     * General report counts only patients with a registration type (نوع ثبت).
+     */
+    private function scopePatientsWithRegistrationType(Builder $query): void
+    {
+        $query->whereNotNull('patients.type');
     }
 
     /**

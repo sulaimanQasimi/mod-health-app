@@ -7,7 +7,9 @@ use App\Models\Appointment;
 use App\Models\Hospitalization;
 use App\Models\ICU;
 use App\Models\PatientTestRegistration;
+use App\Models\MiliteryType;
 use App\Models\PrescriptionItem;
+use App\Models\Relation;
 use App\Models\UnderReview;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,6 +40,7 @@ class GeneralReportService
      * skip_blank: ignore empty values instead of counting them as "not recorded"
      * fixed:      columns that are always displayed, even with a zero count
      * total_only: one "مجموع" column instead of a value breakdown
+     * lookup:    master-table columns (military types, relations)
      */
     private const BREAKDOWNS = [
         'gender' => ['title' => 'global.gender', 'value' => 'gender'],
@@ -52,6 +55,14 @@ class GeneralReportService
             'title' => 'global.general_report_registration_type',
             'value' => 'patient_type',
             'skip_blank' => true,
+            'allowed' => ['0', '1', '2', '3', '4'],
+            'fixed' => [
+                '0' => 'global.mod',
+                '1' => 'global.recipient',
+                '2' => 'global.family',
+                '3' => 'global.extraordinary',
+                '4' => 'global.vip',
+            ],
         ],
         'clinic_type' => [
             'title' => 'global.clinic_type',
@@ -67,11 +78,15 @@ class GeneralReportService
             'title' => 'global.militery_types',
             'value' => 'militery_type_id',
             'label' => 'militery_type_name',
+            'skip_blank' => true,
+            'lookup' => 'militery_type',
         ],
         'relation' => [
             'title' => 'global.relation',
             'value' => 'relation_id',
             'label' => 'relation_name',
+            'skip_blank' => true,
+            'lookup' => 'relation',
         ],
         'commanded_by' => [
             'title' => 'global.commanded_by',
@@ -79,6 +94,12 @@ class GeneralReportService
             'label' => 'commanded_by',
         ],
     ];
+
+    /** @var array<int, string>|null */
+    private ?array $militeryTypeNames = null;
+
+    /** @var array<int, string>|null */
+    private ?array $relationNames = null;
 
     /**
      * Widget keys in display order.
@@ -593,6 +614,12 @@ class GeneralReportService
 
             if (isset($definition['fixed'])) {
                 $items = array_map(fn (string $key) => localize($key), $definition['fixed']);
+            } elseif (isset($definition['lookup'])) {
+                $items = $this->lookupColumnLabels($definition['lookup']);
+                foreach ($labels[$groupKey] ?? [] as $itemKey => $name) {
+                    $items[$itemKey] ??= $name;
+                }
+                uasort($items, fn (string $a, string $b) => strnatcasecmp($a, $b));
             } else {
                 $items = $labels[$groupKey] ?? [];
                 uasort($items, fn (string $a, string $b) => strnatcasecmp($a, $b));
@@ -665,6 +692,13 @@ class GeneralReportService
 
         $value = (string) $value;
 
+        if (isset($definition['lookup'])) {
+            $resolved = $this->lookupColumnLabels($definition['lookup'])[$value] ?? null;
+            if ($resolved !== null) {
+                return $resolved;
+            }
+        }
+
         return match ($groupKey) {
             'gender' => match ($value) {
                 '0' => localize('global.male'),
@@ -687,6 +721,7 @@ class GeneralReportService
                 '1' => localize('global.recipient'),
                 '2' => localize('global.family'),
                 '3' => localize('global.extraordinary'),
+                '4' => localize('global.vip'),
                 default => localize('global.general_report_not_recorded'),
             },
             'clinic_type' => match ($value) {
@@ -696,6 +731,47 @@ class GeneralReportService
             },
             default => $value,
         };
+    }
+
+    /**
+     * @return array<string, string>  itemKey => column title
+     */
+    private function lookupColumnLabels(string $lookup): array
+    {
+        $names = match ($lookup) {
+            'militery_type' => $this->militeryTypeNames(),
+            'relation' => $this->relationNames(),
+            default => [],
+        };
+
+        $items = [];
+        foreach ($names as $id => $name) {
+            $items[(string) $id] = (string) $name;
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function militeryTypeNames(): array
+    {
+        return $this->militeryTypeNames ??= MiliteryType::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function relationNames(): array
+    {
+        return $this->relationNames ??= Relation::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
     }
 
     /* --------------------------------------------------------------------

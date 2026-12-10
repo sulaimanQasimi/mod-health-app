@@ -92,6 +92,7 @@ class GeneralReportService
             'title' => 'global.commanded_by',
             'value' => 'commanded_by',
             'label' => 'commanded_by',
+            'skip_blank' => true,
         ],
     ];
 
@@ -459,6 +460,8 @@ class GeneralReportService
      */
     private function demographicTable(Builder $query, string $idColumn, string $nameColumn): array
     {
+        $commandedBy = DB::raw("NULLIF(TRIM(patients.commanded_by), '')");
+
         $demographicColumns = [
             'patients.gender',
             'patients.job_category',
@@ -469,7 +472,7 @@ class GeneralReportService
             'militery_types.name',
             'patients.relation_id',
             'relations.name',
-            'patients.commanded_by',
+            $commandedBy,
         ];
 
         $rows = $query
@@ -485,8 +488,8 @@ class GeneralReportService
                 'militery_types.name as militery_type_name',
                 'patients.relation_id',
                 'relations.name as relation_name',
-                'patients.commanded_by',
             ])
+            ->selectRaw("NULLIF(TRIM(patients.commanded_by), '') as commanded_by")
             ->selectRaw('COUNT(*) as count') // aggregate: no fluent equivalent in the query builder
             ->groupBy($idColumn, $nameColumn, ...$demographicColumns)
             ->orderBy($nameColumn)
@@ -534,6 +537,12 @@ class GeneralReportService
 
                 foreach ($groupRows as $row) {
                     $value = $row->{$definition['value']};
+                    if (is_string($value)) {
+                        $value = trim($value);
+                        if ($value === '') {
+                            $value = null;
+                        }
+                    }
 
                     if (($definition['skip_blank'] ?? false) && blank($value)) {
                         continue;
@@ -729,6 +738,7 @@ class GeneralReportService
                 'clinic' => localize('global.clinic'),
                 default => localize('global.general_report_not_recorded'),
             },
+            'commanded_by' => $value,
             default => $value,
         };
     }

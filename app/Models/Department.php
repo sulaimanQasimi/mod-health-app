@@ -12,7 +12,7 @@ class Department extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $fillable = ['name', 'room_number', 'branch_id', 'category_id'];
+    protected $fillable = ['name', 'branch_id'];
 
     public static function boot()
     {
@@ -52,11 +52,6 @@ class Department extends Model
     public function nurses()
     {
         return $this->hasMany(Nurse::class);
-    }
-
-    public function category()
-    {
-        return $this->belongsTo(Category::class);
     }
 
     public function diseases()

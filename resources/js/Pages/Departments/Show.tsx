@@ -14,8 +14,6 @@ export default function ShowDepartment({
     department: {
         id: number;
         name: string;
-        room_number: string | null;
-        category_name: string | null;
         created_at: string | null;
         updated_at: string | null;
     };
@@ -68,8 +66,6 @@ export default function ShowDepartment({
                     <dl className="grid gap-4 sm:grid-cols-2">
                         {[
                             [t('global.name'), department.name],
-                            [t('global.room_number'), department.room_number ?? '—'],
-                            [t('global.category'), department.category_name ?? '—'],
                             [t('global.created_at'), department.created_at ?? '—'],
                             [t('global.updated_at'), department.updated_at ?? '—'],
                         ].map(([label, value]) => (

@@ -16,7 +16,6 @@ class PurchaseService
 {
     public function __construct(
         private readonly StockService $stocks,
-        private readonly StockBatchService $batchCodes,
     ) {
     }
 
@@ -172,18 +171,21 @@ class PurchaseService
     }
 
     /**
-     * Always auto-assign standard lot codes (BT-YYYYMMDD-####), ignoring any client input.
+     * Require batch numbers from the client and ensure they are unique.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
      */
     private function ensureBatchNumbers(array $items, ?int $ignorePurchaseId = null): array
     {
-        $nextSeq = $this->batchCodes->nextBatchSequence();
-
-        foreach ($items as $index => $_row) {
-            $items[$index]['batch_number'] = $this->batchCodes->formatBatchCode($nextSeq);
-            $nextSeq++;
+        foreach ($items as $index => $row) {
+            $batch = trim((string) ($row['batch_number'] ?? ''));
+            if ($batch === '') {
+                throw ValidationException::withMessages([
+                    "items.{$index}.batch_number" => 'Batch number is required for each line.',
+                ]);
+            }
+            $items[$index]['batch_number'] = $batch;
         }
 
         $this->assertUniqueBatchNumbers(array_column($items, 'batch_number'), $ignorePurchaseId);

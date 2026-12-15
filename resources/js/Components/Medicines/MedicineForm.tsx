@@ -19,6 +19,7 @@ interface MedicineFormProps {
         medicine_gram_ml_id?: number | null;
         unit_id?: number | null;
         units_per_pack?: number;
+        min_stock_units?: number;
     };
     formData: {
         types: Option[];
@@ -40,6 +41,7 @@ export default function MedicineForm({ mode, urls, medicine, formData }: Medicin
         medicine_gram_ml_id: medicine?.medicine_gram_ml_id ? String(medicine.medicine_gram_ml_id) : '',
         unit_id: medicine?.unit_id ? String(medicine.unit_id) : '',
         units_per_pack: String(medicine?.units_per_pack ?? 1),
+        min_stock_units: String(medicine?.min_stock_units ?? 10),
     });
 
     return (
@@ -146,6 +148,19 @@ export default function MedicineForm({ mode, urls, medicine, formData }: Medicin
                         value={data.units_per_pack}
                         onChange={(e) => setData('units_per_pack', e.target.value)}
                     />
+                </div>
+                <div>
+                    <Label className="text-xs">{t('global.min_stock_units')}</Label>
+                    <TextInput
+                        sizing="sm"
+                        type="number"
+                        min={0}
+                        value={data.min_stock_units}
+                        onChange={(e) => setData('min_stock_units', e.target.value)}
+                    />
+                    {errors.min_stock_units && (
+                        <p className="mt-1 text-xs text-red-600">{errors.min_stock_units}</p>
+                    )}
                 </div>
             </div>
 

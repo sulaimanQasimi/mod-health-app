@@ -8,7 +8,6 @@ export interface NamedOption {
 
 export interface PatientFormData {
     branchId: number;
-    clinicType: string | null;
     registrationDate: string;
     provinces: NamedOption[];
     recipients: NamedOption[];
@@ -79,7 +78,7 @@ export interface PatientFormPermissions {
 export interface DoctorOption {
     id: number;
     name: string;
-    price?: number | string | null;
+    opd_fee?: number | string | null;
 }
 
 export interface StorePatientResponse {
@@ -221,7 +220,6 @@ export interface HemodialysisSessionItem {
 
 export interface PatientShowAppointmentForm {
     branchId: number;
-    clinicType: string | null;
     departments: NamedOption[];
 }
 

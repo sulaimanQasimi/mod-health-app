@@ -207,7 +207,7 @@ class PatientTestRegistration extends Model
         $user = User::find($userId);
         $this->update([
             'assigned_to' => $userId,
-            'assigned_section_id' => $user->section_id,
+            'assigned_section_id' => $user->section_id ?: null,
             'assigned_at' => now(),
             'status' => 'in_progress'
         ]);
@@ -296,15 +296,7 @@ class PatientTestRegistration extends Model
 
     public function scopeVisibleToClinicType(Builder $query, ?string $viewerClinicType): Builder
     {
-        if (!$viewerClinicType || $viewerClinicType === 'both') {
-            return $query;
-        }
-
-        // Only lab test registrations created by a user with the same clinic_type, or by a "both" user.
-        // Registrations with missing/orphaned creator are excluded by default (privacy-safe).
-        return $query->whereHas('creator', function (Builder $q) use ($viewerClinicType) {
-            $q->whereIn('clinic_type', [$viewerClinicType, 'both']);
-        });
+        return $query;
     }
 
 }

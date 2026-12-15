@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Doctor;
+use App\Models\DoctorFee;
+use App\Models\OperationType;
 use App\Models\User;
 use Hekmatinasser\Verta\Facades\Verta;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,7 +23,6 @@ class DoctorController extends Controller
         'department_id',
         'branch_id',
         'gender',
-        'clinic_type',
         'active_status',
         'join_date_from',
         'join_date_to',
@@ -104,6 +106,7 @@ class DoctorController extends Controller
             'department:id,name',
             'branch:id,name',
             'user.roles',
+            'fees',
         ]);
 
         return Inertia::render('Doctors/Show', [
@@ -135,10 +138,13 @@ class DoctorController extends Controller
     {
         $this->authorize('create', Doctor::class);
 
-        $data = $this->validateDoctor($request);
-        $data = $this->prepareDoctorData($request, $data);
+        $validated = $this->validateDoctor($request);
+        $data = $this->prepareDoctorData($request, $validated);
 
-        Doctor::create($data);
+        DB::transaction(function () use ($request, $data) {
+            $doctor = Doctor::create($data);
+            $this->syncDoctorFees($doctor, $request);
+        });
 
         return redirect()
             ->route('doctors.index')
@@ -148,6 +154,8 @@ class DoctorController extends Controller
     public function edit(Request $request, Doctor $doctor): Response
     {
         $this->authorize('update', $doctor);
+
+        $doctor->load(['fees']);
 
         return Inertia::render('Doctors/Edit', [
             'mode' => 'edit',
@@ -161,10 +169,13 @@ class DoctorController extends Controller
     {
         $this->authorize('update', $doctor);
 
-        $data = $this->validateDoctor($request, true);
-        $data = $this->prepareDoctorData($request, $data, $doctor);
+        $validated = $this->validateDoctor($request, true);
+        $data = $this->prepareDoctorData($request, $validated, $doctor);
 
-        $doctor->update($data);
+        DB::transaction(function () use ($request, $doctor, $data) {
+            $doctor->update($data);
+            $this->syncDoctorFees($doctor, $request);
+        });
 
         return redirect()
             ->route('doctors.index')
@@ -200,7 +211,7 @@ class DoctorController extends Controller
      */
     private function buildIndexQuery(Request $request)
     {
-        $query = Doctor::query()->with(['department:id,name', 'branch:id,name']);
+        $query = Doctor::query()->with(['department:id,name', 'branch:id,name', 'opdFee']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -227,10 +238,6 @@ class DoctorController extends Controller
 
         if ($request->filled('active_status') && in_array($request->active_status, ['0', '1'], true)) {
             $query->where('active_status', $request->active_status === '1');
-        }
-
-        if ($request->filled('clinic_type') && in_array($request->clinic_type, ['hospital', 'clinic'], true)) {
-            $query->where('clinic_type', $request->clinic_type);
         }
 
         if ($request->filled('join_date_from')) {
@@ -266,8 +273,7 @@ class DoctorController extends Controller
             'branch_name' => $doctor->branch?->name,
             'specialization' => $doctor->specialization,
             'gender' => $doctor->gender,
-            'clinic_type' => $doctor->clinic_type,
-            'price' => $doctor->price,
+            'opd_fee' => $this->opdFeeAmount($doctor),
             'active_status' => (bool) $doctor->active_status,
             'is_dentist' => (bool) $doctor->is_dentist,
             'is_nephrologist' => (bool) $doctor->is_nephrologist,
@@ -292,8 +298,17 @@ class DoctorController extends Controller
             'specialization' => $doctor->specialization,
             'qualification' => $doctor->qualification,
             'room_no' => $doctor->room_no,
-            'clinic_type' => $doctor->clinic_type,
-            'price' => $doctor->price,
+            'opd_fee' => $this->opdFeeAmount($doctor),
+            'fees' => $doctor->fees
+                ->map(fn (DoctorFee $fee) => [
+                    'operation_type' => $fee->operation_type,
+                    'operation_type_name' => $fee->isOpd()
+                        ? DoctorFee::OPERATION_TYPE_OPD
+                        : ($fee->operationTypeRecord()?->name ?? $fee->operation_type),
+                    'fee' => $fee->fee,
+                ])
+                ->values()
+                ->all(),
             'join_date' => $doctor->join_date ? verta($doctor->join_date)->format('Y-m-d') : null,
             'active_status' => (bool) $doctor->active_status,
             'is_dentist' => (bool) $doctor->is_dentist,
@@ -332,8 +347,15 @@ class DoctorController extends Controller
             'specialization' => $doctor->specialization ?? '',
             'qualification' => $doctor->qualification ?? '',
             'room_no' => $doctor->room_no ?? '',
-            'clinic_type' => $doctor->clinic_type ?? '',
-            'price' => $doctor->price !== null ? (string) $doctor->price : '',
+            'opd_fee' => (string) $this->opdFeeAmount($doctor),
+            'operation_fees' => $doctor->fees
+                ->filter(fn (DoctorFee $fee) => ! $fee->isOpd())
+                ->map(fn (DoctorFee $fee) => [
+                    'operation_type_id' => $fee->operation_type,
+                    'fee' => (string) $fee->fee,
+                ])
+                ->values()
+                ->all(),
             'join_date' => $doctor->join_date ? verta($doctor->join_date)->format('Y-m-d') : '',
             'department_id' => $doctor->department_id ? (string) $doctor->department_id : '',
             'user_id' => $doctor->user_id ? (string) $doctor->user_id : '',
@@ -355,15 +377,12 @@ class DoctorController extends Controller
                 ->where('is_doctor', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'last_name', 'email']),
-            'clinicTypes' => [
-                ['value' => 'hospital', 'label_key' => 'global.hospital'],
-                ['value' => 'clinic', 'label_key' => 'global.clinic'],
-            ],
             'genders' => [
                 ['value' => 'Male', 'label_key' => 'global.male'],
                 ['value' => 'Female', 'label_key' => 'global.female'],
                 ['value' => 'Other', 'label_key' => 'global.other'],
             ],
+            'operationTypes' => OperationType::query()->orderBy('name')->get(['id', 'name', 'department_id']),
         ];
     }
 
@@ -394,8 +413,10 @@ class DoctorController extends Controller
             'specialization' => 'nullable|string|max:191',
             'qualification' => 'nullable|string|max:191',
             'room_no' => 'nullable|string|max:191',
-            'clinic_type' => 'nullable|in:hospital,clinic',
-            'price' => 'nullable|numeric|min:0',
+            'opd_fee' => 'nullable|numeric|min:0',
+            'operation_fees' => 'nullable|array',
+            'operation_fees.*.operation_type_id' => 'required_with:operation_fees|integer|exists:operation_types,id',
+            'operation_fees.*.fee' => 'nullable|numeric|min:0',
             'join_date' => 'nullable|string',
             'department_id' => 'required|exists:departments,id',
             'user_id' => 'nullable|exists:users,id',
@@ -412,7 +433,7 @@ class DoctorController extends Controller
      */
     private function prepareDoctorData(Request $request, array $data, ?Doctor $doctor = null): array
     {
-        $data['branch_id'] = $request->user()->branch_id ?? $doctor?->branch_id;
+        $data['branch_id'] = $request->user()->resolveBranchId() ?? $doctor?->branch_id;
 
         if (! $data['branch_id']) {
             abort(422, localize('global.branch_id_required'));
@@ -422,10 +443,6 @@ class DoctorController extends Controller
         $data['is_dentist'] = $request->boolean('is_dentist');
         $data['is_nephrologist'] = $request->boolean('is_nephrologist');
         $data['is_eye_doctor'] = $request->boolean('is_eye_doctor');
-
-        if (! array_key_exists('price', $data) || $data['price'] === null || $data['price'] === '') {
-            $data['price'] = 0;
-        }
 
         if ($request->filled('join_date')) {
             try {
@@ -437,7 +454,66 @@ class DoctorController extends Controller
             $data['join_date'] = null;
         }
 
+        unset($data['opd_fee'], $data['operation_fees']);
+
         return $data;
+    }
+
+    private function opdFeeAmount(Doctor $doctor): float
+    {
+        if ($doctor->relationLoaded('opdFee') && $doctor->opdFee) {
+            return max(0, (float) $doctor->opdFee->fee);
+        }
+
+        if ($doctor->relationLoaded('fees')) {
+            $opd = $doctor->fees->first(fn (DoctorFee $fee) => $fee->isOpd());
+
+            return max(0, (float) ($opd?->fee ?? 0));
+        }
+
+        return DoctorFee::opdFeeForDoctor($doctor->id);
+    }
+
+    private function syncDoctorFees(Doctor $doctor, Request $request): void
+    {
+        $opdFee = max(0, (float) $request->input('opd_fee', 0));
+
+        DoctorFee::query()->updateOrCreate(
+            [
+                'doctor_id' => $doctor->id,
+                'operation_type' => DoctorFee::OPERATION_TYPE_OPD,
+            ],
+            ['fee' => $opdFee]
+        );
+
+        $keepTypes = [DoctorFee::OPERATION_TYPE_OPD];
+        $rows = $request->input('operation_fees', []);
+
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                if (! is_array($row) || empty($row['operation_type_id'])) {
+                    continue;
+                }
+
+                $typeKey = (string) $row['operation_type_id'];
+                $fee = max(0, (float) ($row['fee'] ?? 0));
+
+                DoctorFee::query()->updateOrCreate(
+                    [
+                        'doctor_id' => $doctor->id,
+                        'operation_type' => $typeKey,
+                    ],
+                    ['fee' => $fee]
+                );
+
+                $keepTypes[] = $typeKey;
+            }
+        }
+
+        DoctorFee::query()
+            ->where('doctor_id', $doctor->id)
+            ->whereNotIn('operation_type', $keepTypes)
+            ->delete();
     }
 
     /**

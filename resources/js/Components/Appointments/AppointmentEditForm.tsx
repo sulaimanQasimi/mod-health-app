@@ -20,7 +20,6 @@ interface AppointmentEditFormProps {
 
 interface FormState {
     doctor_id: string;
-    clinic_type: string;
     date: string;
     time: string;
     refferal_remarks: string;
@@ -35,7 +34,6 @@ export default function AppointmentEditForm({
     const { t } = useTranslation();
     const [form, setForm] = useState<FormState>({
         doctor_id: appointment.doctor_id,
-        clinic_type: appointment.clinic_type,
         date: appointment.date,
         time: appointment.time,
         refferal_remarks: appointment.refferal_remarks,
@@ -54,18 +52,7 @@ export default function AppointmentEditForm({
             return;
         }
 
-        if (formData.clinicType === 'both' && !form.clinic_type) {
-            setDoctors([]);
-            return;
-        }
-
-        const params = new URLSearchParams();
-        if (formData.clinicType === 'both' && form.clinic_type) {
-            params.set('clinic_type', form.clinic_type);
-        }
-
-        const query = params.toString();
-        const url = `${formData.doctorsByDepartment}/${departmentId}${query ? `?${query}` : ''}`;
+        const url = `${formData.doctorsByDepartment}/${departmentId}`;
 
         setLoadingDoctors(true);
         fetch(url, {
@@ -75,13 +62,9 @@ export default function AppointmentEditForm({
             .then((payload) => setDoctors(payload.doctors ?? []))
             .catch(() => setDoctors([]))
             .finally(() => setLoadingDoctors(false));
-    }, [appointment.department_id, form.clinic_type, formData.clinicType, formData.doctorsByDepartment]);
+    }, [appointment.department_id, formData.doctorsByDepartment]);
 
     const updateField = (field: keyof FormState, value: string) => {
-        if (field === 'clinic_type') {
-            setForm((current) => ({ ...current, [field]: value, doctor_id: '' }));
-            return;
-        }
         setForm((current) => ({ ...current, [field]: value }));
     };
 
@@ -99,7 +82,6 @@ export default function AppointmentEditForm({
                 date: form.date,
                 time: form.time,
                 refferal_remarks: form.refferal_remarks,
-                ...(formData.clinicType === 'both' ? { clinic_type: form.clinic_type } : {}),
             },
             {
                 preserveScroll: true,
@@ -176,27 +158,6 @@ export default function AppointmentEditForm({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {formData.clinicType === 'both' && (
-                    <FormField
-                        label={t('global.clinic_type')}
-                        icon="bx-buildings"
-                        required
-                        error={errors.clinic_type}
-                    >
-                        <IconSelect
-                            id="clinic_type"
-                            icon="bx-buildings"
-                            required
-                            value={form.clinic_type}
-                            onChange={(value) => updateField('clinic_type', value)}
-                        >
-                            <option value="">{t('global.select')}...</option>
-                            <option value="hospital">{t('global.hospital')}</option>
-                            <option value="clinic">{t('global.clinic')}</option>
-                        </IconSelect>
-                    </FormField>
-                )}
-
                 <FormField
                     label={t('global.doctor_name')}
                     icon="bx-user-pin"

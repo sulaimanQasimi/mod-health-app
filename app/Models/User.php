@@ -28,12 +28,8 @@ class User extends Authenticatable implements WirechatUser
         'password',
         'status',
         'avatar',
-        'branch_id',
         'department_id',
-        'section_id',
-        'category_id',
         'is_doctor',
-        'clinic_type',
         'finance_counter_id',
     ];
 
@@ -61,6 +57,24 @@ class User extends Authenticatable implements WirechatUser
     public function branch()
     {
         return $this->hasOne(Branch::class, 'id', 'branch_id');
+    }
+
+    /**
+     * Branch used for scoping when users no longer pick a branch directly.
+     */
+    public function resolveBranchId(): ?int
+    {
+        if (! empty($this->attributes['branch_id'])) {
+            return (int) $this->attributes['branch_id'];
+        }
+
+        if ($this->department_id) {
+            $branchId = Department::query()->whereKey($this->department_id)->value('branch_id');
+
+            return $branchId ? (int) $branchId : null;
+        }
+
+        return null;
     }
 
     public function financeCounter()
@@ -304,11 +318,6 @@ class User extends Authenticatable implements WirechatUser
         return $this->hasOne(Nurse::class);
     }
 
-    public function category()
-    {
-        return $this->belongsTo(Category::class);
-    }
-
     public function doctor()
     {
         return $this->hasOne(Doctor::class);
@@ -325,11 +334,19 @@ class User extends Authenticatable implements WirechatUser
             return (int) $this->department_id;
         }
 
-        if ($this->relationLoaded('section')) {
-            return $this->section?->department_id ? (int) $this->section->department_id : null;
+        if (! empty($this->attributes['section_id'])) {
+        if (! empty($this->attributes['section_id'])) {
+            if ($this->relationLoaded('section')) {
+                return $this->section?->department_id ? (int) $this->section->department_id : null;
+            }
+
+            return $this->section()->value('department_id');
         }
 
-        return $this->section()->value('department_id');
+        return null;
+    }
+
+        return null;
     }
 
     public function canAccessWirechatPanel(Panel $panel): bool

@@ -128,22 +128,12 @@ class AppointmentController extends Controller
             'status_remark' => 'nullable',
             'refferal_remarks' => 'nullable',
         ];
-        $userClinicType = auth()->user()->clinic_type;
-        if ($userClinicType === 'both') {
-            $rules['clinic_type'] = 'required|in:hospital,clinic';
-        }
         $validatedData = $request->validate($rules);
 
         // Set current date and time for the appointment
         $now = now();
         $validatedData['date'] = $now->format('Y-m-d');
         $validatedData['time'] = $now->format('H:i:s');
-
-        if ($userClinicType && $userClinicType !== 'both') {
-            $validatedData['clinic_type'] = $userClinicType;
-        } elseif ($userClinicType === 'both' && !empty($validatedData['clinic_type'])) {
-            // already set from request
-        }
 
         if ($request->has('current_appointment_id')) {
             $current_appointmentId = $request->input('current_appointment_id');
@@ -228,10 +218,6 @@ class AppointmentController extends Controller
             'branch_id' => 'required',
             'refferal_remarks' => 'nullable|string',
         ];
-        $userClinicType = auth()->user()->clinic_type;
-        if ($userClinicType === 'both') {
-            $rules['clinic_type'] = 'required|in:hospital,clinic';
-        }
         $validatedData = $request->validate($rules);
 
         if (
@@ -513,26 +499,17 @@ class AppointmentController extends Controller
             }
         }
 
-        $userClinicType = auth()->user()->clinic_type;
-        $filterByClinicType = $userClinicType && $userClinicType !== 'both';
-
         // Build base query
         if ($appointmentId !== null) {
             // When searching by token_id, use relaxed constraints to find the appointment
             $query = Appointment::query()
                 ->where('id', $appointmentId);
-            if ($filterByClinicType) {
-                $query->where('clinic_type', $userClinicType);
-            }
             $query->with(['patient', 'department', 'referringDoctor', 'processedBy']);
         } else {
             // Normal constraints for regular search
             $query = Appointment::query()
                 ->whereNull('doctor_id')
                 ->whereNull('processed_by');
-            if ($filterByClinicType) {
-                $query->where('clinic_type', $userClinicType);
-            }
             $query->when(auth()->user()->doctor, function ($q) {
                 $q->where('department_id', auth()->user()->doctor->department_id);
             })
@@ -680,28 +657,18 @@ class AppointmentController extends Controller
     public function getDoctorsByClinicType(Request $request)
     {
         try {
-            $clinicType = auth()->user()->clinic_type;
             $departmentId = $request->input('department_id', null);
-            
-            // Call the stored procedure with department_id parameter
-            $results = DB::select('CALL only_get_docters_base_on_clinic_type(?, ?, ?, ?)', [
-                $clinicType,
-                1,
-                null,
-                $departmentId
-            ]);
-            
-            // Map the results to the expected format
-            $doctors = array_map(function ($doctor) {
-                // Use full_name from stored procedure if available, otherwise concatenate
-                $fullName = $doctor->full_name ?? trim(($doctor->name ?? '') . ' ' . ($doctor->last_name ?? ''));
-                
-                return [
-                    'id' => $doctor->id,
-                    'name' => $fullName,
-                    'email' => $doctor->email ?? ''
-                ];
-            }, $results);
+
+            $query = Doctor::query()->where('active_status', true);
+            if ($departmentId) {
+                $query->where('department_id', $departmentId);
+            }
+
+            $doctors = $query->orderBy('name')->get(['id', 'name'])->map(fn (Doctor $doctor) => [
+                'id' => $doctor->id,
+                'name' => $doctor->name,
+                'email' => '',
+            ])->values()->all();
             
             return response()->json([
                 'success' => true,
@@ -784,7 +751,7 @@ class AppointmentController extends Controller
 
         // Only query if there are search parameters
         if ($request->hasAny(['patient_name', 'doctor_id', 'processed_by', 'start', 'end',
-                              'date', 'time', 'is_completed', 'per_page', 'clinic_type', 'registered_by',
+                              'date', 'time', 'is_completed', 'per_page', 'registered_by',
                               'job', 'job_type', 'gender', 'rank', 'relation_id', 'province_id', 'district_id'])) {
             $perPage = $request->get('per_page', 15);
             
@@ -794,7 +761,6 @@ class AppointmentController extends Controller
                     'appointments.patient_id',
                     'appointments.doctor_id',
                     'appointments.branch_id',
-                    'appointments.clinic_type',
                     'appointments.is_completed',
                     'appointments.status_remark',
                     'appointments.refferal_remarks',
@@ -868,11 +834,6 @@ class AppointmentController extends Controller
             $query->where('appointments.created_by', $request->registered_by);
         }
 
-        // Clinic type filter (appointment)
-        if ($request->filled('clinic_type')) {
-            $query->where('appointments.clinic_type', $request->clinic_type);
-        }
-
         // Doctor filter
         if ($request->filled('doctor_id')) {
             $query->where('appointments.doctor_id', $request->doctor_id);
@@ -931,7 +892,6 @@ class AppointmentController extends Controller
                 'p.name as patient_name',
                 'd.name as doctor_name',
                 'b.name as branch_name',
-                'a.clinic_type',
                 'a.is_completed',
                 'a.status_remark',
                 'a.refferal_remarks',
@@ -990,11 +950,6 @@ class AppointmentController extends Controller
             }
             if ($request->filled('district_id')) {
                 $query->where('p.district_id', $request->district_id);
-            }
-
-            // Clinic type filter
-            if ($request->filled('clinic_type')) {
-                $query->where('a.clinic_type', $request->clinic_type);
             }
 
             // Doctor filter
@@ -1083,7 +1038,6 @@ class AppointmentController extends Controller
 
                 foreach ($items as $index => $item) {
                     $status = $item->is_completed == '1' ? 'ملاقات های تکمیل شده' : 'ملاقات های در حال اجراٰ';
-                    $clinicType = $item->clinic_type === 'hospital' ? __('global.hospital') : ($item->clinic_type === 'clinic' ? __('global.clinic') : '');
                     $jobType = $item->job_type ? __('global.' . $item->job_type) : '';
                     $gender = isset($item->gender) ? ($item->gender == '1' ? __('global.female') : __('global.male')) : '';
 
@@ -1091,25 +1045,24 @@ class AppointmentController extends Controller
                     $sheet->setCellValue('B' . $row, $item->patient_name ?? '');
                     $sheet->setCellValue('C' . $row, $item->doctor_name ?? '');
                     $sheet->setCellValue('D' . $row, $item->branch_name ?? '');
-                    $sheet->setCellValue('E' . $row, $clinicType);
-                    $sheet->setCellValue('F' . $row, $item->processed_by_name ?? '');
-                    $sheet->setCellValue('G' . $row, $item->registered_by_name ?? '');
-                    $sheet->setCellValue('H' . $row, $item->job ?? '');
-                    $sheet->setCellValue('I' . $row, $jobType);
-                    $sheet->setCellValue('J' . $row, $gender);
-                    $sheet->setCellValue('K' . $row, $item->rank ?? '');
-                    $sheet->setCellValue('L' . $row, $item->relation_name ?? '');
-                    $sheet->setCellValue('M' . $row, $item->province_name ?? '');
-                    $sheet->setCellValue('N' . $row, $item->district_name ?? '');
-                    $sheet->setCellValue('O' . $row, $status);
-                    $sheet->setCellValue('P' . $row, $item->date ?? '');
-                    $sheet->setCellValue('Q' . $row, $item->time ?? '');
+                    $sheet->setCellValue('E' . $row, $item->processed_by_name ?? '');
+                    $sheet->setCellValue('F' . $row, $item->registered_by_name ?? '');
+                    $sheet->setCellValue('G' . $row, $item->job ?? '');
+                    $sheet->setCellValue('H' . $row, $jobType);
+                    $sheet->setCellValue('I' . $row, $gender);
+                    $sheet->setCellValue('J' . $row, $item->rank ?? '');
+                    $sheet->setCellValue('K' . $row, $item->relation_name ?? '');
+                    $sheet->setCellValue('L' . $row, $item->province_name ?? '');
+                    $sheet->setCellValue('M' . $row, $item->district_name ?? '');
+                    $sheet->setCellValue('N' . $row, $status);
+                    $sheet->setCellValue('O' . $row, $item->date ?? '');
+                    $sheet->setCellValue('P' . $row, $item->time ?? '');
                     $row++;
                 }
 
                 // Apply text wrapping to all data rows
                 if ($row > 3) {
-                    $sheet->getStyle('A3:Q' . ($row - 1))
+                    $sheet->getStyle('A3:P' . ($row - 1))
                         ->getAlignment()
                         ->setWrapText(true);
                 }

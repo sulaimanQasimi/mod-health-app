@@ -20,6 +20,7 @@ type LookupOption = { id: number; name?: string; type?: string; symbol?: string;
 
 type Line = {
     medicine_id: string;
+    batch_number: string;
     expiry_date: string;
     packs: string;
     units: string;
@@ -33,6 +34,7 @@ type Line = {
 
 const emptyLine = (): Line => ({
     medicine_id: '',
+    batch_number: '',
     expiry_date: '',
     packs: '1',
     units: '0',
@@ -214,6 +216,12 @@ export default function CreatePurchase({
         const validItems = data.items.filter((line) => line.medicine_id && totalUnits(line) > 0);
         if (validItems.length === 0) {
             setFormError(t('global.purchase_items_required'));
+            return;
+        }
+
+        const missingBatch = validItems.find((line) => !line.batch_number.trim());
+        if (missingBatch) {
+            setFormError(t('global.batch_number_required'));
             return;
         }
 
@@ -453,11 +461,12 @@ export default function CreatePurchase({
                     </div>
 
                     <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
-                        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+                        <table className="w-full min-w-[1080px] border-collapse text-left text-xs">
                             <thead className="sticky top-0 z-10 bg-white text-[11px] uppercase tracking-wide text-gray-500 shadow-sm dark:bg-gray-800 dark:text-gray-400">
                                 <tr>
                                     <th className="px-2 py-2.5 font-semibold">#</th>
                                     <th className="min-w-[160px] px-2 py-2.5 font-semibold">{t('global.medicine')}</th>
+                                    <th className="min-w-[7rem] px-2 py-2.5 font-semibold">{t('global.batch_number')} *</th>
                                     <th className="w-20 px-2 py-2.5 font-semibold">{t('global.packs')}</th>
                                     <th className="w-16 px-2 py-2.5 font-semibold" title={t('global.units_per_pack')}>
                                         U/P
@@ -520,6 +529,23 @@ export default function CreatePurchase({
                                                 {fieldError(`items.${index}.medicine_id`) && (
                                                     <p className="mt-1 text-[11px] text-red-600">
                                                         {fieldError(`items.${index}.medicine_id`)}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-2 py-2">
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className={`${moneyInputClass} font-mono`}
+                                                    value={line.batch_number}
+                                                    onChange={(e) =>
+                                                        updateLine(index, { batch_number: e.target.value })
+                                                    }
+                                                    placeholder={t('global.batch_number')}
+                                                />
+                                                {fieldError(`items.${index}.batch_number`) && (
+                                                    <p className="mt-1 text-[11px] text-red-600">
+                                                        {fieldError(`items.${index}.batch_number`)}
                                                     </p>
                                                 )}
                                             </td>

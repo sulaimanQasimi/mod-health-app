@@ -3,7 +3,12 @@ import { Button, Checkbox, Label, Spinner, TextInput, Textarea } from 'flowbite-
 import { FormEvent, useMemo } from 'react';
 import SearchableSelect from '../ui/SearchableSelect';
 import { useTranslation } from '../../hooks/useTranslation';
-import { DoctorFormData, DoctorFormUrls, DoctorFormValues } from '../../types/doctor';
+import {
+    DoctorFormData,
+    DoctorFormUrls,
+    DoctorFormValues,
+    DoctorOperationFeeLine,
+} from '../../types/doctor';
 
 interface DoctorFormProps {
     mode: 'create' | 'edit';
@@ -25,8 +30,8 @@ export default function DoctorForm({ mode, formData, urls, doctor }: DoctorFormP
         specialization: doctor?.specialization ?? '',
         qualification: doctor?.qualification ?? '',
         room_no: doctor?.room_no ?? '',
-        clinic_type: doctor?.clinic_type ?? '',
-        price: doctor?.price ?? '',
+        opd_fee: doctor?.opd_fee ?? '',
+        operation_fees: (doctor?.operation_fees ?? []) as DoctorOperationFeeLine[],
         join_date: doctor?.join_date ?? '',
         department_id: doctor?.department_id ?? '',
         user_id: doctor?.user_id ?? '',
@@ -44,6 +49,16 @@ export default function DoctorForm({ mode, formData, urls, doctor }: DoctorFormP
             })),
         [formData.departments],
     );
+
+    const operationTypeOptions = useMemo(() => {
+        const departmentId = data.department_id ? Number(data.department_id) : null;
+        return (formData.operationTypes ?? [])
+            .filter((type) => !departmentId || !type.department_id || type.department_id === departmentId)
+            .map((type) => ({
+                value: String(type.id),
+                label: type.name,
+            }));
+    }, [data.department_id, formData.operationTypes]);
 
     const userOptions = useMemo(
         () =>
@@ -187,22 +202,6 @@ export default function DoctorForm({ mode, formData, urls, doctor }: DoctorFormP
                 </div>
 
                 <div>
-                    <Label htmlFor="clinic_type">{t('global.clinic_type')}</Label>
-                    <SearchableSelect
-                        value={data.clinic_type}
-                        onChange={(value) => setData('clinic_type', value)}
-                        options={formData.clinicTypes.map((type) => ({
-                            value: type.value,
-                            label: t(type.label_key),
-                        }))}
-                        placeholder={t('global.select')}
-                    />
-                    {errors.clinic_type && (
-                        <p className="mt-1 text-sm text-red-600">{errors.clinic_type}</p>
-                    )}
-                </div>
-
-                <div>
                     <Label htmlFor="join_date">{t('global.join_date')}</Label>
                     <TextInput
                         id="join_date"
@@ -232,35 +231,35 @@ export default function DoctorForm({ mode, formData, urls, doctor }: DoctorFormP
                 </div>
 
                 <div>
-                    <Label htmlFor="price">{t('global.price')}</Label>
+                    <Label htmlFor="opd_fee">{t('global.opd_fee')}</Label>
                     <TextInput
-                        id="price"
+                        id="opd_fee"
                         type="number"
                         min={0}
                         step="0.01"
                         inputMode="decimal"
-                        value={data.price}
+                        value={data.opd_fee}
                         onChange={(event) => {
                             const value = event.target.value;
                             if (value === '' || value === '.') {
-                                setData('price', value);
+                                setData('opd_fee', value);
                                 return;
                             }
                             const parsed = Number(value);
                             if (Number.isNaN(parsed)) {
-                                setData('price', '');
+                                setData('opd_fee', '');
                                 return;
                             }
-                            setData('price', parsed < 0 ? '0' : value);
+                            setData('opd_fee', parsed < 0 ? '0' : value);
                         }}
                         onKeyDown={(event) => {
                             if (event.key === '-' || event.key === 'e' || event.key === 'E' || event.key === '+') {
                                 event.preventDefault();
                             }
                         }}
-                        color={errors.price ? 'failure' : undefined}
+                        color={errors.opd_fee ? 'failure' : undefined}
                     />
-                    {errors.price && <p className="mt-1 text-sm text-red-600">{errors.price}</p>}
+                    {errors.opd_fee && <p className="mt-1 text-sm text-red-600">{errors.opd_fee}</p>}
                 </div>
 
                 <div>
@@ -273,6 +272,80 @@ export default function DoctorForm({ mode, formData, urls, doctor }: DoctorFormP
                     />
                     {errors.user_id && <p className="mt-1 text-sm text-red-600">{errors.user_id}</p>}
                 </div>
+            </div>
+
+            <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/40">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                        {t('global.operation_type_fees')}
+                    </p>
+                    <Button
+                        type="button"
+                        size="xs"
+                        color="light"
+                        onClick={() =>
+                            setData('operation_fees', [
+                                ...data.operation_fees,
+                                { operation_type_id: '', fee: '' },
+                            ])
+                        }
+                    >
+                        <i className="bx bx-plus me-1" />
+                        {t('global.add_line')}
+                    </Button>
+                </div>
+                {data.operation_fees.length === 0 ? (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('global.no_operation_fees')}</p>
+                ) : (
+                    <div className="space-y-3">
+                        {data.operation_fees.map((line, index) => (
+                            <div key={index} className="grid gap-3 md:grid-cols-[1fr_12rem_auto]">
+                                <div>
+                                    <Label className="text-xs">{t('global.operation_type')}</Label>
+                                    <SearchableSelect
+                                        value={line.operation_type_id}
+                                        onChange={(value) => {
+                                            const next = [...data.operation_fees];
+                                            next[index] = { ...next[index], operation_type_id: value };
+                                            setData('operation_fees', next);
+                                        }}
+                                        options={operationTypeOptions}
+                                        placeholder={t('global.select')}
+                                    />
+                                </div>
+                                <div>
+                                    <Label className="text-xs">{t('global.fee')}</Label>
+                                    <TextInput
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        value={line.fee}
+                                        onChange={(event) => {
+                                            const next = [...data.operation_fees];
+                                            next[index] = { ...next[index], fee: event.target.value };
+                                            setData('operation_fees', next);
+                                        }}
+                                    />
+                                </div>
+                                <div className="flex items-end">
+                                    <Button
+                                        type="button"
+                                        color="light"
+                                        size="sm"
+                                        onClick={() =>
+                                            setData(
+                                                'operation_fees',
+                                                data.operation_fees.filter((_, i) => i !== index),
+                                            )
+                                        }
+                                    >
+                                        <i className="bx bx-trash text-red-600" />
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -35,12 +35,10 @@ interface IndexUsersProps {
 
 const EMPTY_FILTERS: UserIndexFilters = {
     search: '',
-    category_id: '',
     department_id: '',
     status: '',
     role_id: '',
     is_doctor: '',
-    clinic_type: '',
     per_page: '20',
 };
 
@@ -196,13 +194,6 @@ export default function IndexUsers({
         );
     };
 
-    const clinicTypeLabel = (value: string | null) => {
-        if (value === 'hospital') return t('global.hospital');
-        if (value === 'clinic') return t('global.clinic');
-        if (value === 'both') return t('global.both');
-        return '—';
-    };
-
     const statCards = [
         {
             title: t('global.active_users'),
@@ -295,18 +286,6 @@ export default function IndexUsers({
                                 />
                             </div>
                             <div>
-                                <Label>{t('global.category')}</Label>
-                                <SearchableSelect
-                                    value={filters.category_id}
-                                    onChange={(value) => handleSelectChange('category_id', value)}
-                                    options={filterOptions.categories.map((category) => ({
-                                        value: String(category.id),
-                                        label: category.name,
-                                    }))}
-                                    placeholder={t('global.all_categories')}
-                                />
-                            </div>
-                            <div>
                                 <Label>{t('global.department')}</Label>
                                 <SearchableSelect
                                     value={filters.department_id}
@@ -353,18 +332,6 @@ export default function IndexUsers({
                                 </SearchableSelect>
                             </div>
                             <div>
-                                <Label>{t('global.clinic_type')}</Label>
-                                <SearchableSelect
-                                    value={filters.clinic_type}
-                                    onChange={(value) => handleSelectChange('clinic_type', value)}
-                                >
-                                    <option value="">{t('global.all')}</option>
-                                    <option value="hospital">{t('global.hospital')}</option>
-                                    <option value="clinic">{t('global.clinic')}</option>
-                                    <option value="both">{t('global.both')}</option>
-                                </SearchableSelect>
-                            </div>
-                            <div>
                                 <Label>{t('global.per_page')}</Label>
                                 <SearchableSelect
                                     value={filters.per_page || '20'}
@@ -395,10 +362,8 @@ export default function IndexUsers({
                                     <TableHeader>{t('global.avatar')}</TableHeader>
                                     <TableHeader>{t('global.name')}</TableHeader>
                                     <TableHeader>{t('global.email')}</TableHeader>
-                                    <TableHeader>{t('global.category')}</TableHeader>
                                     <TableHeader>{t('global.department')}</TableHeader>
                                     <TableHeader>{t('global.is_doctor')}</TableHeader>
-                                    <TableHeader>{t('global.clinic_type')}</TableHeader>
                                     <TableHeader>{t('global.status')}</TableHeader>
                                     <TableHeader>{t('global.roles')}</TableHeader>
                                     <TableHeader align="center">{t('global.actions')}</TableHeader>
@@ -419,14 +384,12 @@ export default function IndexUsers({
                                         </TableCell>
                                         <TableCell>{user.name}</TableCell>
                                         <TableCell muted>{user.email}</TableCell>
-                                        <TableCell muted>{user.category_name ?? '—'}</TableCell>
                                         <TableCell muted>{user.department_name ?? '—'}</TableCell>
                                         <TableCell>
                                             <Badge color={user.is_doctor ? 'success' : 'gray'}>
                                                 {user.is_doctor ? t('global.yes') : t('global.no')}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell muted>{clinicTypeLabel(user.clinic_type)}</TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
                                                 {permissions.toggleStatus && user.id !== currentUserId ? (

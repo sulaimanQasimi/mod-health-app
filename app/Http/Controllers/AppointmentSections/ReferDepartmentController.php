@@ -32,7 +32,6 @@ class ReferDepartmentController extends Controller
                 ),
                 'branch_id' => $branchId,
                 'current_department_id' => $appointment->department_id,
-                'clinic_type' => $user->clinic_type,
                 'departments' => Department::query()
                     ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
                     ->orderBy('name')
@@ -67,10 +66,6 @@ class ReferDepartmentController extends Controller
             'refferal_remarks' => 'nullable|string|max:191',
         ];
 
-        if ($user->clinic_type === 'both') {
-            $rules['clinic_type'] = 'required|in:hospital,clinic';
-        }
-
         $validated = $request->validate($rules);
 
         $now = now();
@@ -88,12 +83,6 @@ class ReferDepartmentController extends Controller
             'time' => $now->format('H:i:s'),
             'is_completed' => 0,
         ];
-
-        if ($user->clinic_type && $user->clinic_type !== 'both') {
-            $newAppointmentData['clinic_type'] = $user->clinic_type;
-        } elseif ($user->clinic_type === 'both') {
-            $newAppointmentData['clinic_type'] = $validated['clinic_type'];
-        }
 
         $newAppointment = Appointment::create($newAppointmentData);
 

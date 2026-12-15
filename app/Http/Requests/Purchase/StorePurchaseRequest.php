@@ -21,6 +21,7 @@ class StorePurchaseRequest extends FormRequest
             'notes' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.medicine_id' => ['required', 'integer', 'exists:medicines,id'],
+            'items.*.batch_number' => ['required', 'string', 'max:255'],
             'items.*.expiry_date' => ['nullable', 'date'],
             'items.*.packs' => ['nullable', 'integer', 'min:0'],
             'items.*.units' => ['nullable', 'integer', 'min:0'],
@@ -33,25 +34,10 @@ class StorePurchaseRequest extends FormRequest
         ];
     }
 
-    /**
-     * Batch codes are always generated on the server.
-     */
-    protected function prepareForValidation(): void
+    public function messages(): array
     {
-        $items = $this->input('items');
-        if (! is_array($items)) {
-            return;
-        }
-
-        $this->merge([
-            'items' => array_map(static function ($row) {
-                if (! is_array($row)) {
-                    return $row;
-                }
-                unset($row['batch_number']);
-
-                return $row;
-            }, $items),
-        ]);
+        return [
+            'items.*.batch_number.required' => 'Batch number is required for each purchase line.',
+        ];
     }
 }

@@ -84,19 +84,15 @@
             <br>
             {{ $appointment?->department?->name }}
             @php
-                $tokenPrice = $appointment->price ?? $appointment?->doctor?->price;
+                $tokenPrice = $appointment->price ?? \App\Models\DoctorFee::opdFeeForDoctor($appointment->doctor_id);
             @endphp
             @if($tokenPrice !== null && $tokenPrice !== '')
                 <br>
                 <strong>{{ localize('global.price') }}: {{ $tokenPrice }}</strong>
             @endif
-            @if($appointment?->clinic_type)
+            @if($appointment?->doctor?->room_no)
                 <br>
-                <strong>{{ localize('global.clinic_type') }}: {{ $appointment->clinic_type == 'hospital' ? localize('global.hospital') : localize('global.clinic') }}</strong>
-            @endif
-            @if($appointment?->department?->room_number)
-                <br>
-                <strong>{{ localize('global.room_number') }}: {{ $appointment->department->room_number }}</strong>
+                <strong>{{ localize('global.room_number') }}: {{ $appointment->doctor->room_no }}</strong>
             @endif
             <div class="qr-code">
                 {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(120)->margin(0)->generate((string) $patient->id) !!}

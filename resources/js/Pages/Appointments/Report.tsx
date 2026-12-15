@@ -50,7 +50,6 @@ const EMPTY_FILTERS: AppointmentReportFilters = {
     start: '',
     end: '',
     time: '',
-    clinic_type: '',
     job: '',
     job_type: '',
     gender: '',
@@ -207,16 +206,6 @@ export default function AppointmentsReport({
         }
         return fields;
     }, [appointments.data, filters, hasSearch]);
-
-    const clinicTypeLabel = (value: string | null) => {
-        if (value === 'hospital') {
-            return t('global.hospital');
-        }
-        if (value === 'clinic') {
-            return t('global.clinic');
-        }
-        return '—';
-    };
 
     const jobTypeLabel = (value: string | null) => {
         if (!value) {
@@ -448,19 +437,6 @@ export default function AppointmentsReport({
                         />
                     </div>
                     <div>
-                        <Label>{t('global.clinic_type')}</Label>
-                        <SearchableSelect
-                            value={filters.clinic_type}
-                            onChange={(value) => setFilters((prev) => ({ ...prev, clinic_type: value }))}
-                            options={[
-                                { value: '', label: t('global.all') },
-                                { value: 'hospital', label: t('global.hospital') },
-                                { value: 'clinic', label: t('global.clinic') },
-                            ]}
-                            placeholder={t('global.all')}
-                        />
-                    </div>
-                    <div>
                         <Label htmlFor="start">{t('global.from')}</Label>
                         <PersianDateInput
                             id="start"
@@ -618,9 +594,6 @@ export default function AppointmentsReport({
                                 </TableHeader>
                                 <TableHeader className="whitespace-nowrap">{t('global.branch')}</TableHeader>
                                 <TableHeader className="whitespace-nowrap">
-                                    {t('global.clinic_type')}
-                                </TableHeader>
-                                <TableHeader className="whitespace-nowrap">
                                     {t('global.processed_by')}
                                 </TableHeader>
                                 <TableHeader className="whitespace-nowrap">
@@ -644,7 +617,7 @@ export default function AppointmentsReport({
                         <TableBody>
                             {appointments.data.length === 0 ? (
                                 <TableRow className="hover:bg-transparent dark:hover:bg-transparent">
-                                    <TableCell colSpan={18} align="center" muted className="py-12 text-base">
+                                    <TableCell colSpan={17} align="center" muted className="py-12 text-base">
                                         {t('global.no_records_found')}
                                     </TableCell>
                                 </TableRow>
@@ -662,9 +635,6 @@ export default function AppointmentsReport({
                                         </TableCell>
                                         <TableCell muted className="whitespace-nowrap">
                                             {item.branch_name ?? '—'}
-                                        </TableCell>
-                                        <TableCell muted className="whitespace-nowrap">
-                                            {clinicTypeLabel(item.clinic_type)}
                                         </TableCell>
                                         <TableCell muted className="whitespace-nowrap">
                                             {item.processed_by_name ?? '—'}

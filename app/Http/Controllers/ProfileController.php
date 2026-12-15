@@ -22,7 +22,6 @@ class ProfileController extends Controller
             'branch:id,name',
             'department:id,name',
             'section:id,name',
-            'category:id,name',
         ]);
 
         return Inertia::render('Profile/Show', [
@@ -107,11 +106,9 @@ class ProfileController extends Controller
                 : asset('assets/img/avatars/1.png'),
             'status' => (int) $user->status,
             'is_doctor' => (bool) $user->is_doctor,
-            'clinic_type' => $user->clinic_type,
             'branch_name' => $user->branch?->name,
             'department_name' => $user->department?->name,
             'section_name' => $user->section?->name,
-            'category_name' => $user->category?->name,
             'roles' => $user->roles->map(fn ($role) => [
                 'id' => $role->id,
                 'name' => $role->name_dr ?? $role->name,

@@ -61,7 +61,6 @@ class GenralReport extends Controller
                 patients.relation_id,
                 relations.name as relation_name,
                 patients.commanded_by,
-                appointments.clinic_type,
                 COUNT(*) as count
             ')
             ->groupBy(
@@ -76,7 +75,6 @@ class GenralReport extends Controller
                 'patients.relation_id',
                 'relations.name',
                 'patients.commanded_by',
-                'appointments.clinic_type',
             )
             ->orderBy('departments.name')
             ->get();
@@ -94,7 +92,6 @@ class GenralReport extends Controller
                     'job_categories' => $this->aggregateBreakdown($departmentRows, 'job_category'),
                     'job_types' => $this->aggregateBreakdown($departmentRows, 'job_type'),
                     'patient_types' => $this->aggregateBreakdown($departmentRows, 'patient_type'),
-                    'clinic_types' => $this->aggregateBreakdown($departmentRows, 'clinic_type'),
                     'militery_types' => $this->aggregateBreakdown($departmentRows, 'militery_type_id', 'militery_type_name'),
                     'relations' => $this->aggregateBreakdown($departmentRows, 'relation_id', 'relation_name'),
                     'commanded_by' => $this->aggregateBreakdown(
@@ -160,35 +157,8 @@ class GenralReport extends Controller
             ->leftJoin('militery_types', 'patients.militery_type_id', '=', 'militery_types.id')
             ->leftJoin('relations', 'patients.relation_id', '=', 'relations.id')
             ->leftJoin('appointments', 'hospitalizations.appointment_id', '=', 'appointments.id')
-            ->selectRaw('
-                hospitalizations.department_id,
-                departments.name as department_name,
-                patients.gender,
-                patients.job_category,
-                patients.job_type,
-                patients.type as patient_type,
-                appointments.clinic_type,
-                patients.militery_type_id,
-                militery_types.name as militery_type_name,
-                patients.relation_id,
-                relations.name as relation_name,
-                patients.commanded_by,
-                COUNT(*) as count
-            ')
-            ->groupBy(
-                'hospitalizations.department_id',
-                'departments.name',
-                'patients.gender',
-                'patients.job_category',
-                'patients.job_type',
-                'patients.type',
-                'appointments.clinic_type',
-                'patients.militery_type_id',
-                'militery_types.name',
-                'patients.relation_id',
-                'relations.name',
-                'patients.commanded_by',
-            )
+            ->selectRaw($this->departmentDemographicSelect('hospitalizations.department_id'))
+            ->groupBy(...$this->departmentDemographicGroupBy('hospitalizations.department_id'))
             ->orderBy('departments.name')
             ->get();
 
@@ -290,7 +260,6 @@ class GenralReport extends Controller
                 patients.job_category,
                 patients.job_type,
                 patients.type as patient_type,
-                appointments.clinic_type,
                 patients.militery_type_id,
                 militery_types.name as militery_type_name,
                 patients.relation_id,
@@ -305,7 +274,6 @@ class GenralReport extends Controller
                 'patients.job_category',
                 'patients.job_type',
                 'patients.type',
-                'appointments.clinic_type',
                 'patients.militery_type_id',
                 'militery_types.name',
                 'patients.relation_id',
@@ -328,7 +296,6 @@ class GenralReport extends Controller
                     'job_categories' => $this->aggregateBreakdown($testRows, 'job_category'),
                     'job_types' => $this->aggregateBreakdown($testRows, 'job_type'),
                     'patient_types' => $this->aggregateBreakdown($testRows, 'patient_type'),
-                    'clinic_types' => $this->aggregateBreakdown($testRows, 'clinic_type'),
                     'militery_types' => $this->aggregateBreakdown($testRows, 'militery_type_id', 'militery_type_name'),
                     'relations' => $this->aggregateBreakdown($testRows, 'relation_id', 'relation_name'),
                     'commanded_by' => $this->aggregateBreakdown(
@@ -361,7 +328,6 @@ class GenralReport extends Controller
                 patients.job_category,
                 patients.job_type,
                 patients.type as patient_type,
-                appointments.clinic_type,
                 patients.militery_type_id,
                 militery_types.name as militery_type_name,
                 patients.relation_id,
@@ -376,7 +342,6 @@ class GenralReport extends Controller
                 'patients.job_category',
                 'patients.job_type',
                 'patients.type',
-                'appointments.clinic_type',
                 'patients.militery_type_id',
                 'militery_types.name',
                 'patients.relation_id',
@@ -399,7 +364,6 @@ class GenralReport extends Controller
                     'job_categories' => $this->aggregateBreakdown($medicineRows, 'job_category'),
                     'job_types' => $this->aggregateBreakdown($medicineRows, 'job_type'),
                     'patient_types' => $this->aggregateBreakdown($medicineRows, 'patient_type'),
-                    'clinic_types' => $this->aggregateBreakdown($medicineRows, 'clinic_type'),
                     'militery_types' => $this->aggregateBreakdown($medicineRows, 'militery_type_id', 'militery_type_name'),
                     'relations' => $this->aggregateBreakdown($medicineRows, 'relation_id', 'relation_name'),
                     'commanded_by' => $this->aggregateBreakdown(
@@ -546,7 +510,6 @@ class GenralReport extends Controller
             patients.job_category,
             patients.job_type,
             patients.type as patient_type,
-            appointments.clinic_type,
             patients.militery_type_id,
             militery_types.name as militery_type_name,
             patients.relation_id,
@@ -568,7 +531,6 @@ class GenralReport extends Controller
             'patients.job_category',
             'patients.job_type',
             'patients.type',
-            'appointments.clinic_type',
             'patients.militery_type_id',
             'militery_types.name',
             'patients.relation_id',
@@ -595,7 +557,6 @@ class GenralReport extends Controller
                     'job_categories' => $this->aggregateBreakdown($departmentRows, 'job_category'),
                     'job_types' => $this->aggregateBreakdown($departmentRows, 'job_type'),
                     'patient_types' => $this->aggregateBreakdown($departmentRows, 'patient_type'),
-                    'clinic_types' => $this->aggregateBreakdown($departmentRows, 'clinic_type'),
                     'militery_types' => $this->aggregateBreakdown($departmentRows, 'militery_type_id', 'militery_type_name'),
                     'relations' => $this->aggregateBreakdown($departmentRows, 'relation_id', 'relation_name'),
                     'commanded_by' => $this->aggregateBreakdown(

@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { Badge, Button, TextInput } from 'flowbite-react';
 import { FormEvent, useMemo, useState } from 'react';
 import InventoryShell from '../../Components/Inventory/InventoryShell';
+import LowStockAlerts, { LowStockAlertRow } from '../../Components/Inventory/LowStockAlerts';
 import { InventoryNavUrls } from '../../Components/Inventory/InventoryModuleNav';
 import SearchableSelect from '../../Components/ui/SearchableSelect';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../Components/ui/Table';
@@ -21,16 +22,21 @@ type StockRow = {
     expiry_date: string | null;
     unit_sale_price: number;
     pack_price: number;
+    is_low_stock?: boolean;
+    total_units_at_location?: number;
+    min_stock_units?: number;
 };
 
 export default function StocksIndex({
     stocks,
+    lowStockAlerts,
     filters: serverFilters,
     filterOptions,
     inventoryNav,
     urls,
 }: {
     stocks: StockRow[];
+    lowStockAlerts: LowStockAlertRow[];
     filters: { location_type: string; location_id: string; search: string; batch_number: string };
     filterOptions: {
         depots: Array<{ id: number; name: string }>;
@@ -95,6 +101,8 @@ export default function StocksIndex({
                 </Button>
             </form>
 
+            <LowStockAlerts alerts={lowStockAlerts ?? []} />
+
             {filters.batch_number ? (
                 <div className="mb-2 flex items-center gap-1.5 rounded-md bg-sky-50 px-2 py-1 text-xs text-sky-800 dark:bg-sky-900/30 dark:text-sky-100">
                     <i className="bx bx-info-circle" />
@@ -125,8 +133,18 @@ export default function StocksIndex({
                         </TableRow>
                     ) : (
                         stocks.map((row) => (
-                            <TableRow key={row.id}>
-                                <TableCell className="py-1.5 text-sm">{row.medicine?.name}</TableCell>
+                            <TableRow
+                                key={row.id}
+                                className={row.is_low_stock ? 'bg-amber-50/80 dark:bg-amber-950/20' : undefined}
+                            >
+                                <TableCell className="py-1.5 text-sm">
+                                    {row.medicine?.name}
+                                    {row.is_low_stock ? (
+                                        <Badge color="warning" size="xs" className="ms-2">
+                                            {t('global.low_stock')}
+                                        </Badge>
+                                    ) : null}
+                                </TableCell>
                                 <TableCell className="py-1.5">
                                     <Link
                                         href={urls.batch.replace('__BATCH__', encodeURIComponent(row.batch_number))}

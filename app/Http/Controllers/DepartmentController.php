@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\PaginatesInertiaIndex;
-use App\Models\Category;
 use App\Models\Department;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,24 +14,17 @@ class DepartmentController extends Controller
 {
     use PaginatesInertiaIndex;
 
-    private const FILTER_KEYS = ['search', 'category_id', 'per_page'];
+    private const FILTER_KEYS = ['search', 'per_page'];
 
     public function index(Request $request): Response
     {
         $this->authorize('viewAny', Department::class);
 
-        $query = Department::query()->with('category:id,name');
+        $query = Department::query();
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($searchQuery) use ($search) {
-                $searchQuery->where('name', 'like', "%{$search}%")
-                    ->orWhere('room_number', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
+            $query->where('name', 'like', "%{$search}%");
         }
 
         $paginator = $this->paginateQuery($query->orderBy('name'), $request);
@@ -41,13 +33,8 @@ class DepartmentController extends Controller
             'departments' => $this->paginationPayload($paginator, fn (Department $department) => [
                 'id' => $department->id,
                 'name' => $department->name,
-                'room_number' => $department->room_number,
-                'category_name' => $department->category?->name,
             ]),
             'filters' => $this->collectFilters($request, self::FILTER_KEYS),
-            'filterOptions' => [
-                'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
-            ],
             'permissions' => $this->settingsPermissions(
                 $request->user(),
                 'Department.Create',
@@ -68,14 +55,10 @@ class DepartmentController extends Controller
     {
         $this->authorize('view', $department);
 
-        $department->load('category:id,name');
-
         return Inertia::render('Departments/Show', [
             'department' => [
                 'id' => $department->id,
                 'name' => $department->name,
-                'room_number' => $department->room_number,
-                'category_name' => $department->category?->name,
                 'created_at' => $department->created_at?->format('Y-m-d H:i:s'),
                 'updated_at' => $department->updated_at?->format('Y-m-d H:i:s'),
             ],
@@ -121,8 +104,6 @@ class DepartmentController extends Controller
             'department' => [
                 'id' => $department->id,
                 'name' => $department->name,
-                'room_number' => $department->room_number ?? '',
-                'category_id' => $department->category_id ? (string) $department->category_id : '',
             ],
             'formData' => $this->buildFormData(),
             'urls' => $this->formUrls($department),
@@ -156,9 +137,7 @@ class DepartmentController extends Controller
      */
     private function buildFormData(): array
     {
-        return [
-            'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
-        ];
+        return [];
     }
 
     /**
@@ -181,8 +160,6 @@ class DepartmentController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:191',
-            'room_number' => 'nullable|string|max:255',
-            'category_id' => 'nullable|exists:categories,id',
         ]);
 
         $data['branch_id'] = $request->user()->branch_id ?? $department?->branch_id;

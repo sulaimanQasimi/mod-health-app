@@ -518,7 +518,6 @@ class AnesthesiaController extends Controller
     private function hospitalDoctorOptions(): array
     {
         return Doctor::query()
-            ->where('clinic_type', 'hospital')
             ->where('active_status', true)
             ->when($this->anesthesiaBranchId(), fn ($q, $branchId) => $q->where('branch_id', $branchId))
             ->orderBy('name')

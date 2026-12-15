@@ -19,10 +19,12 @@ class Medicine extends Model
         'medicine_gram_ml_id',
         'unit_id',
         'units_per_pack',
+        'min_stock_units',
     ];
 
     protected $casts = [
         'units_per_pack' => 'integer',
+        'min_stock_units' => 'integer',
     ];
 
     public function unit(): BelongsTo

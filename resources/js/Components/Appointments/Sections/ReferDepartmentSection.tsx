@@ -51,10 +51,8 @@ export default function ReferDepartmentSection({ appointmentId }: ReferDepartmen
     const [formError, setFormError] = useState<string | null>(null);
     const [patientName, setPatientName] = useState<string | null>(null);
     const [departments, setDepartments] = useState<DepartmentOption[]>([]);
-    const [clinicTypeRequired, setClinicTypeRequired] = useState(false);
     const [form, setForm] = useState({
         department_id: '',
-        clinic_type: '',
         refferal_remarks: '',
     });
 
@@ -86,10 +84,8 @@ export default function ReferDepartmentSection({ appointmentId }: ReferDepartmen
             if (payload.success) {
                 setPatientName(payload.data.patient_name ?? null);
                 setDepartments(payload.data.departments ?? []);
-                setClinicTypeRequired(payload.data.clinic_type === 'both');
                 setForm({
                     department_id: '',
-                    clinic_type: '',
                     refferal_remarks: '',
                 });
             }
@@ -111,13 +107,13 @@ export default function ReferDepartmentSection({ appointmentId }: ReferDepartmen
     const closeCreate = () => {
         setCreateOpen(false);
         setFormError(null);
-        setForm({ department_id: '', clinic_type: '', refferal_remarks: '' });
+        setForm({ department_id: '', refferal_remarks: '' });
     };
 
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
 
-        if (!form.department_id || (clinicTypeRequired && !form.clinic_type)) {
+        if (!form.department_id) {
             setFormError(t('global.request_failed'));
             return;
         }
@@ -220,27 +216,6 @@ export default function ReferDepartmentSection({ appointmentId }: ReferDepartmen
                                 </div>
                             ) : (
                                 <>
-                                    {clinicTypeRequired && (
-                                        <div>
-                                            <Label htmlFor="referral-clinic-type">
-                                                {t('global.clinic_type')} *
-                                            </Label>
-                                            <SearchableSelect
-                                                id="referral-clinic-type"
-                                                value={form.clinic_type}
-                                                onChange={(value) =>
-                                                    setForm((current) => ({ ...current, clinic_type: value }))
-                                                }
-                                                placeholder={t('global.select')}
-                                                required
-                                            >
-                                                <option value="">{t('global.select')}</option>
-                                                <option value="hospital">{t('global.hospital')}</option>
-                                                <option value="clinic">{t('global.clinic')}</option>
-                                            </SearchableSelect>
-                                        </div>
-                                    )}
-
                                     <div>
                                         <Label htmlFor="referral-department-id">
                                             {t('global.department')} *

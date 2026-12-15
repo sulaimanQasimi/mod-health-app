@@ -125,6 +125,7 @@ class MedicineController extends Controller
                 'medicine_gram_ml_id' => $medicine->medicine_gram_ml_id,
                 'unit_id' => $medicine->unit_id,
                 'units_per_pack' => $medicine->unitsPerPack(),
+                'min_stock_units' => (int) ($medicine->min_stock_units ?? config('inventory.default_min_stock_units', 10)),
             ],
             'formData' => $this->formOptions(),
             'inventoryNav' => InventoryNav::urls(),
@@ -165,9 +166,11 @@ class MedicineController extends Controller
             'medicine_gram_ml_id' => 'nullable|integer|exists:medicine_gram_mls,id',
             'unit_id' => 'nullable|integer|exists:units,id',
             'units_per_pack' => 'nullable|integer|min:1',
+            'min_stock_units' => 'nullable|integer|min:0',
         ]);
 
         $data['units_per_pack'] = max(1, (int) ($data['units_per_pack'] ?? 1));
+        $data['min_stock_units'] = max(0, (int) ($data['min_stock_units'] ?? config('inventory.default_min_stock_units', 10)));
 
         return $data;
     }

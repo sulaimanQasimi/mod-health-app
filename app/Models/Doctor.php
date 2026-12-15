@@ -21,7 +21,6 @@ class Doctor extends Model
         'specialization',
         'qualification',
         'room_no',
-        'clinic_type',
         'join_date',
         'active_status',
         'is_dentist',
@@ -29,7 +28,6 @@ class Doctor extends Model
         'is_eye_doctor',
         'branch_id',
         'department_id',
-        'price',
         'user_id'
     ];
 
@@ -39,7 +37,6 @@ class Doctor extends Model
         'is_dentist' => 'boolean',
         'is_nephrologist' => 'boolean',
         'is_eye_doctor' => 'boolean',
-        'price' => 'decimal:2',
     ];
 
     public static function boot()
@@ -72,14 +69,19 @@ class Doctor extends Model
         return $this->belongsTo(Department::class);
     }
 
+    public function fees()
+    {
+        return $this->hasMany(DoctorFee::class);
+    }
+
+    public function opdFee()
+    {
+        return $this->hasOne(DoctorFee::class)->where('operation_type', DoctorFee::OPERATION_TYPE_OPD);
+    }
+
     public function branch()
     {
         return $this->belongsTo(Branch::class);
-    }
-
-    public function section()
-    {
-        return $this->belongsTo(Section::class);
     }
 
     public function appointments()

@@ -984,7 +984,6 @@ $hospitalization->appointment->update([
                     'date' => $now->format('Y-m-d'),
                     'time' => $now->format('H:i:s'),
                     'is_completed' => '0',
-                    'clinic_type' => $oldAppointment->clinic_type,
                 ]);
 
                 $created = Hospitalization::create([

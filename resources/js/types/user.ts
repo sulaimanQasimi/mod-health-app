@@ -22,10 +22,8 @@ export interface UserListItem {
     name: string;
     email: string;
     avatar_url: string;
-    category_name: string | null;
     department_name: string | null;
     is_doctor: boolean;
-    clinic_type: string | null;
     status: number;
     roles: Array<{ id: number; name: string }>;
 }
@@ -39,17 +37,14 @@ export interface UserIndexStats {
 
 export interface UserIndexFilters {
     search: string;
-    category_id: string;
     department_id: string;
     status: string;
     role_id: string;
     is_doctor: string;
-    clinic_type: string;
     per_page: string;
 }
 
 export interface UserIndexFilterOptions {
-    categories: Array<{ id: number; name: string }>;
     departments: Array<{ id: number; name: string }>;
     roles: Array<{ id: number; name: string; name_dr?: string | null }>;
 }
@@ -84,13 +79,9 @@ export interface UserSectionOption extends UserFormOption {
 }
 
 export interface UserFormData {
-    branches: UserFormOption[];
     departments: UserDepartmentOption[];
-    sections: UserSectionOption[];
-    categories: UserFormOption[];
     roles: UserFormOption[];
     permissions: UserFormOption[];
-    clinicTypes: Array<{ value: string; label_key: string }>;
     financeCounters: Array<{ id: number; name: string; code: string; branch_id: number }>;
     defaultAvatar: string;
 }
@@ -100,12 +91,8 @@ export interface UserFormValues {
     name: string;
     last_name: string;
     email: string;
-    branch_id: string;
     department_id: string;
-    section_id: string;
-    category_id: string;
     is_doctor: boolean;
-    clinic_type: string;
     finance_counter_id?: string;
     avatar_url: string;
     roles: string[];
@@ -127,11 +114,9 @@ export interface UserProfile {
     avatar_url: string;
     status: number;
     is_doctor: boolean;
-    clinic_type: string | null;
     branch_name: string | null;
     department_name: string | null;
     section_name: string | null;
-    category_name: string | null;
     roles: Array<{ id: number; name: string }>;
     joined_at: string | null;
 }

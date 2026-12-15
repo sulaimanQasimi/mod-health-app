@@ -56,7 +56,6 @@
                     <th>{{ localize('global.patient_name') }}</th>
                     <th>{{ localize('global.doctor_name') }}</th>
                     <th>{{ localize('global.branch') }}</th>
-                    <th>{{ localize('global.clinic_type') }}</th>
                     <th>{{ localize('global.processed_by') }}</th>
                     <th>{{ localize('global.registered_by') }}</th>
                     <th>{{ localize('global.job') }}</th>
@@ -78,7 +77,6 @@
                         <td>{{ $item->patient_name ?? '—' }}</td>
                         <td>{{ $item->doctor_name ?? '—' }}</td>
                         <td>{{ $item->branch_name ?? '—' }}</td>
-                        <td>{{ $item->clinic_type === 'hospital' ? localize('global.hospital') : ($item->clinic_type === 'clinic' ? localize('global.clinic') : '—') }}</td>
                         <td>{{ $item->processed_by_name ?? '—' }}</td>
                         <td>{{ $item->registered_by_name ?? '—' }}</td>
                         <td>{{ $item->job ?? '—' }}</td>

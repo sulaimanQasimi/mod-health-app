@@ -27,7 +27,6 @@ class Appointment extends Model
         'is_completed',
         'status_remark',
         'refferal_remarks',
-        'clinic_type',
         'processed_by',
         'doctor_reassigned',
     ];
@@ -41,9 +40,7 @@ class Appointment extends Model
             return 0;
         }
 
-        $price = Doctor::query()->whereKey($doctorId)->value('price');
-
-        return max(0, (float) ($price ?? 0));
+        return DoctorFee::opdFeeForDoctor($doctorId);
     }
 
     /**

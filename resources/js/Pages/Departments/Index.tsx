@@ -6,10 +6,9 @@ import SettingsFilterActions from '../../Components/Settings/SettingsFilterActio
 import SettingsPageHeader from '../../Components/Settings/SettingsPageHeader';
 import SettingsPagination from '../../Components/Settings/SettingsPagination';
 import DashboardLayout from '../../Components/Layout/DashboardLayout';
-import SearchableSelect from '../../Components/ui/SearchableSelect';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../Components/ui/Table';
 import { useTranslation } from '../../hooks/useTranslation';
-import { OptionItem, PaginatedResult, SettingsPermissions } from '../../types/settings';
+import { PaginatedResult, SettingsPermissions } from '../../types/settings';
 import { buildPaginationSummary } from '../../utils/pagination';
 import TableActionButton from '../../Components/ui/TableActionButton';
 import { TableActionsCell } from '../../Components/ui/TableActions';
@@ -18,20 +17,16 @@ import { SETTINGS_INDEX_WIDTH } from '../../utils/settingsUi';
 interface DepartmentItem {
     id: number;
     name: string;
-    room_number: string | null;
-    category_name: string | null;
 }
 
 export default function IndexDepartments({
     departments,
     filters: serverFilters,
-    filterOptions,
     permissions,
     urls,
 }: {
     departments: PaginatedResult<DepartmentItem>;
-    filters: { search: string; category_id: string; per_page: string };
-    filterOptions: { categories: OptionItem[] };
+    filters: { search: string; per_page: string };
     permissions: SettingsPermissions;
     urls: { index: string; create: string; show: string; edit: string; destroy: string };
 }) {
@@ -90,24 +85,12 @@ export default function IndexDepartments({
                                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
                             />
                         </div>
-                        <div>
-                            <Label>{t('global.category')}</Label>
-                            <SearchableSelect
-                                value={filters.category_id}
-                                onChange={(value) => setFilters({ ...filters, category_id: value })}
-                                options={(filterOptions?.categories ?? []).map((c) => ({
-                                    value: String(c.id),
-                                    label: c.name,
-                                }))}
-                                placeholder={t('global.all')}
-                            />
-                        </div>
                         <div className="md:col-span-2">
                             <SettingsFilterActions
                                 processing={processing}
                                 showClear
                                 onClear={() => {
-                                    const empty = { search: '', category_id: '', per_page: filters.per_page };
+                                    const empty = { search: '', per_page: filters.per_page };
                                     setFilters(empty);
                                     applyFilters(empty);
                                 }}
@@ -120,8 +103,6 @@ export default function IndexDepartments({
                                 <TableRow variant="header">
                                     <TableHeader>#</TableHeader>
                                     <TableHeader>{t('global.name')}</TableHeader>
-                                    <TableHeader>{t('global.room_number')}</TableHeader>
-                                    <TableHeader>{t('global.category')}</TableHeader>
                                     <TableHeader align="center">{t('global.actions')}</TableHeader>
                                 </TableRow>
                             </TableHead>
@@ -137,8 +118,6 @@ export default function IndexDepartments({
                                                 {item.name}
                                             </Link>
                                         </TableCell>
-                                        <TableCell muted>{item.room_number ?? '—'}</TableCell>
-                                        <TableCell muted>{item.category_name ?? '—'}</TableCell>
                                         <TableActionsCell>
                                             <TableActionButton kind="view" href={`${urls.show}/${item.id}`} />
                                             <TableActionButton

@@ -13,8 +13,7 @@ export interface DoctorListItem {
     branch_name: string | null;
     specialization: string | null;
     gender: string | null;
-    clinic_type: string | null;
-    price: number | string | null;
+    opd_fee: number | string | null;
     active_status: boolean;
     is_dentist: boolean;
     is_nephrologist: boolean;
@@ -47,7 +46,6 @@ export interface DoctorIndexFilters {
     department_id: string;
     branch_id: string;
     gender: string;
-    clinic_type: string;
     active_status: string;
     join_date_from: string;
     join_date_to: string;
@@ -82,11 +80,16 @@ export interface DoctorUserOption {
     email: string;
 }
 
+export interface DoctorOperationFeeLine {
+    operation_type_id: string;
+    fee: string;
+}
+
 export interface DoctorFormData {
     departments: Array<{ id: number; name: string }>;
     doctorUsers: DoctorUserOption[];
-    clinicTypes: Array<{ value: string; label_key: string }>;
     genders: Array<{ value: string; label_key: string }>;
+    operationTypes: Array<{ id: number; name: string; department_id?: number | null }>;
 }
 
 export interface DoctorFormValues {
@@ -99,8 +102,8 @@ export interface DoctorFormValues {
     specialization: string;
     qualification: string;
     room_no: string;
-    clinic_type: string;
-    price: string;
+    opd_fee: string;
+    operation_fees?: DoctorOperationFeeLine[];
     join_date: string;
     department_id: string;
     user_id: string;
@@ -125,6 +128,12 @@ export interface DoctorLinkedUser {
     permissions: Array<{ id: number; name: string }>;
 }
 
+export interface DoctorFeeRow {
+    operation_type: string;
+    operation_type_name: string;
+    fee: number | string;
+}
+
 export interface DoctorDetail {
     id: number;
     name: string;
@@ -135,8 +144,8 @@ export interface DoctorDetail {
     specialization: string | null;
     qualification: string | null;
     room_no: string | null;
-    clinic_type: string | null;
-    price: number | string | null;
+    opd_fee: number | string | null;
+    fees: DoctorFeeRow[];
     join_date: string | null;
     active_status: boolean;
     is_dentist: boolean;

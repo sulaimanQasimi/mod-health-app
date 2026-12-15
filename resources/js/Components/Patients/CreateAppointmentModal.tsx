@@ -24,7 +24,6 @@ interface CreateAppointmentModalProps {
 }
 
 interface AppointmentFormState {
-    clinic_type: string;
     department_id: string;
     doctor_id: string;
 }
@@ -40,7 +39,6 @@ export default function CreateAppointmentModal({
     const { t } = useTranslation();
     const { csrfToken } = usePage<SharedPageProps>().props;
     const [form, setForm] = useState<AppointmentFormState>({
-        clinic_type: '',
         department_id: '',
         doctor_id: '',
     });
@@ -52,7 +50,7 @@ export default function CreateAppointmentModal({
 
     useEffect(() => {
         if (!open) {
-            setForm({ clinic_type: '', department_id: '', doctor_id: '' });
+            setForm({ department_id: '', doctor_id: '' });
             setDoctors([]);
             setErrors({});
         }
@@ -66,18 +64,7 @@ export default function CreateAppointmentModal({
             return;
         }
 
-        if (formData.clinicType === 'both' && !form.clinic_type) {
-            setDoctors([]);
-            return;
-        }
-
-        const params = new URLSearchParams();
-        if (formData.clinicType === 'both' && form.clinic_type) {
-            params.set('clinic_type', form.clinic_type);
-        }
-
-        const query = params.toString();
-        const url = `${urls.doctorsByDepartment}/${departmentId}${query ? `?${query}` : ''}`;
+        const url = `${urls.doctorsByDepartment}/${departmentId}`;
 
         setLoadingDoctors(true);
         fetch(url, {
@@ -87,10 +74,10 @@ export default function CreateAppointmentModal({
             .then((payload) => setDoctors(payload.doctors ?? []))
             .catch(() => setDoctors([]))
             .finally(() => setLoadingDoctors(false));
-    }, [form.clinic_type, form.department_id, formData.clinicType, urls.doctorsByDepartment]);
+    }, [form.department_id, urls.doctorsByDepartment]);
 
     const updateField = (field: keyof AppointmentFormState, value: string) => {
-        if (field === 'department_id' || field === 'clinic_type') {
+        if (field === 'department_id') {
             setForm((current) => ({ ...current, [field]: value, doctor_id: '' }));
             return;
         }
@@ -111,10 +98,6 @@ export default function CreateAppointmentModal({
         if (form.doctor_id) {
             payload.append('doctor_id', form.doctor_id);
         }
-        if (formData.clinicType === 'both' && form.clinic_type) {
-            payload.append('clinic_type', form.clinic_type);
-        }
-
         try {
             const response = await fetch(urls.appointmentStore, {
                 method: 'POST',
@@ -168,27 +151,6 @@ export default function CreateAppointmentModal({
                             </Alert>
                         )}
 
-                        {formData.clinicType === 'both' && (
-                            <FormField
-                                label={t('global.clinic_type')}
-                                icon="bx-clinic"
-                                required
-                                error={errors.clinic_type}
-                            >
-                                <IconSelect
-                                    id="modal_clinic_type"
-                                    icon="bx-clinic"
-                                    required
-                                    value={form.clinic_type}
-                                    onChange={(value) => updateField('clinic_type', value)}
-                                >
-                                    <option value="">{t('global.select')}...</option>
-                                    <option value="hospital">{t('global.hospital')}</option>
-                                    <option value="clinic">{t('global.clinic')}</option>
-                                </IconSelect>
-                            </FormField>
-                        )}
-
                         <FormField
                             label={t('global.department')}
                             icon="bx-building"
@@ -231,10 +193,10 @@ export default function CreateAppointmentModal({
                                 {doctors.map((doctor) => (
                                     <option key={doctor.id} value={doctor.id}>
                                         {doctor.name}
-                                        {doctor.price !== null &&
-                                        doctor.price !== undefined &&
-                                        doctor.price !== ''
-                                            ? ` (${t('global.price')}: ${doctor.price})`
+                                        {doctor.opd_fee !== null &&
+                                        doctor.opd_fee !== undefined &&
+                                        doctor.opd_fee !== ''
+                                            ? ` (${t('global.opd_fee')}: ${doctor.opd_fee})`
                                             : ''}
                                     </option>
                                 ))}

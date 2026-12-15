@@ -38,7 +38,10 @@ class FinanceCounterSession
             ->whereKey($id)
             ->where('is_active', true)
             ->when($user && ! $user->hasRole(['admin', 'super_admin']), function ($q) use ($user) {
-                $q->where('branch_id', $user->branch_id);
+                $branchId = $user->resolveBranchId();
+                if ($branchId) {
+                    $q->where('branch_id', $branchId);
+                }
             })
             ->first();
     }

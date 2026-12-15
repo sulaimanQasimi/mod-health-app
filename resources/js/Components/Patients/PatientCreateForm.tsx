@@ -62,7 +62,6 @@ interface FormState {
     referral_recipient: string;
     referral_recipient_part_id: string;
     relation_id: string;
-    appointment_clinic_type: string;
     appointment_department_id: string;
     appointment_doctor_id: string;
 }
@@ -98,7 +97,6 @@ function createInitialState(patientType: PatientType, patient?: PatientFormValue
             referral_recipient: patient.referral_recipient,
             referral_recipient_part_id: patient.referral_recipient_part_id,
             relation_id: patient.relation_id,
-            appointment_clinic_type: '',
             appointment_department_id: '',
             appointment_doctor_id: '',
         };
@@ -133,7 +131,6 @@ function createInitialState(patientType: PatientType, patient?: PatientFormValue
         referral_recipient: '',
         referral_recipient_part_id: '',
         relation_id: '',
-        appointment_clinic_type: '',
         appointment_department_id: '',
         appointment_doctor_id: '',
     };
@@ -185,7 +182,7 @@ export default function PatientCreateForm({
     };
 
     const updateAppointmentField = (field: string, value: string) => {
-        if (field === 'appointment_department_id' || field === 'appointment_clinic_type') {
+        if (field === 'appointment_department_id') {
             setForm((current) => ({
                 ...current,
                 [field]: value,
@@ -314,9 +311,6 @@ export default function PatientCreateForm({
             }
             if (form.appointment_doctor_id) {
                 payload.append('appointment_doctor_id', form.appointment_doctor_id);
-            }
-            if (formData.clinicType === 'both' && form.appointment_clinic_type) {
-                payload.append('appointment_clinic_type', form.appointment_clinic_type);
             }
         }
 
@@ -534,11 +528,9 @@ export default function PatientCreateForm({
 
                     {!isEdit && (
                         <AppointmentSection
-                            clinicType={formData.clinicType}
                             departments={formData.departments}
                             urls={urls}
                             values={{
-                                appointment_clinic_type: form.appointment_clinic_type,
                                 appointment_department_id: form.appointment_department_id,
                                 appointment_doctor_id: form.appointment_doctor_id,
                             }}

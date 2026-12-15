@@ -66,10 +66,6 @@ trait ManagesPrescriptionReport
                 DB::raw("TRIM(CONCAT(COALESCE(processor.name,''), ' ', COALESCE(processor.last_name,''))) as processor_name")
             );
 
-        if ($viewerClinicType && $viewerClinicType !== 'both') {
-            $query->whereIn('creator.clinic_type', [$viewerClinicType, 'both']);
-        }
-
         $branchId = auth()->user()?->branch_id;
         if ($branchId) {
             $query->where('a.branch_id', $branchId);

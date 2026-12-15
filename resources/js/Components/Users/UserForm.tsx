@@ -26,61 +26,27 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
         email: user?.email ?? '',
         password: '',
         password_confirmation: '',
-        branch_id: user?.branch_id ?? '',
         department_id: user?.department_id ?? '',
-        section_id: user?.section_id ?? '',
-        category_id: user?.category_id ?? '',
         is_doctor: user?.is_doctor ?? false,
-        clinic_type: user?.clinic_type ?? '',
         finance_counter_id: user?.finance_counter_id ?? '',
         roles: user?.roles ?? [],
         permissions: user?.permissions ?? [],
         avatar: null as File | null,
     });
 
-    const departmentOptions = useMemo(() => {
-        const filtered = data.branch_id
-            ? formData.departments.filter(
-                  (department) => String(department.branch_id) === data.branch_id,
-              )
-            : formData.departments;
+    const departmentBranchId = useMemo(() => {
+        const dept = formData.departments.find((d) => String(d.id) === data.department_id);
+        return dept?.branch_id ?? null;
+    }, [data.department_id, formData.departments]);
 
-        if (!data.department_id) {
-            return filtered;
-        }
-
-        const selected = formData.departments.find(
-            (department) => String(department.id) === data.department_id,
-        );
-
-        if (selected && !filtered.some((department) => department.id === selected.id)) {
-            return [selected, ...filtered];
-        }
-
-        return filtered;
-    }, [data.branch_id, data.department_id, formData.departments]);
-
-    const sectionOptions = useMemo(() => {
-        const filtered = data.department_id
-            ? formData.sections.filter(
-                  (section) => String(section.department_id) === data.department_id,
-              )
-            : formData.sections;
-
-        if (!data.section_id) {
-            return filtered;
-        }
-
-        const selected = formData.sections.find(
-            (section) => String(section.id) === data.section_id,
-        );
-
-        if (selected && !filtered.some((section) => section.id === selected.id)) {
-            return [selected, ...filtered];
-        }
-
-        return filtered;
-    }, [data.department_id, data.section_id, formData.sections]);
+    const departmentOptions = useMemo(
+        () =>
+            formData.departments.map((department) => ({
+                value: String(department.id),
+                label: department.name,
+            })),
+        [formData.departments],
+    );
 
     const roleOptions = useMemo(
         () =>
@@ -231,30 +197,6 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
                         </h2>
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <Label>{t('global.branch')}</Label>
-                                <SearchableSelect
-                                    value={data.branch_id}
-                                    onChange={(value) => {
-                                        setData({
-                                            ...data,
-                                            branch_id: value,
-                                            department_id: '',
-                                            section_id: '',
-                                            finance_counter_id: '',
-                                        });
-                                    }}
-                                    options={formData.branches.map((branch) => ({
-                                        value: String(branch.id),
-                                        label: branch.name,
-                                    }))}
-                                    placeholder={t('global.select')}
-                                    required
-                                />
-                                {errors.branch_id && (
-                                    <p className="mt-1 text-xs text-red-600">{errors.branch_id}</p>
-                                )}
-                            </div>
-                            <div>
                                 <Label>{t('global.department')}</Label>
                                 <SearchableSelect
                                     value={data.department_id}
@@ -262,59 +204,16 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
                                         setData({
                                             ...data,
                                             department_id: value,
-                                            section_id: '',
+                                            finance_counter_id: '',
                                         });
                                     }}
-                                    options={departmentOptions.map((department) => ({
-                                        value: String(department.id),
-                                        label: department.name,
-                                    }))}
+                                    options={departmentOptions}
                                     placeholder={t('global.select')}
                                     required
                                 />
                                 {errors.department_id && (
                                     <p className="mt-1 text-xs text-red-600">{errors.department_id}</p>
                                 )}
-                            </div>
-                            <div>
-                                <Label>{t('global.section')}</Label>
-                                <SearchableSelect
-                                    value={data.section_id}
-                                    onChange={(value) => setData('section_id', value)}
-                                    options={sectionOptions.map((section) => ({
-                                        value: String(section.id),
-                                        label: section.name,
-                                    }))}
-                                    placeholder={t('global.select')}
-                                    required
-                                />
-                                {errors.section_id && (
-                                    <p className="mt-1 text-xs text-red-600">{errors.section_id}</p>
-                                )}
-                            </div>
-                            <div>
-                                <Label>{t('global.category')}</Label>
-                                <SearchableSelect
-                                    value={data.category_id}
-                                    onChange={(value) => setData('category_id', value)}
-                                    options={formData.categories.map((category) => ({
-                                        value: String(category.id),
-                                        label: category.name,
-                                    }))}
-                                    placeholder={t('global.select')}
-                                />
-                            </div>
-                            <div>
-                                <Label>{t('global.clinic_type')}</Label>
-                                <SearchableSelect
-                                    value={data.clinic_type}
-                                    onChange={(value) => setData('clinic_type', value)}
-                                    options={formData.clinicTypes.map((clinicType) => ({
-                                        value: clinicType.value,
-                                        label: t(clinicType.label_key),
-                                    }))}
-                                    placeholder={t('global.select')}
-                                />
                             </div>
                             <div>
                                 <Label>{t('global.finance_counter')}</Label>
@@ -325,8 +224,8 @@ export default function UserForm({ mode, formData, urls, user }: UserFormProps) 
                                         { value: '', label: t('global.select') },
                                         ...formData.financeCounters
                                             .filter((counter) =>
-                                                data.branch_id
-                                                    ? String(counter.branch_id) === data.branch_id
+                                                departmentBranchId
+                                                    ? counter.branch_id === departmentBranchId
                                                     : true,
                                             )
                                             .map((counter) => ({

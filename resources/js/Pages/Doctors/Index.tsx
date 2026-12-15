@@ -36,7 +36,6 @@ const EMPTY_FILTERS: DoctorIndexFilters = {
     department_id: '',
     branch_id: '',
     gender: '',
-    clinic_type: '',
     active_status: '',
     join_date_from: '',
     join_date_to: '',
@@ -190,12 +189,6 @@ export default function IndexDoctors({
         );
     };
 
-    const clinicTypeLabel = (value: string | null) => {
-        if (value === 'hospital') return t('global.hospital');
-        if (value === 'clinic') return t('global.clinic');
-        return '—';
-    };
-
     const genderLabel = (value: string | null) => {
         if (value === 'Male') return t('global.male');
         if (value === 'Female') return t('global.female');
@@ -329,17 +322,6 @@ export default function IndexDoctors({
                                 </SearchableSelect>
                             </div>
                             <div>
-                                <Label>{t('global.clinic_type')}</Label>
-                                <SearchableSelect
-                                    value={filters.clinic_type}
-                                    onChange={(value) => handleSelectChange('clinic_type', value)}
-                                >
-                                    <option value="">{t('global.all')}</option>
-                                    <option value="hospital">{t('global.hospital')}</option>
-                                    <option value="clinic">{t('global.clinic')}</option>
-                                </SearchableSelect>
-                            </div>
-                            <div>
                                 <Label>{t('global.active_status')}</Label>
                                 <SearchableSelect
                                     value={filters.active_status}
@@ -405,9 +387,8 @@ export default function IndexDoctors({
                                     <TableHeader>{t('global.department')}</TableHeader>
                                     <TableHeader>{t('global.branch')}</TableHeader>
                                     <TableHeader>{t('global.specialization')}</TableHeader>
-                                    <TableHeader>{t('global.price')}</TableHeader>
+                                    <TableHeader>{t('global.opd_fee')}</TableHeader>
                                     <TableHeader>{t('global.gender')}</TableHeader>
-                                    <TableHeader>{t('global.clinic_type')}</TableHeader>
                                     <TableHeader>{t('global.active_status')}</TableHeader>
                                     <TableHeader>{t('global.type')}</TableHeader>
                                     <TableHeader align="center">{t('global.actions')}</TableHeader>
@@ -430,9 +411,8 @@ export default function IndexDoctors({
                                         <TableCell muted>{doctor.department_name ?? '—'}</TableCell>
                                         <TableCell muted>{doctor.branch_name ?? '—'}</TableCell>
                                         <TableCell muted>{doctor.specialization ?? '—'}</TableCell>
-                                        <TableCell muted>{doctor.price ?? '0'}</TableCell>
+                                        <TableCell muted>{doctor.opd_fee ?? '0'}</TableCell>
                                         <TableCell muted>{genderLabel(doctor.gender)}</TableCell>
-                                        <TableCell muted>{clinicTypeLabel(doctor.clinic_type)}</TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
                                                 {permissions.toggleStatus ? (

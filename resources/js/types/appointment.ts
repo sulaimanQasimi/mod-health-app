@@ -48,7 +48,6 @@ export interface AppointmentFormValues {
     doctor_id: string;
     doctor_name: string | null;
     branch_id: number;
-    clinic_type: string;
     date: string;
     time: string;
     refferal_remarks: string;
@@ -59,7 +58,6 @@ export interface AppointmentFormValues {
 }
 
 export interface AppointmentEditFormData {
-    clinicType: string;
     doctorsByDepartment: string;
 }
 
@@ -259,7 +257,6 @@ export interface AppointmentReportFilters {
     start: string;
     end: string;
     time: string;
-    clinic_type: string;
     job: string;
     job_type: string;
     gender: string;
@@ -289,7 +286,6 @@ export interface AppointmentReportItem {
     patient_name: string | null;
     doctor_name: string | null;
     branch_name: string | null;
-    clinic_type: string | null;
     processed_by_name: string | null;
     registered_by_name: string | null;
     job: string | null;

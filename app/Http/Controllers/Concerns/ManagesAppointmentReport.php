@@ -17,7 +17,6 @@ trait ManagesAppointmentReport
         'start',
         'end',
         'time',
-        'clinic_type',
         'job',
         'job_type',
         'gender',
@@ -69,7 +68,6 @@ trait ManagesAppointmentReport
                 'appointments.patient_id',
                 'appointments.doctor_id',
                 'appointments.branch_id',
-                'appointments.clinic_type',
                 'appointments.is_completed',
                 'appointments.date',
                 'appointments.time',
@@ -132,10 +130,6 @@ trait ManagesAppointmentReport
 
         if ($request->filled('registered_by')) {
             $query->where('appointments.created_by', $request->registered_by);
-        }
-
-        if ($request->filled('clinic_type')) {
-            $query->where('appointments.clinic_type', $request->clinic_type);
         }
 
         if ($request->filled('doctor_id')) {
@@ -327,7 +321,6 @@ trait ManagesAppointmentReport
             'patient_name' => $patient?->name,
             'doctor_name' => $appointment->doctor?->name,
             'branch_name' => $appointment->branch?->name,
-            'clinic_type' => $appointment->clinic_type,
             'processed_by_name' => $processor
                 ? trim($processor->name.' '.$processor->last_name)
                 : null,

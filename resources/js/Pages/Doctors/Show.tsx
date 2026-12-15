@@ -68,12 +68,6 @@ export default function ShowDoctor({ doctor, permissions, urls }: ShowDoctorProp
     const { t } = useTranslation();
     const [deleting, setDeleting] = useState(false);
 
-    const clinicTypeLabel = () => {
-        if (doctor.clinic_type === 'hospital') return t('global.hospital');
-        if (doctor.clinic_type === 'clinic') return t('global.clinic');
-        return '—';
-    };
-
     const genderLabel = () => {
         if (doctor.gender === 'Male') return t('global.male');
         if (doctor.gender === 'Female') return t('global.female');
@@ -165,14 +159,9 @@ export default function ShowDoctor({ doctor, permissions, urls }: ShowDoctorProp
                         />
                         <DetailField label={t('global.room_no')} value={doctor.room_no} icon="bx-door-open" />
                         <DetailField
-                            label={t('global.price')}
-                            value={doctor.price !== null && doctor.price !== undefined ? String(doctor.price) : '0'}
+                            label={t('global.opd_fee')}
+                            value={doctor.opd_fee !== null && doctor.opd_fee !== undefined ? String(doctor.opd_fee) : '0'}
                             icon="bx-money"
-                        />
-                        <DetailField
-                            label={t('global.clinic_type')}
-                            value={clinicTypeLabel()}
-                            icon="bx-building"
                         />
                         <DetailField label={t('global.join_date')} value={doctor.join_date} icon="bx-calendar" />
                         <DetailField
@@ -182,6 +171,30 @@ export default function ShowDoctor({ doctor, permissions, urls }: ShowDoctorProp
                         />
                         <DetailField label={t('global.branch')} value={doctor.branch_name} icon="bx-map" />
                     </dl>
+
+                    {doctor.fees && doctor.fees.length > 0 && (
+                        <div className="mt-4 overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700">
+                            <table className="min-w-full text-left text-sm">
+                                <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900/40">
+                                    <tr>
+                                        <th className="px-3 py-2">{t('global.operation_type')}</th>
+                                        <th className="px-3 py-2">{t('global.fee')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {doctor.fees.map((row) => (
+                                        <tr
+                                            key={row.operation_type}
+                                            className="border-t border-gray-100 dark:border-gray-700"
+                                        >
+                                            <td className="px-3 py-2 font-medium">{row.operation_type_name}</td>
+                                            <td className="px-3 py-2 tabular-nums">{row.fee}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
 
                     {doctor.address && (
                         <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50/80 p-4 dark:border-gray-700/60 dark:bg-gray-800/40">

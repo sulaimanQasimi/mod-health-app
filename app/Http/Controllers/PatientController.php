@@ -257,7 +257,6 @@ class PatientController extends Controller
             'hemodialysisSessions' => $hemodialysisSessions,
             'appointmentForm' => [
                 'branchId' => $patient->branch_id,
-                'clinicType' => $user->clinic_type,
                 'departments' => $user->category_id
                     ? Department::query()->where('category_id', $user->category_id)->orderBy('name')->get(['id', 'name'])
                     : Department::query()->orderBy('name')->get(['id', 'name']),
@@ -660,7 +659,6 @@ class PatientController extends Controller
 
         return [
             'branchId' => $patient?->branch_id ?? $user->branch_id,
-            'clinicType' => $user->clinic_type,
             'registrationDate' => $registrationDate,
             'provinces' => Province::query()->orderBy('name_dr')->get(['id', 'name_dr']),
             'recipients' => Recipient::query()->orderBy('name')->get(['id', 'name']),

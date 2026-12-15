@@ -187,10 +187,6 @@ class AppointmentController extends Controller
             'refferal_remarks' => 'nullable|string|max:191',
         ];
 
-        if ($user->clinic_type === 'both') {
-            $rules['clinic_type'] = 'required|in:hospital,clinic';
-        }
-
         $validatedData = $request->validate($rules);
 
         $patient = Patient::query()->findOrFail($validatedData['patient_id']);
@@ -208,10 +204,6 @@ class AppointmentController extends Controller
         $validatedData['time'] = $now->format('H:i:s');
         $validatedData['is_completed'] = $validatedData['is_completed'] ?? 0;
 
-        if ($user->clinic_type && $user->clinic_type !== 'both') {
-            $validatedData['clinic_type'] = $user->clinic_type;
-        }
-
         $validatedData['price'] = Appointment::resolvePriceFromDoctor(
             isset($validatedData['doctor_id']) ? (int) $validatedData['doctor_id'] : null
         );
@@ -227,7 +219,7 @@ class AppointmentController extends Controller
         }
 
         $appointment = Appointment::create($validatedData);
-        $appointment->load(['department:id,name', 'doctor:id,name,price', 'patient:id,name,last_name']);
+        $appointment->load(['department:id,name', 'doctor:id,name', 'patient:id,name,last_name']);
 
         try {
             app(\App\Services\InvoiceService::class)->syncAppointmentFee($appointment);
@@ -267,7 +259,7 @@ class AppointmentController extends Controller
     {
         $this->authorize('view', $appointment);
 
-        $appointment->loadMissing(['department:id,name,room_number', 'doctor:id,name,price', 'patient']);
+        $appointment->loadMissing(['department:id,name', 'doctor:id,name', 'patient']);
 
         $patient = $appointment->patient;
         $today = Carbon::today();
@@ -470,7 +462,6 @@ class AppointmentController extends Controller
         return Inertia::render('Appointments/Edit', [
             'appointment' => $this->transformAppointmentForForm($appointment),
             'formData' => [
-                'clinicType' => $user->clinic_type,
                 'doctorsByDepartment' => url('/patients/doctors-by-department'),
             ],
             'permissions' => [
@@ -510,10 +501,6 @@ class AppointmentController extends Controller
             'refferal_remarks' => 'nullable|string',
         ];
 
-        if ($user->clinic_type === 'both') {
-            $rules['clinic_type'] = 'required|in:hospital,clinic';
-        }
-
         $validatedData = $request->validate($rules);
 
         $validatedData['date'] = verta()->parse($validatedData['date'])->datetime()->format('Y-m-d');
@@ -523,10 +510,6 @@ class AppointmentController extends Controller
 
         if ($newDoctorId && $currentDoctorId && (int) $newDoctorId !== (int) $currentDoctorId) {
             $validatedData['doctor_reassigned'] = true;
-        }
-
-        if ($user->clinic_type && $user->clinic_type !== 'both') {
-            $validatedData['clinic_type'] = $user->clinic_type;
         }
 
         $appointment->update($validatedData);
@@ -667,7 +650,6 @@ class AppointmentController extends Controller
             'doctor_id' => $appointment->doctor_id ? (string) $appointment->doctor_id : '',
             'doctor_name' => $appointment->doctor?->name,
             'branch_id' => $appointment->branch_id,
-            'clinic_type' => $appointment->clinic_type ?? '',
             'date' => $appointment->date ? verta($appointment->date)->format('Y-m-d') : '',
             'time' => $appointment->time ? substr((string) $appointment->time, 0, 5) : '',
             'refferal_remarks' => $appointment->refferal_remarks ?? '',
@@ -873,7 +855,7 @@ class AppointmentController extends Controller
 
         try {
             app(\App\Services\InvoiceService::class)->syncAppointmentFee(
-                $appointment->fresh()->load(['department:id,name', 'doctor:id,name,price'])
+                $appointment->fresh()->load(['department:id,name', 'doctor:id,name'])
             );
         } catch (\Throwable $e) {
             report($e);
@@ -1008,8 +990,6 @@ class AppointmentController extends Controller
     {
         $tokenId = $this->parseNumericFilter($request->input('token_id'));
         $patientId = $this->parseNumericFilter($request->input('patient_id'));
-        $clinicType = $user->clinic_type;
-        $scopeClinic = filled($clinicType) && $clinicType !== 'both';
         $isAdmin = $user->hasRole(['super_admin', 'admin']);
         $departmentId = $user->doctor()->value('department_id')
             ?? $user->department_id;
@@ -1038,10 +1018,7 @@ class AppointmentController extends Controller
             }
         }
 
-        $query->when(
-            $scopeClinic,
-            fn ($q) => $q->where('clinic_type', $clinicType),
-        )->when($patientId !== null, fn ($q) => $q->where('patient_id', $patientId));
+        $query->when($patientId !== null, fn ($q) => $q->where('patient_id', $patientId));
 
         if ($request->filled('search')) {
             $term = '%' . $request->input('search') . '%';

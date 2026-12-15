@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Depot;
 use App\Models\Pharmacy;
 use App\Models\Stock;
+use App\Services\LowStockAlertService;
 use App\Services\StockService;
 use App\Support\InventoryNav;
 use App\Support\PackQuantity;
@@ -16,6 +17,7 @@ class StockController extends Controller
 {
     public function __construct(
         private readonly StockService $stocks,
+        private readonly LowStockAlertService $lowStockAlerts,
     ) {
     }
 
@@ -39,8 +41,23 @@ class StockController extends Controller
         $depots = Depot::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']);
         $pharmacies = Pharmacy::query()->orderBy('name')->get(['id', 'name']);
 
-        $payload = $rows->map(function (Stock $stock) use ($depots, $pharmacies) {
+        $totalsByKey = $this->lowStockAlerts->totalsByLocationMedicine(
+            $locationType ?: null,
+            $locationId
+        );
+
+        $medicineMin = \App\Models\Medicine::query()
+            ->whereIn('id', $rows->pluck('medicine_id')->unique()->filter())
+            ->get(['id', 'min_stock_units'])
+            ->keyBy('id');
+
+        $defaultMin = max(0, (int) config('inventory.default_min_stock_units', 10));
+
+        $payload = $rows->map(function (Stock $stock) use ($depots, $pharmacies, $totalsByKey, $medicineMin, $defaultMin) {
             $split = PackQuantity::fromUnits((int) $stock->qty_on_hand, (int) $stock->units_per_pack);
+            $totalKey = "{$stock->location_type}:{$stock->location_id}:{$stock->medicine_id}";
+            $totalAtLocation = $totalsByKey[$totalKey] ?? (int) $stock->qty_on_hand;
+            $minUnits = max(0, (int) ($medicineMin->get($stock->medicine_id)?->min_stock_units ?? $defaultMin));
             $locationName = match ($stock->location_type) {
                 Stock::LOCATION_DEPOT => $depots->firstWhere('id', $stock->location_id)?->name,
                 Stock::LOCATION_PHARMACY => $pharmacies->firstWhere('id', $stock->location_id)?->name,
@@ -63,11 +80,20 @@ class StockController extends Controller
                 'purchase_price' => (float) $stock->purchase_price,
                 'unit_sale_price' => (float) $stock->unit_sale_price,
                 'pack_price' => (float) $stock->pack_price,
+                'is_low_stock' => $totalAtLocation <= $minUnits,
+                'total_units_at_location' => $totalAtLocation,
+                'min_stock_units' => $minUnits,
             ];
         });
 
+        $lowStock = $this->lowStockAlerts
+            ->alerts($locationType ?: null, $locationId)
+            ->values()
+            ->all();
+
         return Inertia::render('Stocks/Index', [
             'stocks' => $payload,
+            'lowStockAlerts' => $lowStock,
             'filters' => [
                 'location_type' => $locationType ?? '',
                 'location_id' => $locationId ? (string) $locationId : '',

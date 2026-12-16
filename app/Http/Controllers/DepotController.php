@@ -40,7 +40,14 @@ class DepotController extends Controller
         ]);
 
         $this->scopeQueryToUserDepots($query, $request->user());
+        $is_admin=Auth::user()->hasRole('super_admin');
 
+
+    if(!$is_admin){
+        $query->whereHas('activeUsers', function($query){
+            $query->where('user_id', Auth::id());
+        });
+    }
         if ($request->filled('search')) {
             $query->where('name', 'like', '%'.$request->search.'%');
         }

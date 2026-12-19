@@ -1181,7 +1181,7 @@ return [
 'pacu_details' => 'د PACU ناروغ جزئیات',
 'doctor' => 'داکتر',
 'advice' => 'توصیه',
-'mod' => 'د ملي دفاع وزارت',
+'mod' => 'د دفاع وزارت',
 'recipient' => 'نورې ادارې',
 'recipient_parts' => 'اړونده برخې',
 'recipient_part_created_successfully.' => 'اړونده برخه په بریالیتوب سره اضافه شوه',

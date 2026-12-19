@@ -28,7 +28,7 @@ return [
         'right_logo_pdf' => 'images/logos/mod_logo_pdf.jpg',
         'lines' => [
             'line1' => env('GENERAL_REPORT_HEADER_LINE1', 'امارت اسلامی افغانستان'),
-            'line2' => env('GENERAL_REPORT_HEADER_LINE2', 'وزارت دفاع ملی'),
+            'line2' => env('GENERAL_REPORT_HEADER_LINE2', 'وزارت دفاع'),
             'line3' => env('GENERAL_REPORT_HEADER_LINE3', 'ستر درستیز'),
             'line4' => env('GENERAL_REPORT_HEADER_LINE4', 'قوماندانیت صحیه'),
             'line5' => env('GENERAL_REPORT_HEADER_LINE5', 'قوماندانی اکادمی علوم طبی'),

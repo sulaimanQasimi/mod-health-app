@@ -1182,7 +1182,7 @@ return [
     'pacu_details' => 'معلومات مریض داخل PACU ',
     'doctor' => 'داکتر',
     'advice' => 'توصیه',
-    'mod' => 'وزارت دفاع ملی',
+    'mod' => 'وزارت دفاع',
     'recipient' => 'سایر ادارات',
     'recipient_parts' => 'جزوتام مربوطه',
     'recipient_part_created_successfully.' => 'جزوه مربوطه موفقانه اضافه شد',

@@ -339,7 +339,7 @@
     ]
   },
   "resources/js/Pages/Example.tsx": {
-    "file": "assets/Example-HysG1wSZ.js",
+    "file": "assets/Example-ByHc3C0L.js",
     "name": "Example",
     "src": "resources/js/Pages/Example.tsx",
     "isDynamicEntry": true,
@@ -353,7 +353,7 @@
     ]
   },
   "resources/js/Pages/Layout.tsx": {
-    "file": "assets/Layout-DAi3BY1k.js",
+    "file": "assets/Layout-JfKc_OLn.js",
     "name": "Layout",
     "src": "resources/js/Pages/Layout.tsx",
     "isDynamicEntry": true,
@@ -367,7 +367,7 @@
     ]
   },
   "resources/js/Pages/Welcome.tsx": {
-    "file": "assets/Welcome-c8elyj69.js",
+    "file": "assets/Welcome-BQEWavld.js",
     "name": "Welcome",
     "src": "resources/js/Pages/Welcome.tsx",
     "isDynamicEntry": true,
@@ -390,7 +390,7 @@
     ]
   },
   "resources/js/app.tsx": {
-    "file": "assets/app-s0qt0PWU.js",
+    "file": "assets/app-CEsSuxcU.js",
     "name": "app",
     "src": "resources/js/app.tsx",
     "isEntry": true,

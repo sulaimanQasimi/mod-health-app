@@ -4609,6 +4609,7 @@ return [
         'base' => 'اصلی',
         'child' => 'فرعی',
         'back' => 'بازگشت',
+        'refere_patient_to_department' => 'معرفی مریض به بخش',
         'source_depot' => 'دیپوی منبع',
         'destination_depot' => 'دیپوی مقصد',
         'requesting_depot' => 'دیپوی درخواست‌کننده',

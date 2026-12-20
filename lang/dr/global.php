@@ -4827,7 +4827,7 @@ return [
 
     // General report
     'general_report_title' => 'گزارش عمومی',
-    'general_report_subtitle' => 'احصائیه به اساس دیپارتمنت، بستری، لابراتوار و نسخه ها',
+    'general_report_subtitle' => 'احصائیه به اساس دیپارتمنت، بستری، فیزیوتراپی، لابراتوار و نسخه ها',
     'general_report_filters' => 'فلترها',
     'general_report_branch' => 'شفاخانه',
     'general_report_all_branches' => 'همه شفاخانه ها',

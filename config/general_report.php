@@ -50,6 +50,7 @@ return [
         'anesthesias' => ['label' => 'global.anesthesias', 'icon' => 'bx-first-aid'],
         'icus' => ['label' => 'global.icus', 'icon' => 'bx-tv'],
         'under-reviews' => ['label' => 'global.under_review', 'icon' => 'bx-revision'],
+        'physiotherapy' => ['label' => 'global.physiotherapy', 'icon' => 'bx-heart'],
         'patient-test-registrations' => ['label' => 'global.patient_test_registrations', 'icon' => 'bx-test-tube'],
         'prescriptions' => ['label' => 'global.prescriptions', 'icon' => 'bx-capsule'],
     ],

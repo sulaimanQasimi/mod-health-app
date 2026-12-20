@@ -4724,7 +4724,7 @@ return [
 
     // General report
     'general_report_title' => 'General Report',
-    'general_report_subtitle' => 'Statistics by department, hospitalization, laboratory and prescriptions',
+    'general_report_subtitle' => 'Statistics by department, hospitalization, physiotherapy, laboratory and prescriptions',
     'general_report_filters' => 'Filters',
     'general_report_branch' => 'Branch',
     'general_report_all_branches' => 'All branches',

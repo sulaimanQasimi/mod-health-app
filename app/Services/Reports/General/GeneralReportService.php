@@ -8,6 +8,7 @@ use App\Models\Hospitalization;
 use App\Models\ICU;
 use App\Models\PatientTestRegistration;
 use App\Models\MiliteryType;
+use App\Models\PhysiotherapyProcedure;
 use App\Models\PrescriptionItem;
 use App\Models\Relation;
 use App\Models\UnderReview;
@@ -208,6 +209,7 @@ class GeneralReportService
             'anesthesias' => $this->anesthesiasWidget($filters),
             'icus' => $this->icusWidget($filters),
             'under-reviews' => $this->underReviewsWidget($filters),
+            'physiotherapy' => $this->physiotherapyWidget($filters),
             'patient-test-registrations' => $this->patientTestRegistrationsWidget($filters),
             'prescriptions' => $this->prescriptionsWidget($filters),
         };
@@ -319,6 +321,27 @@ class GeneralReportService
 
         $this->joinPatientLookups($query);
         $this->applyScope($query, $filters, 'under_reviews.created_at', 'under_reviews.branch_id', 'appointments.department_id');
+
+        return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
+    }
+
+    private function physiotherapyWidget(GeneralReportFilters $filters): array
+    {
+        // Physiotherapy procedures have no patient, department, or branch column:
+        // those come from the linked appointment.
+        $query = PhysiotherapyProcedure::query()
+            ->leftJoin('appointments', 'physiotherapy_procedures.appointment_id', '=', 'appointments.id')
+            ->leftJoin('departments', 'appointments.department_id', '=', 'departments.id')
+            ->leftJoin('patients', 'appointments.patient_id', '=', 'patients.id');
+
+        $this->joinPatientLookups($query);
+        $this->applyScope(
+            $query,
+            $filters,
+            'physiotherapy_procedures.created_at',
+            'appointments.branch_id',
+            'appointments.department_id',
+        );
 
         return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
     }

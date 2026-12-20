@@ -1083,6 +1083,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('all-medicines', [\App\Http\Controllers\PrescriptionAjaxController::class, 'getAllMedicines']);
         Route::get('medicine-usage-types', [\App\Http\Controllers\PrescriptionAjaxController::class, 'getMedicineUsageTypes']);
         Route::post('store', [\App\Http\Controllers\PrescriptionAjaxController::class, 'storePrescription']);
+        Route::post('{prescriptionId}/items', [\App\Http\Controllers\PrescriptionAjaxController::class, 'appendPrescriptionItems']);
         Route::get('appointment-prescriptions/{id}/{type?}', [\App\Http\Controllers\PrescriptionAjaxController::class, 'getAppointmentPrescriptions']);
         Route::get('prescription-items/{prescriptionId}', [\App\Http\Controllers\PrescriptionAjaxController::class, 'getPrescriptionItems']);
         Route::put('update-status/{prescriptionId}', [\App\Http\Controllers\PrescriptionAjaxController::class, 'updatePrescriptionStatus']);

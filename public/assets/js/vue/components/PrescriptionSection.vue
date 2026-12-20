@@ -15,7 +15,7 @@
                     v-if="!appointmentCompleted && canAddPrescription" 
                     type="button" 
                     class="btn btn-primary btn-sm" 
-                    @click="showCreateModal = true">
+                    @click="openCreatePrescriptionModal">
                      <i class="bx bx-plus me-1"></i>
                      اضافه کردن
                 </button>
@@ -63,6 +63,15 @@
                                 @click="editPrescription(prescription)"
                                 title="Edit">
                                 <i class="bx bx-edit"></i>
+                            </button>
+                            <button
+                                v-if="!appointmentCompleted && canAddPrescription && !prescription.is_completed"
+                                type="button"
+                                class="btn btn-outline-success btn-sm ms-1"
+                                @click="startAppendPrescription(prescription)"
+                                title="اضافه کردن دارو به نسخه">
+                                <i class="bx bx-plus me-1"></i>
+                                اضافه کردن دارو
                             </button>
                             <button 
                                 v-if="contextType === 'appointment' && !appointmentCompleted && canAddPrescription"
@@ -113,7 +122,7 @@
             <div class="modal-dialog modal-fullscreen">
                 <div class="modal-content">
                     <div class="modal-header">
-                         <h5 class="modal-title">اضافه کردن نسخه</h5>
+                         <h5 class="modal-title">{{ appendPrescriptionId ? 'اضافه کردن دارو به نسخه' : 'اضافه کردن نسخه' }}</h5>
                         <button type="button" class="btn-close" @click="closeCreateModal"></button>
                     </div>
                     <div class="modal-body">
@@ -336,6 +345,14 @@
                             <i class="bx bx-copy-alt me-1"></i>
                             کپی برای همین بیمار
                         </button>
+                        <button
+                            v-if="!appointmentCompleted && canAddPrescription && selectedPrescription && !selectedPrescription.is_completed"
+                            type="button"
+                            class="btn btn-success me-2"
+                            @click="startAppendPrescription(selectedPrescription)">
+                            <i class="bx bx-plus me-1"></i>
+                            اضافه کردن دارو
+                        </button>
                         <button type="button" class="btn btn-secondary" @click="closePrescriptionItemsModal">
                             بستن
                         </button>
@@ -462,6 +479,7 @@ export default {
             loadingDoctorAppointments: false,
             copyPrescriptionSourceItems: null,
             selectedTargetAppointment: null,
+            appendPrescriptionId: null,
              form: {
                  prescription_items: [{
                      medicine_id: null,
@@ -804,22 +822,29 @@ export default {
                      return;
                  }
 
-                const response = await fetch('/prescription-ajax/store', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                    },
-                    body: JSON.stringify(formData)
-                });
+                const appendPrescriptionId = this.appendPrescriptionId;
+                const response = await fetch(
+                    appendPrescriptionId
+                        ? `/prescription-ajax/${appendPrescriptionId}/items`
+                        : '/prescription-ajax/store',
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        body: JSON.stringify(appendPrescriptionId ? { prescription_items: transformedItems } : formData)
+                    }
+                );
 
                 const data = await response.json();
                  if (data.success) {
                      this.showCreateModal = false;
                      this.selectedTargetAppointment = null;
                      this.copyPrescriptionSourceItems = null;
+                     this.appendPrescriptionId = null;
                      this.loadAppointmentPrescriptions();
-                     this.showToast('نسخه با موفقیت ایجاد شد', 'success');
+                     this.showToast(appendPrescriptionId ? 'دارو با موفقیت به نسخه اضافه شد' : 'نسخه با موفقیت ایجاد شد', 'success');
                  } else {
                      this.showToast(data.message || 'خطا در ایجاد نسخه', 'error');
                  }
@@ -978,10 +1003,28 @@ export default {
             }
         },
 
+        openCreatePrescriptionModal() {
+            this.appendPrescriptionId = null;
+            this.resetForm();
+            this.showCreateModal = true;
+        },
+
+        startAppendPrescription(prescription) {
+            if (!prescription?.id) {
+                return;
+            }
+
+            this.appendPrescriptionId = prescription.id;
+            this.resetForm();
+            this.closePrescriptionItemsModal();
+            this.showCreateModal = true;
+        },
+
         closeCreateModal() {
             this.showCreateModal = false;
             this.selectedTargetAppointment = null;
             this.copyPrescriptionSourceItems = null;
+            this.appendPrescriptionId = null;
             this.clearValidationErrors();
         },
 

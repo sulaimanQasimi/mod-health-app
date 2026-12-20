@@ -159,6 +159,83 @@ class PrescriptionAjaxController extends Controller
     }
 
     /**
+     * Append medicine items to an existing prescription.
+     */
+    public function appendPrescriptionItems(Request $request, $prescriptionId)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'prescription_items' => 'required|array|min:1',
+                'prescription_items.*.medicine_id' => 'required|exists:medicines,id',
+                'prescription_items.*.usage_type_id' => 'required|exists:medicine_usage_types,id',
+                'prescription_items.*.dosage' => 'required|string',
+                'prescription_items.*.frequency' => 'required|string',
+                'prescription_items.*.amount' => 'required|string',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => localize('global.validation_failed'),
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            $prescription = Prescription::with('appointment')->findOrFail($prescriptionId);
+
+            if ($prescription->is_completed) {
+                return response()->json([
+                    'success' => false,
+                    'message' => localize('global.failed_to_create_prescription'),
+                ], 422);
+            }
+
+            if ($prescription->appointment && (string) $prescription->appointment->is_completed === '1') {
+                return response()->json([
+                    'success' => false,
+                    'message' => localize('global.failed_to_create_prescription'),
+                ], 422);
+            }
+
+            DB::beginTransaction();
+
+            try {
+                foreach ($request->prescription_items as $item) {
+                    PrescriptionItem::create([
+                        'prescription_id' => $prescription->id,
+                        'medicine_id' => $item['medicine_id'],
+                        'usage_type_id' => $item['usage_type_id'],
+                        'dosage' => $item['dosage'],
+                        'frequency' => $item['frequency'],
+                        'amount' => $item['amount'],
+                        'is_delivered' => false,
+                    ]);
+                }
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => localize('global.prescription_created_successfully'),
+                    'data' => [
+                        'prescription_id' => $prescription->id,
+                        'items_count' => count($request->prescription_items)
+                    ]
+                ]);
+            } catch (\Exception $e) {
+                DB::rollback();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => localize('global.failed_to_create_prescription'),
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Get prescriptions for a specific appointment, ICU, or hospitalization
      */
     public function getAppointmentPrescriptions($id, $type = 'appointment')

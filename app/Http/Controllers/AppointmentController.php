@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\SendNewAppointmentNotification;
-use App\Models\{Appointment, Doctor, Patient, PrintedNumber, FoodType, LabType, Medicine, MedicineType, MedicineUsageType, OperationType, Relation, Room, User};
+use App\Models\{Appointment, Doctor, Patient, Prescription, PrintedNumber, FoodType, LabType, Medicine, MedicineType, MedicineUsageType, OperationType, Relation, Room, User};
 use App\Models\District;
 use App\Models\Province;
 use App\Models\Bed;
@@ -150,18 +150,59 @@ class AppointmentController extends Controller
         }
 
         if ($request->has('current_appointment_id')) {
-            $current_appointmentId = $request->input('current_appointment_id');
+            $currentAppointment = Appointment::findOrFail($request->input('current_appointment_id'));
 
-            $current_appointment = Appointment::findOrFail($current_appointmentId);
+            if ((int) $currentAppointment->patient_id !== (int) $validatedData['patient_id']
+                || (string) $currentAppointment->is_completed === '1') {
+                return redirect()->back()->with('error', localize('global.appointment_already_accepted'));
+            }
 
-            // Mark the current appointment as completed with referral remarks
-            $current_appointment->update([
-                'is_completed' => '1', 
-                'refferal_remarks' => $request->refferal_remarks
-            ]);
-            
-            // Create the new appointment for the referred department (without doctor_id)
-            $appointment = Appointment::create($validatedData);
+            $appointment = DB::transaction(function () use ($request, $validatedData) {
+                $currentAppointment = Appointment::query()
+                    ->lockForUpdate()
+                    ->findOrFail($request->input('current_appointment_id'));
+
+                if ((int) $currentAppointment->patient_id !== (int) $validatedData['patient_id']
+                    || (string) $currentAppointment->is_completed === '1') {
+                    return null;
+                }
+
+                // Keep the original appointment and its ID; only mark it completed.
+                $currentAppointment->update([
+                    'is_completed' => '1',
+                    'refferal_remarks' => $request->refferal_remarks,
+                ]);
+
+                $cloneData = $validatedData;
+                unset($cloneData['refferal_remarks']);
+                $cloneData['is_completed'] = '0';
+                $cloneData['doctor_id'] = null;
+                $cloneData['processed_by'] = null;
+
+                // Clone a new appointment for the referred department.
+                $referredAppointment = Appointment::create($cloneData);
+
+                // Move only the first appointment prescription so the next doctor can append to it.
+                $firstPrescription = Prescription::query()
+                    ->where('appointment_id', $currentAppointment->id)
+                    ->whereNull('hospitalization_id')
+                    ->whereNull('under_review_id')
+                    ->whereNull('i_c_u_id')
+                    ->orderBy('id')
+                    ->first();
+
+                if ($firstPrescription) {
+                    $firstPrescription->update([
+                        'appointment_id' => $referredAppointment->id,
+                    ]);
+                }
+
+                return $referredAppointment;
+            });
+
+            if (! $appointment) {
+                return redirect()->back()->with('error', localize('global.appointment_already_accepted'));
+            }
 
             SendNewAppointmentNotification::dispatch($appointment->created_by, $appointment->id);
             return redirect()->route('appointments.completedAppointments')->with('success', localize('global.patient_referred_successfully'));

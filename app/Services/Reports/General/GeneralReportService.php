@@ -267,6 +267,7 @@ class GeneralReportService
     private function hospitalizationWidget(GeneralReportFilters $filters): array
     {
         $query = Hospitalization::query()
+            ->leftJoin('appointments', 'hospitalizations.appointment_id', '=', 'appointments.id')
             ->leftJoin('departments', 'hospitalizations.department_id', '=', 'departments.id')
             ->leftJoin('patients', 'hospitalizations.patient_id', '=', 'patients.id');
 

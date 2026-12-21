@@ -14,9 +14,22 @@
             ?? $morphable?->room?->name
             ?? null;
 
-        $formatDate = function ($value) {
-            if (!$value) {
-                return '—';
+        $isFilled = function ($value) {
+            if (is_bool($value)) {
+                return $value;
+            }
+            if ($value === null) {
+                return false;
+            }
+            if (is_string($value) && trim($value) === '') {
+                return false;
+            }
+            return true;
+        };
+
+        $formatDate = function ($value) use ($isFilled) {
+            if (! $isFilled($value)) {
+                return null;
             }
             try {
                 if ($value instanceof \Carbon\Carbon || $value instanceof \DateTimeInterface) {
@@ -28,25 +41,35 @@
             }
         };
 
-        $formatTime = function ($value) {
-            if (!$value) {
-                return '—';
+        $formatTime = function ($value) use ($isFilled) {
+            if (! $isFilled($value)) {
+                return null;
             }
             if ($value instanceof \Carbon\Carbon || $value instanceof \DateTimeInterface) {
                 return $value->format('H:i');
             }
-            return substr((string) $value, 0, 5);
+            $time = substr((string) $value, 0, 5);
+            return $time === '00:00' && trim((string) $value) === '' ? null : $time;
         };
 
-        $mark = function ($checked) {
-            return $checked ? '☑' : '☐';
-        };
-
-        $text = function ($value) {
-            if ($value === null || $value === '') {
-                return '—';
+        $checkedLabels = function (array $options) {
+            $labels = [];
+            foreach ($options as $option) {
+                if (! empty($option[0])) {
+                    $labels[] = $option[1];
+                }
             }
-            return $value;
+            return $labels ? implode('، ', $labels) : null;
+        };
+
+        $recordType = $nursingAssessment->morphable_type === \App\Models\UnderReview::class
+            ? localize('global.under_review')
+            : localize('global.hospitalization');
+
+        $rowsFromPairs = function (array $pairs) {
+            return array_values(array_filter($pairs, function ($pair) {
+                return $pair['value'] !== null && $pair['value'] !== '';
+            }));
         };
     @endphp
     <title>{{ localize('global.nursing_assessment') }} - {{ $patientFullName }}</title>
@@ -236,189 +259,131 @@
 
         <div class="form-title">{{ localize('global.nursing_assessment') }}</div>
 
-        {{-- Same fields / order as the fill form --}}
-        <table class="info-table">
-            <tr>
-                <th>{{ localize('global.patient_name') }}</th>
-                <td>{{ $text($patientFullName) }}</td>
-                <th>{{ localize('global.nurse') }}</th>
-                <td colspan="3">{{ $text($nursingAssessment->nurse->full_name ?? null) }}</td>
-            </tr>
-        </table>
+        @php
+            $identityRows = $rowsFromPairs([
+                ['label' => localize('global.patient_name'), 'value' => $isFilled($patientFullName) ? $patientFullName : null],
+                ['label' => localize('global.nurse'), 'value' => $nursingAssessment->nurse->full_name ?? null],
+                ['label' => localize('global.record_type'), 'value' => $recordType],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="6" class="section-head">{{ localize('global.admission_details') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.time') }}</th>
-                <td class="center">{{ $formatTime($nursingAssessment->admitted_from_time) }}</td>
-                <th>{{ localize('global.date') }}</th>
-                <td class="center">{{ $formatDate($nursingAssessment->admitted_from_date) }}</td>
-                <th>{{ localize('global.admitted_from') }}</th>
-                <td>
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->admitted_from_emergency) }} {{ localize('global.emergency') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->admitted_from_hospital) }} {{ localize('global.hospital') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->admitted_from_family_member) }} {{ localize('global.family_member') }}</span>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.chief_complaint') }}</th>
-                <td colspan="3">{{ $text($nursingAssessment->chief_complaint) }}</td>
-                <th>{{ localize('global.information_provided_by') }}</th>
-                <td>
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->information_provided_by_patient) }} {{ localize('global.patient') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->information_provided_by_family_member) }} {{ localize('global.family_member') }}</span>
-                    </div>
-                </td>
-            </tr>
-        </table>
+            $admissionRows = $rowsFromPairs([
+                ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->admitted_from_time)],
+                ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->admitted_from_date)],
+                ['label' => localize('global.admitted_from'), 'value' => $checkedLabels([
+                    [$nursingAssessment->admitted_from_emergency, localize('global.emergency')],
+                    [$nursingAssessment->admitted_from_hospital, localize('global.hospital')],
+                    [$nursingAssessment->admitted_from_family_member, localize('global.family_member')],
+                ])],
+                ['label' => localize('global.chief_complaint'), 'value' => $isFilled($nursingAssessment->chief_complaint) ? $nursingAssessment->chief_complaint : null],
+                ['label' => localize('global.information_provided_by'), 'value' => $checkedLabels([
+                    [$nursingAssessment->information_provided_by_patient, localize('global.patient')],
+                    [$nursingAssessment->information_provided_by_family_member, localize('global.family_member')],
+                ])],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="8" class="section-head">{{ localize('global.vital_signs') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.blood_pressure') }}</th>
-                <td class="center">{{ $text($nursingAssessment->blood_pressure) }}</td>
-                <th>{{ localize('global.pulse_rate') }}</th>
-                <td class="center">{{ $text($nursingAssessment->pulse_rate) }}</td>
-                <th>{{ localize('global.respiratory_rate') }}</th>
-                <td class="center">{{ $text($nursingAssessment->respiratory_rate) }}</td>
-                <th>{{ localize('global.temperature') }}</th>
-                <td class="center">{{ $text($nursingAssessment->temperature) }}</td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.oxygen_saturation') }}</th>
-                <td class="center">{{ $text($nursingAssessment->oxygen_saturation) }}</td>
-                <th>{{ localize('global.weight') }}</th>
-                <td class="center">{{ $text($nursingAssessment->weight) }}</td>
-                <th>{{ localize('global.height') }}</th>
-                <td class="center">{{ $text($nursingAssessment->height) }}</td>
-                <th>{{ localize('global.bmi') }}</th>
-                <td class="center">{{ $text($nursingAssessment->bmi) }}</td>
-            </tr>
-        </table>
+            $vitalRows = $rowsFromPairs([
+                ['label' => localize('global.blood_pressure'), 'value' => $isFilled($nursingAssessment->blood_pressure) ? $nursingAssessment->blood_pressure : null],
+                ['label' => localize('global.pulse_rate'), 'value' => $isFilled($nursingAssessment->pulse_rate) ? $nursingAssessment->pulse_rate : null],
+                ['label' => localize('global.respiratory_rate'), 'value' => $isFilled($nursingAssessment->respiratory_rate) ? $nursingAssessment->respiratory_rate : null],
+                ['label' => localize('global.temperature'), 'value' => $isFilled($nursingAssessment->temperature) ? $nursingAssessment->temperature : null],
+                ['label' => localize('global.oxygen_saturation'), 'value' => $isFilled($nursingAssessment->oxygen_saturation) ? $nursingAssessment->oxygen_saturation : null],
+                ['label' => localize('global.weight'), 'value' => $isFilled($nursingAssessment->weight) ? $nursingAssessment->weight : null],
+                ['label' => localize('global.height'), 'value' => $isFilled($nursingAssessment->height) ? $nursingAssessment->height : null],
+                ['label' => localize('global.bmi'), 'value' => $isFilled($nursingAssessment->bmi) ? $nursingAssessment->bmi : null],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="6" class="section-head">{{ localize('global.pregnancy') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.yes') }} / {{ localize('global.not') }}</th>
-                <td colspan="3">
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->pregnancy_yes) }} {{ localize('global.yes') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->pregnancy_no) }} {{ localize('global.not') }}</span>
-                    </div>
-                </td>
-                <th>{{ localize('global.pregnancy_age') }}</th>
-                <td class="center">{{ $text($nursingAssessment->pregnancy_age) }}</td>
-            </tr>
-        </table>
+            $pregnancyRows = $rowsFromPairs([
+                ['label' => localize('global.pregnancy'), 'value' => $checkedLabels([
+                    [$nursingAssessment->pregnancy_yes, localize('global.yes')],
+                    [$nursingAssessment->pregnancy_no, localize('global.not')],
+                ])],
+                ['label' => localize('global.pregnancy_age'), 'value' => $isFilled($nursingAssessment->pregnancy_age) ? $nursingAssessment->pregnancy_age : null],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="4" class="section-head">{{ localize('global.medical_history') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.underlying_disease') }}</th>
-                <td colspan="3">
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->underlying_disease_yes) }} {{ localize('global.yes') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->underlying_disease_no) }} {{ localize('global.not') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->underlying_disease_dm) }} DM</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->underlying_disease_ht) }} HT</span>
-                    </div>
-                    <div style="margin-top:4px;">
-                        <strong>{{ localize('global.other') }}:</strong> {{ $text($nursingAssessment->underlying_disease_other) }}
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.hospitalization_history') }}</th>
-                <td>
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->hospitalization_history_yes) }} {{ localize('global.yes') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->hospitalization_history_no) }} {{ localize('global.not') }}</span>
-                    </div>
-                </td>
-                <th>{{ localize('global.reasons') }}</th>
-                <td>{{ $text($nursingAssessment->hospitalization_history_reasons) }}</td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.surgical_history') }}</th>
-                <td>
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->surgical_history_yes) }} {{ localize('global.yes') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->surgical_history_no) }} {{ localize('global.not') }}</span>
-                    </div>
-                </td>
-                <th>{{ localize('global.reasons') }}</th>
-                <td>{{ $text($nursingAssessment->surgical_history_reasons) }}</td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.allergy_history') }}</th>
-                <td colspan="3">
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->allergy_history_yes) }} {{ localize('global.yes') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->allergy_history_no) }} {{ localize('global.not') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->allergy_history_food) }} {{ localize('global.food') }}</span>
-                    </div>
-                    <div style="margin-top:4px;">
-                        <strong>{{ localize('global.others') }}:</strong> {{ $text($nursingAssessment->allergy_history_others) }}
-                    </div>
-                </td>
-            </tr>
-        </table>
+            $historyRows = $rowsFromPairs([
+                ['label' => localize('global.underlying_disease'), 'value' => $checkedLabels([
+                    [$nursingAssessment->underlying_disease_yes, localize('global.yes')],
+                    [$nursingAssessment->underlying_disease_no, localize('global.not')],
+                    [$nursingAssessment->underlying_disease_dm, 'DM'],
+                    [$nursingAssessment->underlying_disease_ht, 'HT'],
+                ])],
+                ['label' => localize('global.other'), 'value' => $isFilled($nursingAssessment->underlying_disease_other) ? $nursingAssessment->underlying_disease_other : null],
+                ['label' => localize('global.hospitalization_history'), 'value' => $checkedLabels([
+                    [$nursingAssessment->hospitalization_history_yes, localize('global.yes')],
+                    [$nursingAssessment->hospitalization_history_no, localize('global.not')],
+                ])],
+                ['label' => localize('global.hospitalization_history').' - '.localize('global.reasons'), 'value' => $isFilled($nursingAssessment->hospitalization_history_reasons) ? $nursingAssessment->hospitalization_history_reasons : null],
+                ['label' => localize('global.surgical_history'), 'value' => $checkedLabels([
+                    [$nursingAssessment->surgical_history_yes, localize('global.yes')],
+                    [$nursingAssessment->surgical_history_no, localize('global.not')],
+                ])],
+                ['label' => localize('global.surgical_history').' - '.localize('global.reasons'), 'value' => $isFilled($nursingAssessment->surgical_history_reasons) ? $nursingAssessment->surgical_history_reasons : null],
+                ['label' => localize('global.allergy_history'), 'value' => $checkedLabels([
+                    [$nursingAssessment->allergy_history_yes, localize('global.yes')],
+                    [$nursingAssessment->allergy_history_no, localize('global.not')],
+                    [$nursingAssessment->allergy_history_food, localize('global.food')],
+                ])],
+                ['label' => localize('global.others'), 'value' => $isFilled($nursingAssessment->allergy_history_others) ? $nursingAssessment->allergy_history_others : null],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="6" class="section-head">{{ localize('global.pain_assessment') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.not') }} / {{ localize('global.yes') }}</th>
-                <td>
-                    <div class="checks">
-                        <span class="check-item">{{ $mark($nursingAssessment->pain_no) }} {{ localize('global.not') }}</span>
-                        <span class="check-item">{{ $mark($nursingAssessment->pain_yes) }} {{ localize('global.yes') }}</span>
-                    </div>
-                </td>
-                <th>{{ localize('global.pain_location') }}</th>
-                <td>{{ $text($nursingAssessment->pain_location) }}</td>
-                <th>{{ localize('global.pain_intensity_score') }}</th>
-                <td class="center">{{ $text($nursingAssessment->pain_intensity_score) }}</td>
-            </tr>
-        </table>
+            $painRows = $rowsFromPairs([
+                ['label' => localize('global.pain_assessment'), 'value' => $checkedLabels([
+                    [$nursingAssessment->pain_no, localize('global.not')],
+                    [$nursingAssessment->pain_yes, localize('global.yes')],
+                ])],
+                ['label' => localize('global.pain_location'), 'value' => $isFilled($nursingAssessment->pain_location) ? $nursingAssessment->pain_location : null],
+                ['label' => localize('global.pain_intensity_score'), 'value' => $isFilled($nursingAssessment->pain_intensity_score) ? $nursingAssessment->pain_intensity_score : null],
+            ]);
 
-        <table class="info-table">
-            <tr>
-                <th colspan="8" class="section-head">{{ localize('global.administrative_details') }}</th>
-            </tr>
-            <tr>
-                <th>{{ localize('global.assessment_initiated_by_rn') }}</th>
-                <td>{{ $text($nursingAssessment->assessment_initiated_by_rn) }}</td>
-                <th>{{ localize('global.date') }}</th>
-                <td class="center">{{ $formatDate($nursingAssessment->assessment_initiated_by_date) }}</td>
-                <th>{{ localize('global.time') }}</th>
-                <td class="center">{{ $formatTime($nursingAssessment->assessment_initiated_by_time) }}</td>
-                <th>{{ localize('global.patient_age') }}</th>
-                <td class="center">{{ $text($nursingAssessment->patient_age) }}</td>
-            </tr>
-            <tr>
-                <th>{{ localize('global.file_number') }}</th>
-                <td class="center">{{ $text($nursingAssessment->file_number) }}</td>
-                <th>HN</th>
-                <td class="center">{{ $text($nursingAssessment->hn) }}</td>
-                <th>SN</th>
-                <td class="center">{{ $text($nursingAssessment->sn) }}</td>
-                <th>{{ localize('global.assessment_initiated_by_nurse') }}</th>
-                <td>{{ $text($nursingAssessment->assessment_initiated_by_nurse) }}</td>
-            </tr>
-        </table>
+            $adminRows = $rowsFromPairs([
+                ['label' => localize('global.assessment_initiated_by_rn'), 'value' => $isFilled($nursingAssessment->assessment_initiated_by_rn) ? $nursingAssessment->assessment_initiated_by_rn : null],
+                ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->assessment_initiated_by_date)],
+                ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->assessment_initiated_by_time)],
+                ['label' => localize('global.patient_age'), 'value' => $isFilled($nursingAssessment->patient_age) ? $nursingAssessment->patient_age : null],
+                ['label' => localize('global.file_number'), 'value' => $isFilled($nursingAssessment->file_number) ? $nursingAssessment->file_number : null],
+                ['label' => 'HN', 'value' => $isFilled($nursingAssessment->hn) ? $nursingAssessment->hn : null],
+                ['label' => 'SN', 'value' => $isFilled($nursingAssessment->sn) ? $nursingAssessment->sn : null],
+                ['label' => localize('global.assessment_initiated_by_nurse'), 'value' => $isFilled($nursingAssessment->assessment_initiated_by_nurse) ? $nursingAssessment->assessment_initiated_by_nurse : null],
+            ]);
+        @endphp
+
+        @if(count($identityRows))
+            <table class="info-table">
+                @foreach(array_chunk($identityRows, 3) as $chunk)
+                    <tr>
+                        @foreach($chunk as $item)
+                            <th>{{ $item['label'] }}</th>
+                            <td>{{ $item['value'] }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            </table>
+        @endif
+
+        @foreach([
+            localize('global.admission_details') => $admissionRows,
+            localize('global.vital_signs') => $vitalRows,
+            localize('global.pregnancy') => $pregnancyRows,
+            localize('global.medical_history') => $historyRows,
+            localize('global.pain_assessment') => $painRows,
+            localize('global.administrative_details') => $adminRows,
+        ] as $sectionTitle => $sectionRows)
+            @if(count($sectionRows))
+                <table class="info-table">
+                    <tr>
+                        <th colspan="6" class="section-head">{{ $sectionTitle }}</th>
+                    </tr>
+                    @foreach(array_chunk($sectionRows, 3) as $chunk)
+                        <tr>
+                            @foreach($chunk as $item)
+                                <th>{{ $item['label'] }}</th>
+                                <td>{{ $item['value'] }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
+        @endforeach
     </div>
 
     <script>

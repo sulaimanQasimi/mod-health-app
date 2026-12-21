@@ -15,16 +15,23 @@
             ?? null;
 
         $isFilled = function ($value) {
+            if ($value instanceof \DateTimeInterface) {
+                return true;
+            }
             if (is_bool($value)) {
                 return $value;
             }
             if ($value === null) {
                 return false;
             }
-            if (is_string($value) && trim($value) === '') {
-                return false;
+            if (is_int($value) || is_float($value)) {
+                return true;
             }
-            return true;
+            return trim((string) $value) !== '';
+        };
+
+        $isChecked = function ($value) {
+            return $value === true || $value === 1 || $value === '1';
         };
 
         $formatDate = function ($value) use ($isFilled) {
@@ -32,12 +39,12 @@
                 return null;
             }
             try {
-                if ($value instanceof \Carbon\Carbon || $value instanceof \DateTimeInterface) {
+                if ($value instanceof \DateTimeInterface) {
                     return \Verta($value)->format('Y/m/d');
                 }
                 return \Verta::parse((string) $value)->format('Y/m/d');
             } catch (\Throwable $e) {
-                return (string) $value;
+                return trim((string) $value) !== '' ? (string) $value : null;
             }
         };
 
@@ -45,32 +52,32 @@
             if (! $isFilled($value)) {
                 return null;
             }
-            if ($value instanceof \Carbon\Carbon || $value instanceof \DateTimeInterface) {
+            if ($value instanceof \DateTimeInterface) {
                 return $value->format('H:i');
             }
-            $time = substr((string) $value, 0, 5);
-            return $time === '00:00' && trim((string) $value) === '' ? null : $time;
+            $time = substr(trim((string) $value), 0, 5);
+            return $time !== '' ? $time : null;
         };
 
-        $checkedLabels = function (array $options) {
+        $checkedLabels = function (array $options) use ($isChecked) {
             $labels = [];
             foreach ($options as $option) {
-                if (! empty($option[0])) {
+                if ($isChecked($option[0])) {
                     $labels[] = $option[1];
                 }
             }
             return $labels ? implode('، ', $labels) : null;
         };
 
+        $filledValue = function ($value) use ($isFilled) {
+            return $isFilled($value) ? $value : null;
+        };
+
         $recordType = $nursingAssessment->morphable_type === \App\Models\UnderReview::class
             ? localize('global.under_review')
             : localize('global.hospitalization');
 
-        $rowsFromPairs = function (array $pairs) {
-            return array_values(array_filter($pairs, function ($pair) {
-                return $pair['value'] !== null && $pair['value'] !== '';
-            }));
-        };
+        $nurseName = trim((string) ($nursingAssessment->nurse->full_name ?? ''));
     @endphp
     <title>{{ localize('global.nursing_assessment') }} - {{ $patientFullName }}</title>
     <style>
@@ -260,125 +267,111 @@
         <div class="form-title">{{ localize('global.nursing_assessment') }}</div>
 
         @php
-            $identityRows = $rowsFromPairs([
-                ['label' => localize('global.patient_name'), 'value' => $isFilled($patientFullName) ? $patientFullName : null],
-                ['label' => localize('global.nurse'), 'value' => $nursingAssessment->nurse->full_name ?? null],
-                ['label' => localize('global.record_type'), 'value' => $recordType],
-            ]);
+            $collectFilled = function (array $pairs) {
+                $rows = [];
+                foreach ($pairs as $pair) {
+                    if ($pair['value'] !== null && $pair['value'] !== '') {
+                        $rows[] = $pair;
+                    }
+                }
+                return $rows;
+            };
 
-            $admissionRows = $rowsFromPairs([
-                ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->admitted_from_time)],
-                ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->admitted_from_date)],
-                ['label' => localize('global.admitted_from'), 'value' => $checkedLabels([
-                    [$nursingAssessment->admitted_from_emergency, localize('global.emergency')],
-                    [$nursingAssessment->admitted_from_hospital, localize('global.hospital')],
-                    [$nursingAssessment->admitted_from_family_member, localize('global.family_member')],
-                ])],
-                ['label' => localize('global.chief_complaint'), 'value' => $isFilled($nursingAssessment->chief_complaint) ? $nursingAssessment->chief_complaint : null],
-                ['label' => localize('global.information_provided_by'), 'value' => $checkedLabels([
-                    [$nursingAssessment->information_provided_by_patient, localize('global.patient')],
-                    [$nursingAssessment->information_provided_by_family_member, localize('global.family_member')],
-                ])],
-            ]);
-
-            $vitalRows = $rowsFromPairs([
-                ['label' => localize('global.blood_pressure'), 'value' => $isFilled($nursingAssessment->blood_pressure) ? $nursingAssessment->blood_pressure : null],
-                ['label' => localize('global.pulse_rate'), 'value' => $isFilled($nursingAssessment->pulse_rate) ? $nursingAssessment->pulse_rate : null],
-                ['label' => localize('global.respiratory_rate'), 'value' => $isFilled($nursingAssessment->respiratory_rate) ? $nursingAssessment->respiratory_rate : null],
-                ['label' => localize('global.temperature'), 'value' => $isFilled($nursingAssessment->temperature) ? $nursingAssessment->temperature : null],
-                ['label' => localize('global.oxygen_saturation'), 'value' => $isFilled($nursingAssessment->oxygen_saturation) ? $nursingAssessment->oxygen_saturation : null],
-                ['label' => localize('global.weight'), 'value' => $isFilled($nursingAssessment->weight) ? $nursingAssessment->weight : null],
-                ['label' => localize('global.height'), 'value' => $isFilled($nursingAssessment->height) ? $nursingAssessment->height : null],
-                ['label' => localize('global.bmi'), 'value' => $isFilled($nursingAssessment->bmi) ? $nursingAssessment->bmi : null],
-            ]);
-
-            $pregnancyRows = $rowsFromPairs([
-                ['label' => localize('global.pregnancy'), 'value' => $checkedLabels([
-                    [$nursingAssessment->pregnancy_yes, localize('global.yes')],
-                    [$nursingAssessment->pregnancy_no, localize('global.not')],
-                ])],
-                ['label' => localize('global.pregnancy_age'), 'value' => $isFilled($nursingAssessment->pregnancy_age) ? $nursingAssessment->pregnancy_age : null],
-            ]);
-
-            $historyRows = $rowsFromPairs([
-                ['label' => localize('global.underlying_disease'), 'value' => $checkedLabels([
-                    [$nursingAssessment->underlying_disease_yes, localize('global.yes')],
-                    [$nursingAssessment->underlying_disease_no, localize('global.not')],
-                    [$nursingAssessment->underlying_disease_dm, 'DM'],
-                    [$nursingAssessment->underlying_disease_ht, 'HT'],
-                ])],
-                ['label' => localize('global.other'), 'value' => $isFilled($nursingAssessment->underlying_disease_other) ? $nursingAssessment->underlying_disease_other : null],
-                ['label' => localize('global.hospitalization_history'), 'value' => $checkedLabels([
-                    [$nursingAssessment->hospitalization_history_yes, localize('global.yes')],
-                    [$nursingAssessment->hospitalization_history_no, localize('global.not')],
-                ])],
-                ['label' => localize('global.hospitalization_history').' - '.localize('global.reasons'), 'value' => $isFilled($nursingAssessment->hospitalization_history_reasons) ? $nursingAssessment->hospitalization_history_reasons : null],
-                ['label' => localize('global.surgical_history'), 'value' => $checkedLabels([
-                    [$nursingAssessment->surgical_history_yes, localize('global.yes')],
-                    [$nursingAssessment->surgical_history_no, localize('global.not')],
-                ])],
-                ['label' => localize('global.surgical_history').' - '.localize('global.reasons'), 'value' => $isFilled($nursingAssessment->surgical_history_reasons) ? $nursingAssessment->surgical_history_reasons : null],
-                ['label' => localize('global.allergy_history'), 'value' => $checkedLabels([
-                    [$nursingAssessment->allergy_history_yes, localize('global.yes')],
-                    [$nursingAssessment->allergy_history_no, localize('global.not')],
-                    [$nursingAssessment->allergy_history_food, localize('global.food')],
-                ])],
-                ['label' => localize('global.others'), 'value' => $isFilled($nursingAssessment->allergy_history_others) ? $nursingAssessment->allergy_history_others : null],
-            ]);
-
-            $painRows = $rowsFromPairs([
-                ['label' => localize('global.pain_assessment'), 'value' => $checkedLabels([
-                    [$nursingAssessment->pain_no, localize('global.not')],
-                    [$nursingAssessment->pain_yes, localize('global.yes')],
-                ])],
-                ['label' => localize('global.pain_location'), 'value' => $isFilled($nursingAssessment->pain_location) ? $nursingAssessment->pain_location : null],
-                ['label' => localize('global.pain_intensity_score'), 'value' => $isFilled($nursingAssessment->pain_intensity_score) ? $nursingAssessment->pain_intensity_score : null],
-            ]);
-
-            $adminRows = $rowsFromPairs([
-                ['label' => localize('global.assessment_initiated_by_rn'), 'value' => $isFilled($nursingAssessment->assessment_initiated_by_rn) ? $nursingAssessment->assessment_initiated_by_rn : null],
-                ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->assessment_initiated_by_date)],
-                ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->assessment_initiated_by_time)],
-                ['label' => localize('global.patient_age'), 'value' => $isFilled($nursingAssessment->patient_age) ? $nursingAssessment->patient_age : null],
-                ['label' => localize('global.file_number'), 'value' => $isFilled($nursingAssessment->file_number) ? $nursingAssessment->file_number : null],
-                ['label' => 'HN', 'value' => $isFilled($nursingAssessment->hn) ? $nursingAssessment->hn : null],
-                ['label' => 'SN', 'value' => $isFilled($nursingAssessment->sn) ? $nursingAssessment->sn : null],
-                ['label' => localize('global.assessment_initiated_by_nurse'), 'value' => $isFilled($nursingAssessment->assessment_initiated_by_nurse) ? $nursingAssessment->assessment_initiated_by_nurse : null],
-            ]);
+            $sections = [
+                null => $collectFilled([
+                    ['label' => localize('global.patient_name'), 'value' => $filledValue($patientFullName)],
+                    ['label' => localize('global.nurse'), 'value' => $filledValue($nurseName)],
+                    ['label' => localize('global.record_type'), 'value' => $filledValue($recordType)],
+                ]),
+                localize('global.admission_details') => $collectFilled([
+                    ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->admitted_from_time)],
+                    ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->admitted_from_date)],
+                    ['label' => localize('global.admitted_from'), 'value' => $checkedLabels([
+                        [$nursingAssessment->admitted_from_emergency, localize('global.emergency')],
+                        [$nursingAssessment->admitted_from_hospital, localize('global.hospital')],
+                        [$nursingAssessment->admitted_from_family_member, localize('global.family_member')],
+                    ])],
+                    ['label' => localize('global.chief_complaint'), 'value' => $filledValue($nursingAssessment->chief_complaint)],
+                    ['label' => localize('global.information_provided_by'), 'value' => $checkedLabels([
+                        [$nursingAssessment->information_provided_by_patient, localize('global.patient')],
+                        [$nursingAssessment->information_provided_by_family_member, localize('global.family_member')],
+                    ])],
+                ]),
+                localize('global.vital_signs') => $collectFilled([
+                    ['label' => localize('global.blood_pressure'), 'value' => $filledValue($nursingAssessment->blood_pressure)],
+                    ['label' => localize('global.pulse_rate'), 'value' => $filledValue($nursingAssessment->pulse_rate)],
+                    ['label' => localize('global.respiratory_rate'), 'value' => $filledValue($nursingAssessment->respiratory_rate)],
+                    ['label' => localize('global.temperature'), 'value' => $filledValue($nursingAssessment->temperature)],
+                    ['label' => localize('global.oxygen_saturation'), 'value' => $filledValue($nursingAssessment->oxygen_saturation)],
+                    ['label' => localize('global.weight'), 'value' => $filledValue($nursingAssessment->weight)],
+                    ['label' => localize('global.height'), 'value' => $filledValue($nursingAssessment->height)],
+                    ['label' => localize('global.bmi'), 'value' => $filledValue($nursingAssessment->bmi)],
+                ]),
+                localize('global.pregnancy') => $collectFilled([
+                    ['label' => localize('global.pregnancy'), 'value' => $checkedLabels([
+                        [$nursingAssessment->pregnancy_yes, localize('global.yes')],
+                        [$nursingAssessment->pregnancy_no, localize('global.not')],
+                    ])],
+                    ['label' => localize('global.pregnancy_age'), 'value' => $filledValue($nursingAssessment->pregnancy_age)],
+                ]),
+                localize('global.medical_history') => $collectFilled([
+                    ['label' => localize('global.underlying_disease'), 'value' => $checkedLabels([
+                        [$nursingAssessment->underlying_disease_yes, localize('global.yes')],
+                        [$nursingAssessment->underlying_disease_no, localize('global.not')],
+                        [$nursingAssessment->underlying_disease_dm, 'DM'],
+                        [$nursingAssessment->underlying_disease_ht, 'HT'],
+                    ])],
+                    ['label' => localize('global.other'), 'value' => $filledValue($nursingAssessment->underlying_disease_other)],
+                    ['label' => localize('global.hospitalization_history'), 'value' => $checkedLabels([
+                        [$nursingAssessment->hospitalization_history_yes, localize('global.yes')],
+                        [$nursingAssessment->hospitalization_history_no, localize('global.not')],
+                    ])],
+                    ['label' => localize('global.reasons'), 'value' => $filledValue($nursingAssessment->hospitalization_history_reasons)],
+                    ['label' => localize('global.surgical_history'), 'value' => $checkedLabels([
+                        [$nursingAssessment->surgical_history_yes, localize('global.yes')],
+                        [$nursingAssessment->surgical_history_no, localize('global.not')],
+                    ])],
+                    ['label' => localize('global.reasons'), 'value' => $filledValue($nursingAssessment->surgical_history_reasons)],
+                    ['label' => localize('global.allergy_history'), 'value' => $checkedLabels([
+                        [$nursingAssessment->allergy_history_yes, localize('global.yes')],
+                        [$nursingAssessment->allergy_history_no, localize('global.not')],
+                        [$nursingAssessment->allergy_history_food, localize('global.food')],
+                    ])],
+                    ['label' => localize('global.others'), 'value' => $filledValue($nursingAssessment->allergy_history_others)],
+                ]),
+                localize('global.pain_assessment') => $collectFilled([
+                    ['label' => localize('global.pain_assessment'), 'value' => $checkedLabels([
+                        [$nursingAssessment->pain_no, localize('global.not')],
+                        [$nursingAssessment->pain_yes, localize('global.yes')],
+                    ])],
+                    ['label' => localize('global.pain_location'), 'value' => $filledValue($nursingAssessment->pain_location)],
+                    ['label' => localize('global.pain_intensity_score'), 'value' => $filledValue($nursingAssessment->pain_intensity_score)],
+                ]),
+                localize('global.administrative_details') => $collectFilled([
+                    ['label' => localize('global.assessment_initiated_by_rn'), 'value' => $filledValue($nursingAssessment->assessment_initiated_by_rn)],
+                    ['label' => localize('global.date'), 'value' => $formatDate($nursingAssessment->assessment_initiated_by_date)],
+                    ['label' => localize('global.time'), 'value' => $formatTime($nursingAssessment->assessment_initiated_by_time)],
+                    ['label' => localize('global.patient_age'), 'value' => $filledValue($nursingAssessment->patient_age)],
+                    ['label' => localize('global.file_number'), 'value' => $filledValue($nursingAssessment->file_number)],
+                    ['label' => 'HN', 'value' => $filledValue($nursingAssessment->hn)],
+                    ['label' => 'SN', 'value' => $filledValue($nursingAssessment->sn)],
+                    ['label' => localize('global.assessment_initiated_by_nurse'), 'value' => $filledValue($nursingAssessment->assessment_initiated_by_nurse)],
+                ]),
+            ];
         @endphp
 
-        @if(count($identityRows))
-            <table class="info-table">
-                @foreach(array_chunk($identityRows, 3) as $chunk)
-                    <tr>
-                        @foreach($chunk as $item)
-                            <th>{{ $item['label'] }}</th>
-                            <td>{{ $item['value'] }}</td>
-                        @endforeach
-                    </tr>
-                @endforeach
-            </table>
-        @endif
-
-        @foreach([
-            localize('global.admission_details') => $admissionRows,
-            localize('global.vital_signs') => $vitalRows,
-            localize('global.pregnancy') => $pregnancyRows,
-            localize('global.medical_history') => $historyRows,
-            localize('global.pain_assessment') => $painRows,
-            localize('global.administrative_details') => $adminRows,
-        ] as $sectionTitle => $sectionRows)
+        @foreach($sections as $sectionTitle => $sectionRows)
             @if(count($sectionRows))
                 <table class="info-table">
-                    <tr>
-                        <th colspan="6" class="section-head">{{ $sectionTitle }}</th>
-                    </tr>
-                    @foreach(array_chunk($sectionRows, 3) as $chunk)
+                    @if($sectionTitle)
                         <tr>
-                            @foreach($chunk as $item)
-                                <th>{{ $item['label'] }}</th>
-                                <td>{{ $item['value'] }}</td>
-                            @endforeach
+                            <th colspan="2" class="section-head">{{ $sectionTitle }}</th>
+                        </tr>
+                    @endif
+                    @foreach($sectionRows as $item)
+                        <tr>
+                            <th>{{ $item['label'] }}</th>
+                            <td>{{ $item['value'] }}</td>
                         </tr>
                     @endforeach
                 </table>

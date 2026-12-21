@@ -196,9 +196,9 @@
                                             @endif
                                         </td>
                                         <td>
-                                            @if($hospitalization->appointment && $hospitalization->appointment->department)
+                                            @if($hospitalization->department)
                                                 <span class="badge bg-label-primary">
-                                                    <i class="bx bx-buildings me-1"></i>{{ $hospitalization->appointment->department->name }}
+                                                    <i class="bx bx-buildings me-1"></i>{{ $hospitalization->department->name }}
                                                 </span>
                                             @else
                                                 <span class="text-muted">—</span>

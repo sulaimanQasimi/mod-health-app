@@ -12,14 +12,13 @@ class Hospitalization extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $fillable = ['reason','remarks','appointment_id','doctor_id','patient_id','room_id','bed_id',
+    protected $fillable = ['reason','remarks','appointment_id','department_id','doctor_id','patient_id','room_id','bed_id',
     'food_type_id','is_discharged','branch_id','discharge_remark','discharge_status',
     'patinet_companion','companion_father_name','relation_to_patient','companion_card_type','discharged_at','under_review_id','i_c_u_id'];
 
     /**
-     * Limit hospitalizations to the appointment linked to the authenticated user's department.
-     * When the user has a department_id, filtering always applies (including for admin roles).
-     * Admin/super_admin with no department_id on their profile still see all in-branch rows (legacy).
+     * Limit hospitalizations to the authenticated user's department.
+     * Admin/super_admin still see all in-branch rows.
      */
     public function scopeVisibleForAuthUserDepartment($query)
     {
@@ -32,8 +31,14 @@ class Hospitalization extends Model
         }else{
         $departmentId = $user->department_id;
         if ($departmentId !== null) {
-            return $query->whereHas('appointment', function ($q) use ($departmentId) {
-                $q->where('department_id', $departmentId);
+            return $query->where(function ($q) use ($departmentId) {
+                $q->where('department_id', $departmentId)
+                    ->orWhere(function ($fallback) use ($departmentId) {
+                        $fallback->whereNull('department_id')
+                            ->whereHas('appointment', function ($appointment) use ($departmentId) {
+                                $appointment->where('department_id', $departmentId);
+                            });
+                    });
             });
         }
           }
@@ -56,10 +61,14 @@ class Hospitalization extends Model
             return true;
         }
         if ($user->department_id !== null) {
-            $this->loadMissing('appointment');
+            $departmentId = $this->department_id;
+            if ($departmentId === null) {
+                $this->loadMissing('appointment');
+                $departmentId = $this->appointment?->department_id;
+            }
 
-            return $this->appointment
-                && (int) $this->appointment->department_id === (int) $user->department_id;
+            return $departmentId !== null
+                && (int) $departmentId === (int) $user->department_id;
         }
 
         return false;
@@ -100,6 +109,20 @@ class Hospitalization extends Model
             // If still no doctor_id and user has a doctor relationship, use it
             if (empty($model->doctor_id) && $user && $user->doctor) {
                 $model->doctor_id = $user->doctor->id;
+            }
+
+            // Fill department from the appointment, then from the room.
+            if (empty($model->department_id) && ! empty($model->appointment_id)) {
+                if ($model->relationLoaded('appointment') && $model->appointment) {
+                    $model->department_id = $model->appointment->department_id;
+                } else {
+                    $appointment = Appointment::find($model->appointment_id);
+                    $model->department_id = $appointment?->department_id;
+                }
+            }
+
+            if (empty($model->department_id) && ! empty($model->room_id)) {
+                $model->department_id = Room::where('id', $model->room_id)->value('department_id');
             }
         });
 
@@ -143,6 +166,11 @@ class Hospitalization extends Model
     public function appointment()
     {
         return $this->belongsTo(Appointment::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
     }
 
     public function bloodBanks()

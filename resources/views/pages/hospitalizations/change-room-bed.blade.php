@@ -30,7 +30,7 @@
                         </div>
                         <div class="col-md-2">
                             <strong>{{ localize('global.department') }}:</strong>
-                            <span class="badge bg-label-secondary">{{ $hospitalization->appointment?->department->name ?? 'N/A' }}</span>
+                            <span class="badge bg-label-secondary">{{ $hospitalization->department?->name ?? $hospitalization->appointment?->department?->name ?? 'N/A' }}</span>
                         </div>
                         <div class="col-md-3">
                             <strong>{{ localize('global.current_room') }}:</strong> 
@@ -345,7 +345,6 @@
             $('#target_department_id').on('change', function () {
                 if (!transferMode) return;
                 currentBedId = null;
-                // Room list is branch-wide; department selection does not filter rooms.
                 loadRoomsForDepartment($(this).val(), null, null);
             });
 

@@ -260,6 +260,7 @@ class ICUController extends Controller
                     'reason' => localize('global.refere_to_icu') ?: 'Referral to ICU',
                     'remarks' => $request->filled('description') ? $request->description : (localize('global.refere_to_icu') ?: 'ICU referral'),
                     'appointment_id' => $request->appointment_id,
+                    'department_id' => $appointment?->department_id ?? Room::where('id', $request->room_id)->value('department_id'),
                     'patient_id' => $request->patient_id,
                     'doctor_id' => $doctorId,
                     'branch_id' => $request->branch_id,
@@ -360,9 +361,11 @@ class ICUController extends Controller
             return redirect()->back()->with('success', localize('global.icu_updated_successfully.'));
         }
 
-        // If moved: also update the linked hospitalization appointment department
-        // (Hospitalizations table has no department_id column; department is on appointment.)
+        // If moved: update the hospitalization department (and keep the appointment in sync).
         if ($icu->discharge_status === 'moved' && $request->filled('move_department_id')) {
+            $hospitalization->update([
+                'department_id' => $request->move_department_id,
+            ]);
             $hospitalization->loadMissing('appointment');
             if ($hospitalization->appointment) {
                 $hospitalization->appointment->update([

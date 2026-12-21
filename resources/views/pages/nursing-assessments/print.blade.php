@@ -9,6 +9,7 @@
 
         $morphable = $nursingAssessment->morphable;
         $departmentName = auth()->user()->department?->name
+            ?? $morphable?->department?->name
             ?? $morphable?->appointment?->department?->name
             ?? $morphable?->room?->name
             ?? null;

@@ -47,6 +47,7 @@ class HospitalizationController extends Controller
         $query = Hospitalization::select([
             'hospitalizations.id',
             'hospitalizations.appointment_id',
+            'hospitalizations.department_id',
             'hospitalizations.patient_id',
             'hospitalizations.room_id',
             'hospitalizations.bed_id',
@@ -62,8 +63,7 @@ class HospitalizationController extends Controller
                 'room:id,name',
                 'bed:id,number',
                 'doctor:id,name',
-                'appointment:id,department_id',
-                'appointment.department:id,name',
+                'department:id,name',
             ]);
 
         // Optimized search using joins instead of whereHas for better performance
@@ -224,6 +224,7 @@ class HospitalizationController extends Controller
             'doctor_id' => 'nullable|exists:doctors,id',
             'bed_id' => 'required',
             'appointment_id' => 'required',
+            'department_id' => 'nullable|exists:departments,id',
             'is_discharged' => 'nullable',
             'discharge_remark' => 'nullable',
             'branch_id' => 'required',
@@ -266,6 +267,19 @@ class HospitalizationController extends Controller
             $data['food_type_id'] = json_encode($data['food_type_id']);
         } else {
             $data['food_type_id'] = null;
+        }
+
+        if (empty($data['department_id'])) {
+            $appointment = $appointment ?? Appointment::find($data['appointment_id']);
+            $data['department_id'] = $appointment?->department_id
+                ?: Room::where('id', $data['room_id'])->value('department_id');
+        }
+
+        $room = Room::find($data['room_id']);
+        if ($request->filled('department_id') && $room && ! empty($data['department_id']) && (int) $room->department_id !== (int) $data['department_id']) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', localize('global.room_must_match_selected_department') ?: 'The selected room must belong to the chosen department.');
         }
 
         $hospitalization = Hospitalization::create($data);
@@ -312,6 +326,7 @@ class HospitalizationController extends Controller
             'room',
             'bed',
             'appointment',
+            'department',
             'bloodBanks.patient',
             'bloodBanks.department',
             'bloodBanks.tests',
@@ -419,12 +434,12 @@ class HospitalizationController extends Controller
             ->leftJoin('branches as b', 'h.branch_id', '=', 'b.id')
             ->leftJoin('doctors as d', 'h.doctor_id', '=', 'd.id')
             ->leftJoin('rooms as rm', 'h.room_id', '=', 'rm.id')
-            ->leftJoin('departments as dep', 'appt.department_id', '=', 'dep.id')
+            ->leftJoin('departments as dep', 'h.department_id', '=', 'dep.id')
             ->where('h.branch_id', $user->branch_id);
 
         if (! $user->hasRole(['admin', 'super_admin'])) {
             if ($user->department_id !== null) {
-                $query->where('appt.department_id', $user->department_id);
+                $query->where('h.department_id', $user->department_id);
             } else {
                 $query->whereRaw('0 = 1');
             }
@@ -435,7 +450,7 @@ class HospitalizationController extends Controller
         }
 
         if ($request->filled('department_id')) {
-            $query->where('appt.department_id', (int) $request->department_id);
+            $query->where('h.department_id', (int) $request->department_id);
         }
 
         if ($request->filled('discharge_status')) {
@@ -622,6 +637,7 @@ class HospitalizationController extends Controller
         'doctor_id' => 'nullable|exists:doctors,id',
         'bed_id' => 'nullable',
         'appointment_id' => 'nullable',
+        'department_id' => 'nullable|exists:departments,id',
         'is_discharged' => 'nullable',
         'discharge_remark' => 'nullable',
         'branch_id' => 'nullable',
@@ -864,19 +880,20 @@ $hospitalization->appointment->update([
         }
 
         // Load essential relationships
-        $hospitalization->load(['patient', 'room', 'bed', 'appointment.department']);
+        $hospitalization->load(['patient', 'room', 'bed', 'department', 'appointment.department']);
 
-        $currentDepartmentId = $hospitalization->appointment?->department_id;
+        $currentDepartmentId = $hospitalization->department_id ?? $hospitalization->appointment?->department_id;
 
         $departments = Department::query()
             ->where('branch_id', $hospitalization->branch_id)
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        // Rooms in the same branch (not restricted by department)
         $rooms = Room::select('id', 'name', 'department_id')
             ->where('branch_id', $hospitalization->branch_id)
-            // ->whereHas('beds')
+            ->when($currentDepartmentId, function ($query) use ($currentDepartmentId) {
+                $query->where('department_id', $currentDepartmentId);
+            })
             ->orderBy('name')
             ->get();
 
@@ -893,20 +910,18 @@ $hospitalization->appointment->update([
      */
     public function roomsByDepartment(Request $request)
     {
-        if (! $this->userCanEditHospitalizationRooms()) {
-            abort(403, 'Unauthorized action.');
-        }
-
         $data = $request->validate([
             'department_id' => [
                 'nullable',
-                Rule::exists('departments', 'id')->where(fn ($q) => $q->where('branch_id', auth()->user()->branch_id)),
+                'exists:departments,id',
             ],
         ]);
 
-        $rooms = Room::select('id', 'name')
+        $rooms = Room::select('id', 'name', 'department_id')
             ->where('branch_id', auth()->user()->branch_id)
-            ->whereHas('beds')
+            ->when(! empty($data['department_id']), function ($query) use ($data) {
+                $query->where('department_id', $data['department_id']);
+            })
             ->orderBy('name')
             ->get();
 
@@ -942,8 +957,8 @@ $hospitalization->appointment->update([
             $returnToRoomId = null;
         }
 
-        $hospitalization->loadMissing('appointment');
-        $currentDeptId = $hospitalization->appointment?->department_id;
+        $hospitalization->loadMissing(['appointment', 'department']);
+        $currentDeptId = $hospitalization->department_id ?? $hospitalization->appointment?->department_id;
 
         $newRoom = Room::query()
             ->where('branch_id', $hospitalization->branch_id)
@@ -1017,6 +1032,7 @@ $hospitalization->appointment->update([
                     'reason' => $hospitalization->reason,
                     'remarks' => $hospitalization->remarks,
                     'appointment_id' => $newAppointment->id,
+                    'department_id' => (int) $data['target_department_id'],
                     'doctor_id' => $newAppointment->doctor_id ?? $hospitalization->doctor_id,
                     'patient_id' => $hospitalization->patient_id,
                     'room_id' => $data['room_id'],

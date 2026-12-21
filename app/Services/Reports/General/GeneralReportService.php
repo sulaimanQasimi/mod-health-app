@@ -266,16 +266,14 @@ class GeneralReportService
 
     private function hospitalizationWidget(GeneralReportFilters $filters): array
     {
-        // Hospitalizations have no department column: it comes from the linked appointment.
         $query = Hospitalization::query()
-            ->leftJoin('appointments', 'hospitalizations.appointment_id', '=', 'appointments.id')
-            ->leftJoin('departments', 'appointments.department_id', '=', 'departments.id')
+            ->leftJoin('departments', 'hospitalizations.department_id', '=', 'departments.id')
             ->leftJoin('patients', 'hospitalizations.patient_id', '=', 'patients.id');
 
         $this->joinPatientLookups($query);
-        $this->applyScope($query, $filters, 'hospitalizations.created_at', 'hospitalizations.branch_id', 'appointments.department_id');
+        $this->applyScope($query, $filters, 'hospitalizations.created_at', 'hospitalizations.branch_id', 'hospitalizations.department_id');
 
-        return $this->demographicTable($query, 'appointments.department_id', 'departments.name');
+        return $this->demographicTable($query, 'hospitalizations.department_id', 'departments.name');
     }
 
     private function operationsWidget(GeneralReportFilters $filters): array
@@ -385,7 +383,7 @@ class GeneralReportService
             $query->where(function (Builder $department) use ($departmentId, $icuTable) {
                 $department
                     ->where('appointments.department_id', $departmentId)
-                    ->orWhereIn('hospitalizations.appointment_id', $this->departmentAppointments($departmentId))
+                    ->orWhere('hospitalizations.department_id', $departmentId)
                     ->orWhereIn('under_reviews.appointment_id', $this->departmentAppointments($departmentId))
                     ->orWhereIn("{$icuTable}.appointment_id", $this->departmentAppointments($departmentId));
             });

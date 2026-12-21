@@ -313,6 +313,9 @@ class AppointmentController extends Controller
         $appointment->load([
             'hospitalization.labs.labType',
             'hospitalization.labs.results',
+            'hospitalization.department',
+            'hospitalization.room',
+            'hospitalization.bed',
             'icu.hospitalization.room',
             'icu.hospitalization.bed'
         ]);

@@ -60,6 +60,12 @@
                                         </div>
                                     </div>
                                     <div class="col-md-3">
+                                        <h5 class="mb-2">{{ localize('global.department') }}</h5>
+                                        <div>
+                                            {{ $hospitalization->department?->name ?? '—' }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
                                         <h5 class="mb-2">{{ localize('global.date') }}</h5>
                                         <div>
                                             {{ verta($hospitalization->created_at)->format('Y-m-d') }}
@@ -93,7 +99,7 @@
                                 'sectionId' => 'hospitalization'.$hospitalization->id,
                                 'patientId' => $hospitalization->patient_id,
                                 'branchId' => $hospitalization->branch_id,
-                                'departmentId' => $hospitalization->appointment?->department_id,
+                                'departmentId' => $hospitalization->department_id ?? $hospitalization->appointment?->department_id,
                                 'appointmentId' => $hospitalization->appointment_id,
                                 'hospitalizationId' => $hospitalization->id,
                                 'records' => $hospitalization->bloodBanks,

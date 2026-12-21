@@ -953,22 +953,37 @@
 
                                 <div class="form-group">
                                     <div class="row p-2">
-                                        <div class="col-md-6">
+                                        <div class="col-md-4">
+                                            <label for="hospitalize_department_id">{{ localize('global.department') }}</label>
+                                            <select class="form-control select2" name="department_id" id="hospitalize_department_id" required>
+                                                <option value="">{{ localize('global.select') }}</option>
+                                                @foreach ($departments as $department)
+                                                    @if (! auth()->user()->branch_id || (int) $department->branch_id === (int) auth()->user()->branch_id)
+                                                        <option value="{{ $department->id }}"
+                                                            {{ (string) old('department_id', $appointment->department_id) === (string) $department->id ? 'selected' : '' }}>
+                                                            {{ $department->name }}
+                                                        </option>
+                                                    @endif
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
                                             <label
                                                 for="room_id{{ $appointment->id }}">{{ localize('global.rooms') }}</label>
                                             <select class="form-control select2" name="room_id" id="room_id">
                                                 <option value="">{{ localize('global.select') }}
                                                 </option>
                                                 @foreach ($rooms as $value)
-                                                    <option value="{{ $value->id }}" {{ old('name') == $value->id ? 'selected' : '' }}>
-                                                        {{ $value->name }}
-
-                                                    </option>
+                                                    @if ((int) $value->department_id === (int) old('department_id', $appointment->department_id))
+                                                        <option value="{{ $value->id }}" {{ old('room_id') == $value->id ? 'selected' : '' }}>
+                                                            {{ $value->name }}
+                                                        </option>
+                                                    @endif
                                                 @endforeach
                                             </select>
                                         </div>
 
-                                        <div class="col-md-6">
+                                        <div class="col-md-4">
                                             <label for="bed_id{{ $appointment->id }}">{{ localize('global.beds') }}</label>
                                             <select class="form-control select2" name="bed_id" id="bed_id">
                                                 <option value="">{{ localize('global.select') }}
@@ -1004,6 +1019,7 @@
                                                     <th>{{ localize('global.number') }}</th>
                                                     <th class="text-wrap">{{ localize('global.reason') }}</th>
                                                     <th>{{ localize('global.remarks') }}</th>
+                                                    <th>{{ localize('global.department') }}</th>
                                                     <th>{{ localize('global.room') }}</th>
                                                     <th>{{ localize('global.bed') }}</th>
                                                     <th>{{ localize('global.status') }}</th>
@@ -1018,6 +1034,7 @@
                                                         </td>
                                                         <td>{{ $hospitalization->reason }}</td>
                                                         <td>{{ $hospitalization->remarks }}</td>
+                                                        <td>{{ $hospitalization->department->name ?? '—' }}</td>
                                                         <td>
                                                             <span class="badge bg-secondary">{{ $hospitalization->room->name }}</span>
                                                         </td>
@@ -2241,40 +2258,70 @@
                     }
                 }
 
-                // If this is the create hospitalization modal, wire room -> beds and re-init bed select after load
+                // If this is the create hospitalization modal, wire department -> rooms and room -> beds
                 if ($modal.attr('id') && $modal.attr('id').indexOf('createHospitalizationModal') === 0) {
+                    var $departmentSelect = $modal.find('select[name="department_id"]');
                     var $roomSelect = $modal.find('select[name="room_id"]');
                     var $bedSelect = $modal.find('select[name="bed_id"]');
+                    var roomsByDeptUrl = @json(route('hospitalizations.roomsByDepartment'));
+
+                    function reinitHospitalizeSelect($select) {
+                        if ($select.hasClass('select2-hidden-accessible')) {
+                            $select.select2('destroy');
+                        }
+                        if (typeof $.fn.select2 !== 'undefined') {
+                            $select.select2({
+                                dropdownParent: $modal,
+                                placeholder: '--انتخاب--',
+                                width: '100%'
+                            });
+                        }
+                    }
+
+                    function resetHospitalizeBeds() {
+                        $bedSelect.html('<option value="">{{ localize("global.select") }}</option>');
+                        reinitHospitalizeSelect($bedSelect);
+                    }
+
+                    function loadHospitalizeRooms(departmentId, keepRoomId) {
+                        $roomSelect.html('<option value="">{{ localize("global.select") }}</option>');
+                        resetHospitalizeBeds();
+                        if (!departmentId) {
+                            reinitHospitalizeSelect($roomSelect);
+                            return;
+                        }
+                        $.get(roomsByDeptUrl, { department_id: departmentId })
+                            .done(function (res) {
+                                (res.rooms || []).forEach(function (room) {
+                                    $roomSelect.append(new Option(room.name, room.id, false, String(keepRoomId) === String(room.id)));
+                                });
+                                reinitHospitalizeSelect($roomSelect);
+                                if (keepRoomId) {
+                                    $roomSelect.val(String(keepRoomId)).trigger('change');
+                                }
+                            })
+                            .fail(function () {
+                                reinitHospitalizeSelect($roomSelect);
+                            });
+                    }
+
+                    $departmentSelect.off('change.hospitalizeDept').on('change.hospitalizeDept', function () {
+                        loadHospitalizeRooms($(this).val(), null);
+                    });
+
                     $roomSelect.off('change.hospitalization').on('change.hospitalization', function () {
                         var roomId = $(this).val();
                         if (roomId) {
                             $.get('/get_related_beds/' + roomId, function (response) {
-                                if ($bedSelect.hasClass('select2-hidden-accessible')) {
-                                    $bedSelect.select2('destroy');
-                                }
                                 $bedSelect.html(response);
-                                if (typeof $.fn.select2 !== 'undefined') {
-                                    $bedSelect.select2({
-                                        dropdownParent: $modal,
-                                        placeholder: '--انتخاب--',
-                                        width: '100%'
-                                    });
-                                }
+                                reinitHospitalizeSelect($bedSelect);
                             });
                         } else {
-                            $bedSelect.html('<option value="">{{ localize("global.select") }}</option>');
-                            if ($bedSelect.hasClass('select2-hidden-accessible')) {
-                                $bedSelect.select2('destroy');
-                            }
-                            if (typeof $.fn.select2 !== 'undefined') {
-                                $bedSelect.select2({
-                                    dropdownParent: $modal,
-                                    placeholder: '--انتخاب--',
-                                    width: '100%'
-                                });
-                            }
+                            resetHospitalizeBeds();
                         }
                     });
+
+                    loadHospitalizeRooms($departmentSelect.val(), $roomSelect.val());
                 }
 
                 // Create ICU modal: room/bed dropdowns, load beds when room changes
